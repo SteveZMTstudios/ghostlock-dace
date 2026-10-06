@@ -170,27 +170,57 @@ for attempt in $(seq 1 "$N"); do
   # EVENT-DRIVEN stop (S0, 2026-10-06 22:1x).  Before this the loop simply slept
   # to RUN_CAP=150 s even when the payload had already exited at t=20 s, which is
   # where most of the ~7 min/attempt went.  One adb round-trip now answers every
-  # question needed to decide whether to stop:
-  #   line1 doors-open count, line2 last "=== <stage> ===", line3 exploit-complete
-  #         count, line4 payload processes still alive
+  # question needed to decide whether to stop.
+  #
+  # ***** PARSE BY LABEL, NEVER BY LINE POSITION (bug found 2026-10-06 23:5x) *****
+  # The first version emitted five bare values and read them with `sed -n Np`.
+  # That FABRICATED A SUCCESS: when adb prepends an error line (it does -- e.g.
+  # "adb.exe: device 'C101X36101815' not found", seen in B2 attempt 4) every
+  # later line shifts by one, so `doors` picked up the adb error text, the test
+  # `[ "$doors" != "0" ]` was true, and the loop declared DOORS OPEN and stopped
+  # the whole run on a device whose native log contained zero occurrences of
+  # "doors open" (verified afterwards: grep -c => 0 on the live file AND in the
+  # archive).  Every value is now self-labelled and read back by label, and the
+  # counters are guarded against non-numeric junk.
   while [ "$t" -lt "$RUN_CAP" ]; do
     sleep 5; t=$((t + 5))
     if ! online; then offline=1; continue; fi
     if [ "$offline" = "1" ]; then res="PANIC(reboot)"; break; fi
     bi="$(boot_id)"
     if [ -n "$bi" ] && [ "$bi" != "$bi0" ]; then res="PANIC(boot_id changed)"; break; fi
-    snap="$(sh_ "grep -c 'doors open' $NATIVE_LOG 2>/dev/null; \
-                 grep -oE '^\[\*\] === [A-Za-z0-9:_ .+-]+ ===' $NATIVE_LOG 2>/dev/null | tail -1; \
-                 grep -c 'exploit complete' $NATIVE_LOG 2>/dev/null; \
-                 grep -c 'NO root channel reachable' $NATIVE_LOG 2>/dev/null; \
-                 ps -A -o NAME 2>/dev/null | grep -c '^libghostlock64.so\$'" 2>/dev/null)"
-    doors="$(printf '%s\n' "$snap" | sed -n 1p | tr -d ' \r')"
-    last_stage="$(printf '%s\n' "$snap" | sed -n 2p | tr -d '\r')"
-    done_="$(printf '%s\n' "$snap" | sed -n 3p | tr -d ' \r')"
-    noroot="$(printf '%s\n' "$snap" | sed -n 4p | tr -d ' \r')"
-    alive="$(printf '%s\n' "$snap" | sed -n 5p | tr -d ' \r')"
-    [ "${doors:-0}" != "0" ] && { res="DOORS OPEN"; break; }
-    if [ "${alive:-1}" = "0" ]; then
+    # NOTE: $NATIVE_LOG is spelled out literally below on purpose -- the whole
+    # device command is single-quoted so the HOST shell does not expand anything.
+    # Two toybox quirks found while testing this on the device: `grep -c PAT FILE`
+    # prints "FILE:COUNT" (not just the count), and a `< $L` stdin redirect inside
+    # "$( )" silently yielded EMPTY.  So: pass the path, print labels, and let the
+    # host side take the trailing digits.  The stage pattern has no `[` in it --
+    # escaping a bracket class through adb + sh + quoting is what silently
+    # produced an empty stage in the first attempt at this.
+    snap="$(sh_ 'L=/data/local/tmp/.ghostlock_native.log; \
+                 echo "doors=$(grep -c \"doors open\" $L 2>/dev/null)"; \
+                 echo "stage=$(grep -oE \"=== [A-Za-z0-9:_ .+-]+ ===\" $L 2>/dev/null | tail -1)"; \
+                 echo "complete=$(grep -c \"exploit complete\" $L 2>/dev/null)"; \
+                 echo "noroot=$(grep -c \"NO root channel reachable\" $L 2>/dev/null)"; \
+                 echo "alive=$(ps -A -o NAME 2>/dev/null | grep -c \"^libghostlock64.so$\")"')"
+    snap_get() { printf '%s\n' "$snap" | grep -m1 "^$1=" | cut -d= -f2- | tr -d '\r'; }
+    # Take the trailing digits: handles both "0" and "path:0".  A value with no
+    # trailing digits is noise, not a count -- return empty so the caller retries
+    # instead of guessing.  (This guard is what would have caught the fabricated
+    # DOORS OPEN.)
+    numtail() { printf '%s' "$1" | tr -d ' ' | grep -oE '[0-9]+$'; }
+    doors="$(numtail "$(snap_get doors)")"
+    last_stage="$(snap_get stage | sed 's/^ *//')"
+    done_="$(numtail "$(snap_get complete)")"
+    noroot="$(numtail "$(snap_get noroot)")"
+    alive="$(numtail "$(snap_get alive)")"
+    if [ -z "$alive" ] || [ -z "$doors" ]; then
+      # Could not read the device unambiguously this tick -- retry, do not guess.
+      printf '[warn] snapshot unparseable at t=%ss (%s) -- retrying\n' "$t" \
+             "$(printf '%s' "$snap" | head -1 | cut -c1-60)"
+      continue
+    fi
+    [ "$doors" != "0" ] && { res="DOORS OPEN"; break; }
+    if [ "$alive" = "0" ]; then
       # Payload is gone: this attempt is over.  Name the terminal state.
       if [ "${noroot:-0}" != "0" ]; then res="NO-ROOT-CHANNEL"
       elif [ "${done_:-0}" != "0" ]; then res="COMPLETE(no root channel)"

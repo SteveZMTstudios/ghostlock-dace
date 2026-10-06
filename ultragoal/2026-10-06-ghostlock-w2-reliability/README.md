@@ -38,6 +38,8 @@
 - **S0 已完成（验收 partial）**：单发墙钟 **7.2 → 3.5 min**（-49%）；目标是 N=3 ≤ 9 min，实测 **638 s（10.6 min）未达**，
   残余是"panic 后重启 + 等 boot_completed"，属本设备固有开销。提交见 git `fbfa841`。
   验收过程中又抓到并修掉两个仪器缺口（MSYS 路径导致 `crash: <no report>` 假阴性；崩点按**线程**归因）。
-- **S2a-B1 进行中**：`GHOSTLOCK_MCAST_SHAPE=b GHOSTLOCK_MOVRECLAIM=512`，N=4（22:3x 启动）。
+- ★ **B4（23:51）出现 `DOORS OPEN`** —— Shizuku 路第一次命中成功标记，配置 = B1 + `GHOSTLOCK_W2_SECOND=realcred`（写两个 cred 指针）。
+  证据 `work/bench-2026-10-06_234121_hunt/`；脚本在 attempt 2 主动停下以便使用 permissive 窗口。**恢复后第一件事是复核它**（见 `.workbuddy/memory/2026-10-06.md` 的 RESUME-HERE）。
+- **S2a-B1 已完成（见 research/s2a-established-configs.md）**：`GHOSTLOCK_MCAST_SHAPE=b GHOSTLOCK_MOVRECLAIM=512`，N=4（22:3x 启动）。
 - 设备预算用量（本会话，上限 30）：S0 验收 3 次 + B1 至多 4 次。
 - 阻塞：无硬阻塞。
