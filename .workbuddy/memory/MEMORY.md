@@ -128,21 +128,18 @@
   （B7-a2 出现 3 次 `=== W2: cred ===`）⇒ walk×5、init_cred 连带损伤×5、并把 real_cred 拖过子进程 45 s 预算。
   已改为回落**父侧 `CapEff`** 判据（`verify_cred_swap_stage()`：shell cred 的 CapEff=0，init_cred 为满）。
 - `proc_status_of()` **成功返回 1（不是 0）** —— 写调用方时别写反。
-证据 `work/sweep-2026-10-07_011804/presteal40-a1.log`（mode 2，**走完整条链**）：
-```
-[*] witness[W2b: repair init_cred+8]: page=… -> HIT      ← 页确实是我们的（mode 2 生效）
-[*] W2b repair routed=1
-[-] cred pair never closed (cred=4294967168 real=2000) -- refusing to commit credentials
-[-] NO root channel reachable (file channel rc=5, socket unreachable)
-[*] [T+114043ms] exploit complete
-```
-`4294967168 = 0xFFFFFF80`，而 `main.c:4054-4066` 写明 *"a SUCCESSFUL swap makes the child's getuid() return the high half of a kernel pointer: **0xFFFFFF80**"* ⇒ **W2 cred 那次写已经落地**（W2b 修复也落地、页也确认是我们的）。缺的是 `task->real_cred`(+0x790)。子进程对此是**硬失败**（`main.c:2969-2971`：`cred pair never closed … _exit(3)`）⇒ 不闭合 ⇒ doors 永不开。
-- **正解 = `GHOSTLOCK_W2_SECOND_FRESH=1`**（`main.c:5419`）：把 `real_cred` 作为**独立 stage** `retry_write_stage("W2: real_cred (fresh page)", child_task+0x790, 2, 15, …)` 写（自己的新页 + 15 次重试）。
-  ⚠️ **不要**用 `GHOSTLOCK_W2_SECOND=realcred`（`do_one_write` 内部的同页第二枪）—— `main.c:5375-5389` 记为**本机确定性失效 6/6**（consumer op 从不运行）。`GHOSTLOCK_W2_SECOND` 保持**空**。
-- 键在 env 白名单：`GHOSTLOCK_W2_SECOND_FRESH`(4599) + `GHOSTLOCK_PAIR_WAIT`(4570，默认 450 = 45 s)。
-- **判据**：`root channel USABLE` / `[GLROOT] payload: doors open`；不再出现 `cred pair never closed`。
-- **Plan B（若 cred 门仍打不开）**：HackTricks 的终点方案 = 伪造 `work_struct`/`subprocess_info` 让已有 worker 执行 `call_usermodehelper_exec_work`，**helper 继承内核/init 凭据、不改 cred 对象**（三星 DEFEX/hypervisor 场景）。
-- **独立移植对照** `JoinChang/ghostlock-oneplus`：只写 2 次（`enforcing=0` + `task->cred=init_cred`），**不写 real_cred** —— 因为它的 root 路径是 `ksud late-load` 而非 self-commit。**我们走 self-commit（`setresuid`），所以必须两个都写。**
+**背景（修好之前的样子）**：`work/sweep-2026-10-07_011804/` 那发 mode 2 已走完整条链，
+却 `cred pair never closed (cred=4294967168 real=2000)` —— `0xFFFFFF80` 是 `main.c:4054-4066`
+文档化的"cred 换成功"签名，说明 **cred 落地了、`real_cred`(+0x790) 从未写**；
+子进程对此是**硬失败**（`main.c:2969-2971` `cred pair never closed … _exit(3)`）。
+- **正解 = `GHOSTLOCK_W2_SECOND_FRESH=1`**（`main.c:5419`）：把 `real_cred` 作为**独立 stage** 写
+  （自己的新页 + 重试）。⚠️ **不要**用 `GHOSTLOCK_W2_SECOND=realcred`（同页第二枪，`main.c:5375-5389`
+  记为本机确定性失效 6/6）。`GHOSTLOCK_W2_SECOND` 保持**空**。
+- 相关键在 env 白名单：`W2_SECOND_FRESH`(4599) / `PAIR_WAIT`(4570，默认 450 = 45 s)。
+- **Plan B（若 cred 门再关）**：HackTricks 的终点方案 = 伪造 `work_struct`/`subprocess_info` 让已有 worker
+  执行 `call_usermodehelper_exec_work`，helper 继承内核/init 凭据、**不改 cred 对象**。
+- **独立移植对照** `JoinChang/ghostlock-oneplus`：只写 2 次（`enforcing=0` + `task->cred`），**不写 real_cred**
+  —— 它的 root 路径是 `ksud late-load` 而非 self-commit。**我们走 self-commit，所以必须两个都写。**
 
 ## ★★★★★ 上游 W2 语义（逐行读完，与我方**逐项一致** ⇒ 页内容/形状不是病根）
 `memory/payload_builder.cpp`：值写（`preserve_child`）**恒用** `{pc=value, rb_right=0, rb_left=target}`（= shape B）；`Credential` ⇒ `fops = payload_base + CRED_COPY_OFF` + `needs_credential_copy`（填 cred 副本）；`parent = target-8`。
