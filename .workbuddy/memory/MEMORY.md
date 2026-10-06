@@ -135,6 +135,16 @@
 - **UI 入口已接线（2026-10-06）**：主按钮 = shell 分支，干跑入口也走 shell，`MainActivity`/`RunActivity` autorun 默认 `route=shizuku`（`--es route app` 仍可达）。
 
 ## ★★★★★ 写入原语 / 偏移（`rb_erase` @ `0xffffffc008a45748`，逐指令核实）
+★ **`GHOSTLOCK_MCAST_SHAPE` 决定"能不能写 cred"**（`fops.c:491-549`，`0x7c4`/`0x798` 臂见 `util.c:1426-1429`）：
+| shape | node | 主 store | 后果 |
+|---|---|---|---|
+| **A（当前默认）** | `{pc=(target-8)&~3, rb_right=value, rb_left=0}` | **条件写**（`if (*(target+8)==node) *(target+8)=value; else *(target)=value`） | **comm(0x7A8) 能写**（`comm[8..15]` 是 ASCII），**cred(0x798) 写不进**（`*(0x7A0)`=`cached_requested_key` 不像我们的 node）← 这正是 `beacon lead_uid=2000` 的原因 |
+| **B** | `{pc=value, rb_right=0, rb_left=target}` | **无条件** `*(target)=value`，对任何 target | round78 用它拿到 **AFU 首次 0 panic、3/3 walk 存活**；⚠️ 但 `main.c:925-940` 说它 "WRONG and harmful"（理由是 `*(init_cred&~3+8)=target`，那是 `0x798` 臂行为，按分派注释 shape B 不应走该臂 ⇒ **两处描述互相矛盾，需受控实验裁决**） |
+★ **`GHOSTLOCK_MOVRECLAIM=<n>`**（memfd 后端，推荐 **512**）= MOVABLE reclaim 流，`util.c:1831-1887` 自述它针对的正是我们的病：
+"freed slab block whose pageblock still carries MIGRATE_MOVABLE … **no amount of UNMOVABLE frag allocation can ever pop it** …
+geometry perfect, 'target slab discarded', and the first walk still reading a stale mm_struct"。
+曾上机执行过（`afu_mov_7487.log`: `[mov] stream armed: 512 pages`）；**当前循环没开**。
+
 | 形状 | 字段 | 结果 |
 |---|---|---|
 | **A** | `{pc=V, right=0, left=T}` | `*(T)=V` 且 `*(V+8 或 +0x10)=T` ⇒ **V 必须是可写内核地址** |

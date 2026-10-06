@@ -44,10 +44,22 @@ PC_RE = re.compile(r"\bpc : ([^\s]+)")
 FAULT_RE = re.compile(r"Unable to handle kernel \w+ from unreadable memory at "
                       r"virtual address ([0-9a-f]+)")
 TAG_RE = re.compile(r"^<\d>\[[^\]]*\]\[[^\]]*\]\s*")
+# Every kernel line carries a thread id: "<4>[ 87.750248][ T8486]" (or "[   T1]").
+TID_RE = re.compile(r"\[\s*T(\d+)\]")
+# The report that actually killed the device.
+FATAL_RE = re.compile(r"Internal error:|Kernel panic")
+# ...and the report that only warned, which on this kernel is printer noise from
+# an unrelated thread (every pstore opens with one).
+BENIGN_RE = re.compile(r"WARNING: CPU|refcount_t:")
 
 
 def strip_tag(line: str) -> str:
     return TAG_RE.sub("", line).strip()
+
+
+def tid_of(line: str):
+    m = TID_RE.search(line)
+    return m.group(1) if m else None
 
 
 def is_user_va(addr: str) -> bool:
@@ -79,24 +91,52 @@ def analyse(path: str) -> dict:
     markers = [(i, strip_tag(l)[:140])
                for i, l in enumerate(lines)
                if any(m in l for m in MARKERS)]
-    pcs = [(i, PC_RE.search(l).group(1)) for i, l in enumerate(lines)
-           if PC_RE.search(l)]
-    faults = [(i, FAULT_RE.search(l).group(1)) for i, l in enumerate(lines)
-              if FAULT_RE.search(l)]
+    pcs = [(i, tid_of(l), PC_RE.search(l).group(1))
+           for i, l in enumerate(lines) if PC_RE.search(l)]
+    faults = [(i, tid_of(l), FAULT_RE.search(l).group(1))
+              for i, l in enumerate(lines) if FAULT_RE.search(l)]
 
-    # There are two crash sites worth naming and picking one silently is how I
-    # mis-classified a whole batch:
-    #   * initiating  = the FIRST report's pc.  For a WARN cascade (e.g.
-    #     refcount_inc on a zero refcount) this is the real cause; the later
-    #     report is a consequence.
-    #   * terminal    = the LAST report's pc, i.e. what the Oops printed.
-    # For a plain page fault the two are the same thing.
+    # ---- attribute reports to THREADS -------------------------------------
+    # The first `pc :` in a dump is routinely an unrelated WARN from a different
+    # thread (measured: every pstore opens with
+    #   WARNING: CPU: 3 PID: 1440 at mm/page_alloc.c:5255
+    #           __alloc_pages_slowpath+0xa68/0xc1c
+    # and +0xa68 disassembles to brk #0x800, i.e. WARN_ON_ONCE_GFP).  Picking it
+    # made me report "5/6 died inside the allocator" for a batch in which all six
+    # actually died at rt_mutex_adjust_prio_chain+0x4b8.
+    # So: find the thread that reported `Internal error:` / `Kernel panic` and
+    # report THAT thread's pc.  Fall back to the last pc if no grouping works.
+    fatal_tids = {tid_of(l) for l in lines
+                  if FATAL_RE.search(l) and tid_of(l)}
+    fatal_pc = fatal_first = fatal_last = fault = None
+    if fatal_tids:
+        mine = [pc for _, tid, pc in pcs if tid in fatal_tids]
+        if mine:
+            # The FIRST pc of the fatal thread is its cause, the LAST is its
+            # cascade tail.  For a WARN cascade (refcount_inc on a zero
+            # refcount -> brk -> spinlock blow-up) only the first is
+            # informative, so keep both and never silently drop the cause.
+            fatal_first, fatal_last = mine[0], mine[-1]
+            fatal_pc = fatal_first
+        for _, tid, f in faults:
+            if tid in fatal_tids:
+                fault = f
+    grouped = bool(fatal_tids) and fatal_pc is not None
+    if not grouped:
+        fatal_pc = fatal_first = pcs[-1][2] if pcs else None
+        fatal_last = pcs[-1][2] if pcs else None
+        fault = faults[-1][2] if faults else None
+
     return {
         "path": path,
         "markers": markers,
-        "init_pc": pcs[0][1] if pcs else None,
-        "term_pc": pcs[-1][1] if pcs else None,
-        "fault": faults[-1][1] if faults else None,
+        "fatal_pc": fatal_pc,
+        "fatal_first": fatal_first,
+        "fatal_last": fatal_last,
+        "fault": fault,
+        "grouped": grouped,
+        "fatal_tids": sorted(fatal_tids),
+        "all_pcs": [(tid, pc) for _, tid, pc in pcs],
         "no_panic": not pcs,
     }
 
@@ -105,9 +145,16 @@ def main(argv):
     targets = []
     for a in argv:
         if os.path.isdir(a):
+            stems = {}
             for n in sorted(os.listdir(a)):
-                if re.search(r"\.(ramoops|console)\.txt$", n):
-                    targets.append(os.path.join(a, n))
+                m = re.match(r"(.*)\.(ramoops|console)\.txt$", n)
+                if not m:
+                    continue
+                stem, kind = m.group(1), m.group(2)
+                # prefer ramoops; keep console only if there is no ramoops
+                if stem not in stems or kind == "ramoops":
+                    stems[stem] = os.path.join(a, n)
+            targets.extend(stems[k] for k in sorted(stems))
         else:
             targets.append(a)
     if not targets:
@@ -126,24 +173,26 @@ def main(argv):
         print(f"=== {name}")
         for i, m in r["markers"]:
             print(f"    L{i}: {m}")
-        print(f"  -> initiating pc = {r['init_pc']}")
-        if r["term_pc"] != r["init_pc"]:
-            print(f"     terminal  pc = {r['term_pc']}   (cascade tail)")
+        print(f"  -> fatal pc = {r['fatal_pc']}"
+              + (f"   (attributed by tid {','.join(r['fatal_tids'])})"
+                 if r["grouped"] else "   (ungrouped: took the LAST pc)"))
+        if r["fatal_last"] != r["fatal_first"]:
+            print(f"     cascade tail = {r['fatal_last']}")
         print(f"     fault = {r['fault']}  ({classify(r['fault'])})")
-        rows.append((name, r["term_pc"], r["init_pc"], r["fault"]))
+        if len(r["all_pcs"]) > 1:
+            print(f"     all pc : lines = "
+                  + "; ".join(f"T{tid}:{pc}" for tid, pc in r["all_pcs"]))
+        rows.append((name, r["fatal_pc"], r["fault"]))
 
     if rows:
         print()
-        print(f"{'attempt':<30} {'terminal pc':<42} {'initiating pc':<42} fault")
-        for n, tp, ip, f in rows:
-            print(f"{n:<30} {tp:<42} {ip:<42} {f} ({classify(f)})")
+        print(f"{'attempt':<30} {'fatal pc':<42} fault")
+        for n, pc, f in rows:
+            print(f"{n:<30} {str(pc):<42} {f} ({classify(f)})")
         from collections import Counter
         print()
-        print("terminal pc histogram:")
+        print("fatal pc histogram:")
         for pc, c in Counter(r[1] for r in rows).most_common():
-            print(f"  {c:>3} x  {pc}")
-        print("initiating pc histogram:")
-        for pc, c in Counter(r[2] for r in rows).most_common():
             print(f"  {c:>3} x  {pc}")
     return 0
 

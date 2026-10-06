@@ -44,11 +44,21 @@ Shizuku（shell 域，app 的**默认入口**）路上，写入链**可重复**�
 
 ### S2 —— 主导机制：`+0x4b8` 回收 miss（本轮 Shizuku 6/6）
 **已否证**：`PAIRS` 加宽 / `PRESTEAL_PAIRS` 调值 / `MCAST_STAMP=upstream` / `am kill-all` / MemFree 量级 / 起跑 enforce / `SETTLE_MAXMS` / `ROUTE=tcp`。
-- **S2a（先做，最便宜）：旋钮清单 + 针对性扫描。** payload 的 env 白名单有 **63** 个键（`main.c:4549-4680`），其中**从未扫过**且与回收/路由相关的：`MOVRECLAIM`、`PAIR_WAIT`、`PRESTEAL`、`PRESTEAL_HOLD`、`PSELECT_SHIFT`、`SENDS`、`SENDM`、`MCAST_SHAPE`、`MCAST_OFF`、`MCAST_TRIPLE_OFF`、`INIT_PARITY`、`TICK_LOG`。
-  先**读代码**确定每个的语义、默认值、影响面（不改代码），再挑 ≤4 个做单变量扫描。
-- **S2b（诊断）：第 1 次 vs 第 2 次 prepare 的差异**（HANDOFF §8.3 候选②）。清理层已与上游逐行对齐，剩下的是这两次调用之间**还有什么没被重置**。
-- **S2c（结构，最后手段）：移植上游"每页自带 reclaim socketpair"**（`heap.current/prebuilt/quarantine` 三套 context）。直指"页为什么不是我们的"，但动 spray/reclaim 核心。
-- ❌ **原 S2b「先验证再点燃」删除**：witness 需要**已 root 的子进程**读 `/proc/kpageflags`，而 W2 的目的就是 root 它 ⇒ **W1/W2 结构上无法先验后发**（HANDOFF §8.3）。该设想不成立。
+- **S2a（先做，最便宜）★ 已有具体落点** —— 见 `research/s2a-established-configs.md`：
+  `work/round78-afu-first-panic-free.md` 记录过**AFU 上首次 0 panic、3/3 walk 全存活**，配置是
+  `GHOSTLOCK_SETTLE=1` + **`GHOSTLOCK_MCAST_SHAPE=b`** + **`GHOSTLOCK_MOVRECLAIM=512`**；
+  对照"前 8 次 AFU（shape A）= 8/9 panic"。而**当前循环跑的是 shape A + MOVRECLAIM 关**，
+  与那个正面结果的差异**只有这 2 个未测旋钮**（SETTLE 已等价开启）。
+  - **B1**：跑 `SHAPE=b MOVRECLAIM=512`，其余保持当前最佳，N≥4。
+    判据：`+0x4b8` 是否归零 / 是否出现"落空但不 panic"（`success=0` 后设备存活）。
+  - **B2**：若有效则二分（只 SHAPE / 只 MOVRECLAIM）—— round78 §3 提出但从未做完的分离实验。
+  - **B3**：读清 `main.c:925-940` 说的 "shape B harmful" 到底针对哪个 target
+    （`fops.c:491-549` 对 shape B 的描述与之矛盾；`util.c:1426-1429` 的分派注释支持 fops.c）。
+  - 备选：白名单里其余未扫的回收相关键（`PRESTEAL_HOLD` / `PAIR_WAIT` / `SENDM` / `MCAST_TRIPLE_OFF` …）。
+    `GHOSTLOCK_PSELECT_SHIFT` 在白名单里但**代码中无处读取 ⇒ 死键，排除**。
+- **S2b（诊断）**：第 1 次 vs 第 2 次 prepare 的差异（HANDOFF §8.3 候选②）。清理层已与上游逐行对齐。
+- **S2c（结构，最后手段）**：移植上游"每页自带 reclaim socketpair"（`heap.current/prebuilt/quarantine`）。
+- ❌ **原 S2b「先验证再点燃」删除**：witness 需要**已 root 的子进程**读 `/proc/kpageflags`，而 W2 的目的就是 root 它 ⇒ **W1/W2 结构上无法先验后发**（HANDOFF §8.3）。
 
 ### S3 —— 最后一公里（并入 S1 判据②，**不再独立成阶段**）
 `beacon lead_uid=0` → `su -c id` 从 uid 2000 → `uid=0 u:r:magisk:s0`。

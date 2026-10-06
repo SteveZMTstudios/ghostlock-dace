@@ -44,7 +44,15 @@ HOST_TRIM="${HOST_TRIM:-0}"
 PERMISSIVE_REBOOT="${PERMISSIVE_REBOOT:-0}"
 # Managed runtime for the crash parser (see crash-parse.py for why it exists).
 PY="C:/Users/stevezmt/.workbuddy/binaries/python/versions/3.13.12/python.exe"
-PYDIR="$ROOT"
+# LANDMINE, 4th occurrence in this project: MSYS_NO_PATHCONV=1 (which we need so
+# adb does not mangle DEVICE paths) also stops Git Bash from translating HOST
+# paths.  ROOT is therefore /e/Users/... which the Windows python cannot open,
+# so the first version of the crash call silently produced nothing and every
+# attempt reported "crash: <no report>" even though the pstore had a `pc :`.
+# Convert explicitly, and never let the caller swallow the parser's stderr.
+PYDIR="$(printf '%s' "$ROOT" | sed 's|^/\([a-zA-Z]\)/|\U\1:/|')"
+RUN_DIR_WIN=""
+win_path() { printf '%s' "$1" | sed 's|^/\([a-zA-Z]\)/|\U\1:/|'; }
 
 sh_() { timeout 60 adb shell "$1" 2>&1 | tr -d '\r'; }
 online() { [ "$(timeout 5 adb get-state 2>/dev/null | tr -d '\r')" = "device" ]; }
@@ -212,11 +220,26 @@ for attempt in $(seq 1 "$N"); do
   # first `pc :` in the dump is how I mis-classified a whole batch: every pstore
   # opens with an unrelated `WARNING ... __alloc_pages_slowpath+0xa68` (which is
   # just WARN_ON_ONCE_GFP).  crash-parse.py reports both initiating and terminal.
-  CRASH="$("$PY" "$PYDIR/crash-parse.py" "$RUN_DIR/attempt-$attempt.ramoops.txt" 2>/dev/null \
-            | grep -E '^ +(-> initiating pc|terminal  pc|fault =)' | tr '\n' ';' | tr -s ' ')"
-  echo "  crash: ${CRASH:-<no report>}"
+  # bootreason is the ONLY reliable way to tell an Oops panic from a wedged
+  # kernel that the watchdog rebooted (POC-GUIDE §6.5) -- both just drop adb.
+  BOOTREASON="$(sh_ 'getprop ro.boot.bootreason')"
+  CRASH=""
+  for f in "attempt-$attempt.ramoops.txt" "attempt-$attempt.console.txt"; do
+    [ -s "$RUN_DIR/$f" ] || continue
+    part="$("$PY" "$PYDIR/crash-parse.py" "$(win_path "$RUN_DIR/$f")" 2>&1 \
+            | grep -E 'fatal pc|fault =' | head -3 \
+            | sed 's/^ *//' | tr '\n' ';' | tr -s ' ')"
+    [ -n "$part" ] && CRASH="${CRASH}${f%%.txt}: $part | "
+  done
+  # If python itself failed, say so loudly instead of reporting "no report".
+  if [ -z "$CRASH" ]; then
+    CRASH="<no pc found; files: $(ls -s "$RUN_DIR"/attempt-$attempt.ramoops.txt "$RUN_DIR"/attempt-$attempt.console.txt 2>/dev/null | tr '\n' ' ')>"
+  fi
+  echo "  crash: ${CRASH}"
+  echo "  bootreason: ${BOOTREASON:-?}"
   {
     echo "attempt=$attempt outcome=$res t=${T_USED}s fresh=$fresh last_stage=$last_stage"
+    echo "bootreason=$BOOTREASON"
     echo "host_mem_before_trim=$MEM_BEFORE"
     echo "host_mem_after_trim=$MEM_AFTER"
     echo "host_mem_at_fire=$MEM_AT_FIRE"
