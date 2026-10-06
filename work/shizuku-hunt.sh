@@ -216,10 +216,19 @@ for attempt in $(seq 1 "$N"); do
   # ---- archive this attempt before the next fire overwrites anything ---------
   # Wait for the device first: on a panic the log lives in /data (survives), but
   # /data is not mounted during early boot, so reading too soon returns ENOENT.
+  # TIMING (B2, 23:2x): this block is where the wall clock actually goes --
+  # verdict landed at ~+55 s but '[t] archived' was at +170..+260 s, i.e. ~150 to
+  # ~200 s per attempt is spent here, not in the run.  The marks below split it
+  # into (a) waiting for adb to come back after the panic reboot and (b) pulling
+  # two ~300 KB pstore dumps for every attempt.
   t=0; until online; do sleep 5; t=$((t + 5)); [ "$t" -gt 180 ] && break; done
+  echo "[t] +$((SECONDS-A0))s adb back (waited ${t}s)"
   adb shell "cat $NATIVE_LOG"             > "$RUN_DIR/attempt-$attempt.native.log"  2>/dev/null
+  echo "[t] +$((SECONDS-A0))s native log pulled"
   adb shell 'cat /sys/fs/pstore/dmesg-ramoops-0'   > "$RUN_DIR/attempt-$attempt.ramoops.txt" 2>/dev/null
+  echo "[t] +$((SECONDS-A0))s ramoops pulled"
   adb shell 'cat /sys/fs/pstore/console-ramoops-0' > "$RUN_DIR/attempt-$attempt.console.txt" 2>/dev/null
+  echo "[t] +$((SECONDS-A0))s console pulled"
   # Crash site from THIS attempt's own archive, parsed in order.  Taking the
   # first `pc :` in the dump is how I mis-classified a whole batch: every pstore
   # opens with an unrelated `WARNING ... __alloc_pages_slowpath+0xa68` (which is

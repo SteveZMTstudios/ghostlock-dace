@@ -53,10 +53,25 @@ Shizuku（shell 域，app 的**默认入口**）路上，写入链**可重复**�
     （walk#1/#2/#3 全存活、3 次写落地、`exploit complete`、设备未 panic），失败只剩 `beacon lead_uid=2000`。
     a2/a3/a4 仍在 W1 崩（1×`+0x1b0`、2×`+0x4b8`）。
     ⇒ **推翻**"shape B 让 miss 不崩"；**保留**"MOVRECLAIM 才是提高命中的那个"（待分离）。
-  - **B2（进行中，22:5x）**：**只 `MOVRECLAIM=512`（shape A 默认）**，N=4 —— 先测"提高命中"的那一个。
-    若 `+0x4b8` 归零 ⇒ MOVRECLAIM 是主角；若不然 ⇒ 再测"只 SHAPE=b"。
-  - **B3**：读清 `main.c:925-940` 说的 "shape B harmful" 到底针对哪个 target
-    （`fops.c:491-549` 对 shape B 的描述与之矛盾；`util.c:1426-1429` 的分派注释支持 fops.c）。
+  - **B2 ✅ 已做（23:23，N=4）**：**只 `MOVRECLAIM=512`（shape A）⇒ 0/4 跑完、4/4 崩在 `+0x4b8`**。
+    ⇒ **MOVRECLAIM 单独不够**；三臂对照见 `research/s2a-established-configs.md`。
+    ⇒ **两个开关都不消除 `+0x4b8`** ⇒ 那一类仍未解释，S2 需往下走（S2b/S2c）或先补扫 `MCAST_TRIPLE_OFF=0x18`（与上游的偏离，A8 最该先对齐）。
+  - **S2a 剩余候选**：`MCAST_TRIPLE_OFF=0x18`（**上游放置 vs 本移植的 0**，零构建）· `PRESTEAL_HOLD` · `SENDM` · `PAIR_WAIT`。
+  - **S2b（诊断）**：第 1 次 vs 第 2 次 prepare 的差异（HANDOFF §8.3 候选②）。清理层已与上游逐行对齐。
+  - **S2c（结构，最后手段）**：移植上游"每页自带 reclaim socketpair"（`heap.current/prebuilt/quarantine`）。
+
+### S0b —— 砍掉归档开销（**新发现，成本的正解**）
+B2 的计时实测：发射前准备只有 ~50 s、真正跑 5–15 s，**每发 150–200 s 全在"归档"**（等 adb 从 panic 重启回来 + 拉两个各 ~300 KB 的 pstore）。
+**做什么**：改为在**设备上**先抽崩点相关的那几行（`pc :` / `Unable to handle` / `Internal error` / `Call trace` 及窗口），宿主只收几 KB。
+**验收**：单发墙钟再降 ≥50%；且 `crash-parse.py` 在本发归档上的判定与"整段拉回"时一致。
+**注意**：**不能**在 `shizuku-hunt.sh` 运行中改它（shell 按偏移续读）。
+
+### S1/末段（B4，进行中）
+**S1 判据已按离线发现重写**（见下）：W2 写 `cred`(0x798) 而 `/proc/status` 读 `real_cred`(0x790) ⇒
+原"`lead_uid=2000` = 没 root"的判据**作废**，必须**两个见证分开记**。
+- **B4（23:4x 起，N=4）**：`SHAPE=b + MOVRECLAIM=512 + W2_SECOND=realcred`（= B1 配置 + 写 real_cred）。
+  判据：`/proc/status` 的 Uid（real_cred）与子进程自己的 `getuid()`（cred）**分开记**；
+  `getuid()==0` 而 `lead_uid=2000` ⇒ 证实见证读错字段、cred 写早已生效。
   - 备选：白名单里其余未扫的回收相关键（`PRESTEAL_HOLD` / `PAIR_WAIT` / `SENDM` / `MCAST_TRIPLE_OFF` …）。
     `GHOSTLOCK_PSELECT_SHIFT` 在白名单里但**代码中无处读取 ⇒ 死键，排除**。
 - **S2b（诊断）**：第 1 次 vs 第 2 次 prepare 的差异（HANDOFF §8.3 候选②）。清理层已与上游逐行对齐。

@@ -150,4 +150,50 @@ NO root channel reachable (file channel rc=5, socket unreachable)
 N=4 墙钟 **2697 s = 11.2 min/发**（S0 时是 3.5 min/发）。已加逐步计时（`[t] +Ns device up / AFU / server / archived`），
 下一轮就能定位时间去哪了（怀疑是 panic 后 `wait_device` 等 `sys.boot_completed` 与解锁/server 重启的开销，而非 run 本身）。
 
+---
+
+## B2 结果（23:23，`bench-2026-10-06_232335_hunt/`）：**MOVRECLAIM 单独不够**
+
+配置：**只** `GHOSTLOCK_MOVRECLAIM=512`（shape 回默认 A），N=4。生效判据：`mcast shape=A` + `[mov]` 存在 ✓。
+
+| 发 | 写落地 | W1 | 致命 pc |
+|---|---|---|---|
+| a1 | 0 | ✗ | `+0x4b8` + USER VA |
+| a2 | 0 | ✗ | `+0x4b8` + USER VA |
+| a3 | 2 | ✓ | `+0x4b8` + USER VA |
+| a4 | 0 | ✗ | `+0x1b0` + NULL |
+
+**4/4 崩、0/4 跑完；崩点仍是 `+0x4b8`（3×用户 VA / 1×NULL）。**
+
+### 三臂对照（都是 Shizuku 路、`PAIRS=48`、`W2_SECOND` 清空、N=4，除注明外）
+| 配置 | 跑完整条链 | 写落地合计 | 崩点 |
+|---|---|---|---|
+| shape A，无 mov（S0 基线，N=3） | 0/3 | 0 | 3×`+0x4b8` |
+| **shape A + mov（B2）** | **0/4** | 2 | 4×`+0x4b8`/`+0x1b0` |
+| **shape B + mov（B1）** | **1/4** | 4 | 2×`+0x4b8`、1×`+0x1b0` |
+
+⇒ **两个开关都不"消除" `+0x4b8`**：B1 的 a3/a4 在 shape B 下照样死于 `+0x4b8`。
+⇒ B1 那 1 发跑完**不能**单独归因给 shape B 或 mov（n=4，且配置里两个都开了）。按 A6，**不许把它记成"shape B 有效"**。
+⇒ 结论：`+0x4b8` 这一类仍未被解释 ⇒ S2 要么走 S2b（1 次 vs 2 次 prepare 的差异），要么走 S2c（每页自带 reclaim socketpair），
+   或先补扫白名单里剩下的回收相关键（`MCAST_TRIPLE_OFF=0x18` 是**与上游的偏离**，按 A8 最该先对齐；另有 `PRESTEAL_HOLD` / `SENDM` / `PAIR_WAIT`）。
+
+## ★ 计时分解：45 分钟到底花在哪（B2 的 `[t]` 实测）
+
+```
+attempt 1: +10s device up  +36s AFU  +52s server  →  verdict t=5s  →  +260s archived
+attempt 2:  +8s            +38s      +54s         →  t=10s        →  +205s
+attempt 3: +10s            +38s      +53s         →  t=15s        →  +211s
+attempt 4:  +8s            +32s      +46s         →  t=10s        →  +170s
+```
+
+- **发射之前的全部准备只有 ~50 s**（起设备到 up 约 10 s、解锁到 AFU 约 28 s、起 Shizuku 服务端约 15 s）。
+- **真正跑的那一段只有 5–15 s**（因为一崩就重启）。
+- **每发的 150–200 s 全在"归档"那一段**：等 adb 从 panic 重启后回来 + 拉**两个各 ~300 KB** 的 pstore dump。
+- N=4 总墙钟 **1038 s = 4.3 min/发** ⇒ B1 的 11.2 min/发是异常值（当时没有计时点，无法归因；可能那一段设备刚经历 3 次 panic、每次 boot 更慢）。
+
+**⇒ 立即可削的开销（下一轮做，注意不能在脚本运行中改脚本）**：
+不要每发把 600 KB 的 pstore 整段拉回宿主 —— **在设备上先抽出崩点相关的那几行**（`pc :` / `Unable to handle` / `Internal error` / `Call trace` 及其窗口），宿主只收几 KB。
+预计把每发的 150–200 s 压到几十秒。
+
+
 
