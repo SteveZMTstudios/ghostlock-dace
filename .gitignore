@@ -1,0 +1,35 @@
+# Local snapshot repo for the GhostLock/dace work (A14, 2026-10-06).
+#
+# WHY A WHITELIST AND NOT A BLACKLIST: the workspace root holds ~7.3 GB of
+# firmware zips, extracted images, device pulls and a 54 MB kernel ELF.  A
+# blacklist would eventually miss one of them and a routine `git add -A` would
+# silently try to commit gigabytes.  So: ignore everything, then re-include only
+# the small human-readable record + scripts.
+#
+# Deliberately NOT included (they have their own repos and their own snapshots):
+#   work/tools/ghostlock-app   (upstream clone + payload edits)
+#   work/GhostLockApp          (the app)
+#
+/*
+!/.gitignore
+
+# --- project memory (small, and it is the authoritative record) -------------
+!/.workbuddy
+/.workbuddy/*
+!/.workbuddy/memory
+
+# --- ultragoal task records -------------------------------------------------
+!/ultragoal
+
+# --- work/ scripts and notes only ------------------------------------------
+!/work
+/work/*
+!/work/*.sh
+!/work/*.py
+!/work/*.md
+!/work/recipe
+
+# --- the two tool scripts that matter (not the 1 GB under work/tools) -------
+!/work/tools
+/work/tools/*
+!/work/tools/*.sh
