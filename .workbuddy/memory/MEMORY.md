@@ -165,6 +165,18 @@ geometry perfect, 'target slab discarded', and the first walk still reading a st
 - **`rb_leftmost` 硬伤**：`rt_mutex_dequeue(_pi)` 内联 `if (rb_leftmost==node) rb_leftmost = rb_next(node)`，我们的形状下 `rb_next(node)` = **`pc & ~3`**。
 - 偏址：`pi_waiters` 0x898 / `rb_leftmost` 0x8a0 / `pi_lock` 0x884 / `pi_top_task` 0x8a8 / `pi_blocked_on` 0x8b0 / `cred` 0x798 / `real_cred` 0x790 / `comm` 0x7a8 / `seccomp` 0x860 / `mcast_waiter_off` 0x60 / `mcast_buffer_size` 264。
 
+## ★★★★★ 两个 cred 指针：**先看内核怎么读，再决定写哪里**（2026-10-06 23:3x 离线定案）
+同一台内核上，**两个指针各被一半的读端使用**：
+| 字段 | 偏移 | 谁读它 | 离线证据 |
+|---|---|---|---|
+| `task->real_cred` | **0x790** | **`/proc/<pid>/status` 的 `Uid:`** | `proc_pid_status` @ `0xffffffc00864c8f4`：两处 `add x9, x20, #0x790`，整段无 `#0x798` |
+| `task->cred` | **0x798** | **`getuid()` / `current_cred()`** | `__do_sys_getuid` @ `0xffffffc0081663c4`：`ldr x8,[x8,#0x798]` → `ldr w8,[x8,#0x4]` |
+⇒ **W2 写的是 0x798（cred）**（dace 条目 `.task_cred=0x798` ✓，`runtime_struct_offsets.h` 的 0x900/0x8F8 只是别的设备的兜底 ⇒ "偏移写错"已排除）。
+⇒ 而 payload 的**强见证** `lead_uid_is_root()` ← beacon `lead_uid=` ← `/proc/<pid>/status` 的 `Uid:` = **0x790**
+⇒ **`lead_uid=2000 -- NOT rooted` 不能证明 cred 写失败：见证在读我们没写的那个指针。** 想确认 cred swap，必须查子进程自己的 `getuid()`（`gl_is_privileged()`，`main.c:2365`）。
+⇒ 要真正 root 且可观测：**两个指针都写**（0x798 + 0x790），之后两个见证才都该是 0。
+⚠️ `main.c:915` 记录过 `W2_SECOND=realcred` 那次把 `real_cred` **写成 0** ⇒ 必须配 shape B（无条件 store）用。
+
 ## 与上游结构差异（详表见 DETAIL）
 上游是 C++ 分层（`core/{attack,kernel,memory,profile,race,route,session,support}` + 64 个 `kernel_profiles/*.conf`，dace 不在）；
 我们是 C 单体 `main.c` ~5910 行 + `kernel/{target.h,kernels/offsets.h}`。**我们唯一实质缺失 = 路由的 `allows_fallback` 编排层**（三条 route 都已实现）。
