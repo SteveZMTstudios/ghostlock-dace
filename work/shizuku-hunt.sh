@@ -128,11 +128,15 @@ echo "[evidence] $RUN_DIR"
     > "$RUN_DIR/logcat.txt" 2>&1 & )
 
 for attempt in $(seq 1 "$N"); do
+  A0=$SECONDS
   echo
   echo "=========== attempt $attempt / $N ==========="
   wait_device || { echo "[abort] device never came back"; exit 3; }
+  echo "[t] +$((SECONDS-A0))s device up"
   wait_afu "$WAIT_MANUAL" || { echo "[abort] NEED-MANUAL-UNLOCK (BFU: unlock the watch, then re-run)"; exit 9; }
+  echo "[t] +$((SECONDS-A0))s AFU"
   ensure_server
+  echo "[t] +$((SECONDS-A0))s server"
   MEM_BEFORE="$(sh_ 'grep -m1 ^MemFree /proc/meminfo; awk "/pages free/{s+=\$3} END{print \"zone_free=\"s}" /proc/zoneinfo' | tr "\n" " ")"
   echo "[mem] before trim : $MEM_BEFORE"
   # Host-side pre-trim.  DISPROVEN as a lever (2026-10-06 20:5x: adb route with
@@ -223,23 +227,35 @@ for attempt in $(seq 1 "$N"); do
   # bootreason is the ONLY reliable way to tell an Oops panic from a wedged
   # kernel that the watchdog rebooted (POC-GUIDE §6.5) -- both just drop adb.
   BOOTREASON="$(sh_ 'getprop ro.boot.bootreason')"
+  # DID THIS ATTEMPT PANIC AT ALL?  /sys/fs/pstore keeps the MOST RECENT record,
+  # so if this attempt did not panic the file still holds the PREVIOUS attempt's
+  # crash.  Measured on B1 (22:3x): attempt 1 ended in `timeout` and SURVIVED --
+  # it reached `exploit complete` with 3 surviving walks -- yet its archived
+  # pstore showed `rt_mutex_adjust_prio_chain+0x4b8`, i.e. the crash of an
+  # earlier boot.  Reporting that as this attempt's crash is a fabricated
+  # failure.  boot_id unchanged => this attempt did not panic => the record is
+  # stale and must be labelled as such.
+  if [ "$(boot_id)" = "$bi0" ]; then PANICKED=0; else PANICKED=1; fi
+  case "$res" in PANIC*) PANICKED=1;; esac
   CRASH=""
-  for f in "attempt-$attempt.ramoops.txt" "attempt-$attempt.console.txt"; do
-    [ -s "$RUN_DIR/$f" ] || continue
-    part="$("$PY" "$PYDIR/crash-parse.py" "$(win_path "$RUN_DIR/$f")" 2>&1 \
-            | grep -E 'fatal pc|fault =' | head -3 \
-            | sed 's/^ *//' | tr '\n' ';' | tr -s ' ')"
-    [ -n "$part" ] && CRASH="${CRASH}${f%%.txt}: $part | "
-  done
-  # If python itself failed, say so loudly instead of reporting "no report".
-  if [ -z "$CRASH" ]; then
-    CRASH="<no pc found; files: $(ls -s "$RUN_DIR"/attempt-$attempt.ramoops.txt "$RUN_DIR"/attempt-$attempt.console.txt 2>/dev/null | tr '\n' ' ')>"
+  if [ "$PANICKED" = "0" ]; then
+    CRASH="<none: this attempt did NOT panic; the pstore record belongs to an earlier boot>"
+  else
+    for f in "attempt-$attempt.ramoops.txt" "attempt-$attempt.console.txt"; do
+      [ -s "$RUN_DIR/$f" ] || continue
+      part="$("$PY" "$PYDIR/crash-parse.py" "$(win_path "$RUN_DIR/$f")" 2>&1 \
+              | grep -E 'fatal pc|fault =' | head -3 \
+              | sed 's/^ *//' | tr '\n' ';' | tr -s ' ')"
+      [ -n "$part" ] && CRASH="${CRASH}${f%%.txt}: $part | "
+    done
+    # If python itself failed, say so loudly instead of reporting "no report".
+    [ -z "$CRASH" ] && CRASH="<no pc found; files: $(ls -s "$RUN_DIR"/attempt-$attempt.ramoops.txt "$RUN_DIR"/attempt-$attempt.console.txt 2>/dev/null | tr '\n' ' ')>"
   fi
   echo "  crash: ${CRASH}"
-  echo "  bootreason: ${BOOTREASON:-?}"
+  echo "  bootreason: ${BOOTREASON:-?}  panicked=$PANICKED"
   {
     echo "attempt=$attempt outcome=$res t=${T_USED}s fresh=$fresh last_stage=$last_stage"
-    echo "bootreason=$BOOTREASON"
+    echo "bootreason=$BOOTREASON panicked=$PANICKED"
     echo "host_mem_before_trim=$MEM_BEFORE"
     echo "host_mem_after_trim=$MEM_AFTER"
     echo "host_mem_at_fire=$MEM_AT_FIRE"
@@ -247,6 +263,7 @@ for attempt in $(seq 1 "$N"); do
     echo "crash=$CRASH"
   } > "$RUN_DIR/attempt-$attempt.summary.txt"
   echo "[evidence] attempt $attempt archived ($(wc -c < "$RUN_DIR/attempt-$attempt.native.log" 2>/dev/null) B native log)"
+  echo "[t] +$((SECONDS-A0))s archived  ==> per-attempt total $((SECONDS-A0))s"
 
   printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,"%s"\n' \
     "$(date '+%Y-%m-%dT%H:%M:%S')" "$(sh_ "grep -o 'route=[a-z]*' $NATIVE_LOG 2>/dev/null | head -1 | cut -d= -f2")" \

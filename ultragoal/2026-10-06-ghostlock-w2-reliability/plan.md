@@ -49,9 +49,12 @@ Shizuku（shell 域，app 的**默认入口**）路上，写入链**可重复**�
   `GHOSTLOCK_SETTLE=1` + **`GHOSTLOCK_MCAST_SHAPE=b`** + **`GHOSTLOCK_MOVRECLAIM=512`**；
   对照"前 8 次 AFU（shape A）= 8/9 panic"。而**当前循环跑的是 shape A + MOVRECLAIM 关**，
   与那个正面结果的差异**只有这 2 个未测旋钮**（SETTLE 已等价开启）。
-  - **B1**：跑 `SHAPE=b MOVRECLAIM=512`，其余保持当前最佳，N≥4。
-    判据：`+0x4b8` 是否归零 / 是否出现"落空但不 panic"（`success=0` 后设备存活）。
-  - **B2**：若有效则二分（只 SHAPE / 只 MOVRECLAIM）—— round78 §3 提出但从未做完的分离实验。
+  - **B1 ✅ 已做（22:34，N=4）**：`SHAPE=b MOVRECLAIM=512`。**a1 是 Shizuku 路上第一次跑完整条链**
+    （walk#1/#2/#3 全存活、3 次写落地、`exploit complete`、设备未 panic），失败只剩 `beacon lead_uid=2000`。
+    a2/a3/a4 仍在 W1 崩（1×`+0x1b0`、2×`+0x4b8`）。
+    ⇒ **推翻**"shape B 让 miss 不崩"；**保留**"MOVRECLAIM 才是提高命中的那个"（待分离）。
+  - **B2（进行中，22:5x）**：**只 `MOVRECLAIM=512`（shape A 默认）**，N=4 —— 先测"提高命中"的那一个。
+    若 `+0x4b8` 归零 ⇒ MOVRECLAIM 是主角；若不然 ⇒ 再测"只 SHAPE=b"。
   - **B3**：读清 `main.c:925-940` 说的 "shape B harmful" 到底针对哪个 target
     （`fops.c:491-549` 对 shape B 的描述与之矛盾；`util.c:1426-1429` 的分派注释支持 fops.c）。
   - 备选：白名单里其余未扫的回收相关键（`PRESTEAL_HOLD` / `PAIR_WAIT` / `SENDM` / `MCAST_TRIPLE_OFF` …）。

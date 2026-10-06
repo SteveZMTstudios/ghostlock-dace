@@ -34,6 +34,10 @@
 
 ## 状态
 - 研究期：**已收敛**。`plan.md` v2（已过一轮独立审查，见 `reviews/plan-review-01.md`）。
-- 待裁决：D1（设备预算）/ D2（S2 次序）/ D4（是否建本地 git 仓库）—— 见 `decisions.md`。
+- 裁决：A12 设备预算 30 次/会话、A13 先零构建扫旋钮、A14 建本地 git 仓库 —— 均已记入 `decisions.md`。
+- **S0 已完成（验收 partial）**：单发墙钟 **7.2 → 3.5 min**（-49%）；目标是 N=3 ≤ 9 min，实测 **638 s（10.6 min）未达**，
+  残余是"panic 后重启 + 等 boot_completed"，属本设备固有开销。提交见 git `fbfa841`。
+  验收过程中又抓到并修掉两个仪器缺口（MSYS 路径导致 `crash: <no report>` 假阴性；崩点按**线程**归因）。
+- **S2a-B1 进行中**：`GHOSTLOCK_MCAST_SHAPE=b GHOSTLOCK_MOVRECLAIM=512`，N=4（22:3x 启动）。
+- 设备预算用量（本会话，上限 30）：S0 验收 3 次 + B1 至多 4 次。
 - 阻塞：无硬阻塞。
-- 阶段进度：S0 未开始；S1/S1b/S2a 已确认**零构建**（纯 env 开关）。

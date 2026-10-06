@@ -96,3 +96,58 @@ main.c 那段需要重新核实（它可能描述的是另一种 node 或 target
 3. 两处矛盾都在**我们自己的代码里**，属于 A8 要求"必须说清为什么与上游不同"的范畴；
 4. 结论必须靠**受控实验**（B2：只切 SHAPE，MOVRECLAIM 关）来定，不能靠读注释 —— 注释已经互相矛盾。
 
+---
+
+## B1 实测结果（2026-10-06 22:34，`work/bench-2026-10-06_223446_hunt/`）
+
+配置：`GHOSTLOCK_MCAST_SHAPE=b` + `GHOSTLOCK_MOVRECLAIM=512`（其余：`PAIRS=48`、`W2_SECOND=` 清空、默认 settle）。N=4。
+
+**两个开关都确认生效**（这是判据，不是假设）：
+```
+[*] mcast shape=B tri=0 pc=ffffff804d45c100 right=0000000000000000 left=ffffff8002d240f8
+[*] [mov] memfd stream armed: 512 pages (2048 KiB) in one write
+```
+`left = ffffff8002d240f8` = target = `selinux_state` ⇒ 按 round78 §2，shape B 让 walk 的
+`ldr x0,[x27,#0x10]` 读到**合法内核地址**。
+
+| 发 | 结果 | 写落地 | 最远 stage | 致命 pc |
+|---|---|---|---|---|
+| **a1** | **`timeout`（设备未重启 = 未 panic）** | **3** | **`W2b: repair init_cred+8`** | — |
+| a2 | PANIC | 1 | W1 | `+0x1b0` + NULL |
+| a3 | PANIC | 0 | W1 | `+0x4b8` + USER VA |
+| a4 | PANIC | 0 | W1 | `+0x4b8` + USER VA |
+
+### a1 是 Shizuku 路上第一次跑完整条链
+```
+mcast route won seq=1 walk#1   ← ✓
+mcast route won seq=1 walk#2   ← ✓
+mcast route won seq=1 walk#3   ← ✓   （三发 walk 全存活 = round78 的 3/3）
+W2b repair routed=0
+W2 witness: beacon lead_uid=2000 lead_seccomp=0 -- NOT rooted
+restore agent: 60 s timeout, still permissive
+NO root channel reachable (file channel rc=5, socket unreachable)
+[T+146534ms] exploit complete
+```
+⇒ **整条链跑通、三次 walk 全存活、设备自己没崩**（a2 的 `[unlock] already AFU` 证明 a1 没重启）。
+⇒ 剩下的唯一失败就是已知的最后一公里：`beacon lead_uid=2000 -- NOT rooted`（cred store 未生效），
+以及 `W2b repair routed=0`（5 次重试都没接住 ⇒ `init_cred+8` 留着脏值）。
+
+### 由此得到的两个结论（推翻一条、保留一条）
+1. **❌ 推翻 round78 §3 的假设 1**：shape B **并不能**阻止 `+0x4b8` 那一类 —— a3/a4 在 shape B 下**照样**以 `+0x4b8` + 用户 VA 崩。
+   与反汇编推理一致：`+0x4b8` 的故障来自 `x0=[x27,#0x10]`，若 `x27` 是**陈旧页上的 waiter**，读出来的就是用户 VA，
+   跟我们自己页里 `left` 写成什么无关。⇒ shape B 的作用是"**当回收命中时**让链走完"，不是"让 miss 不崩"。
+2. **✅ 保留 round78 §3 的假设 2**：MOVRECLAIM 才是**提高命中**的那一个（a1 的 3/3 walk 存活 + 3 次写落地，
+   而 S0 基线（shape A + 无 mov）3 发 0 写、3/3 崩）—— 但 n 太小，必须靠 B2 分离。
+
+### 本轮暴露的仪器问题（已修）
+**a1 归档出来的 crash 是假的**：a1 没有 panic，而 `/sys/fs/pstore` 保留的是**上一次** panic 的记录，
+于是 a1 的 `crash:` 显示成 `+0x4b8` —— 我差点把一个"跑完全程且设备存活"的发判成"崩在 W1"。
+⇒ 已加 `panicked=$PANICKED`（`boot_id` 是否变化）并在未 panic 时把 crash 明确标成
+`<none: this attempt did NOT panic; the pstore record belongs to an earlier boot>`。
+**本地 amend 过的判据（务必沿用）：先问"这一发到底 panic 了没有"，再看崩点。**
+
+### 成本
+N=4 墙钟 **2697 s = 11.2 min/发**（S0 时是 3.5 min/发）。已加逐步计时（`[t] +Ns device up / AFU / server / archived`），
+下一轮就能定位时间去哪了（怀疑是 panic 后 `wait_device` 等 `sys.boot_completed` 与解锁/server 重启的开销，而非 run 本身）。
+
+

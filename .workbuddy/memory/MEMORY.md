@@ -143,7 +143,18 @@
 ★ **`GHOSTLOCK_MOVRECLAIM=<n>`**（memfd 后端，推荐 **512**）= MOVABLE reclaim 流，`util.c:1831-1887` 自述它针对的正是我们的病：
 "freed slab block whose pageblock still carries MIGRATE_MOVABLE … **no amount of UNMOVABLE frag allocation can ever pop it** …
 geometry perfect, 'target slab discarded', and the first walk still reading a stale mm_struct"。
-曾上机执行过（`afu_mov_7487.log`: `[mov] stream armed: 512 pages`）；**当前循环没开**。
+曾上机执行过（`afu_mov_7487.log`: `[mov] stream armed: 512 pages`）。
+
+★★ **2026-10-06 22:34 B1 实测（`shape=B` + `MOVRECLAIM=512`，Shizuku 路，N=4）**：
+- **a1 是 Shizuku 路上第一次跑完整条链**：`route won walk#1/#2/#3`（三次 walk 全存活）→ `W2b repair routed=0`
+  → `beacon lead_uid=2000 -- NOT rooted` → `NO root channel reachable` → `[T+146534ms] exploit complete`，
+  **设备自己没 panic**（下一发 `[unlock] already AFU` 为证）。a2/a3/a4 仍崩（1×`+0x1b0`，2×`+0x4b8` 用户 VA）。
+- **❌ 推翻**"shape B 让 miss 不崩"：shape B 下**照样** `+0x4b8` + 用户 VA。`+0x4b8` 的 `x0=[x27,#0x10]`，
+  若 `x27` 是陈旧页里的 waiter，读出来就是用户 VA，与我们页里 `left` 无关。
+  ⇒ **shape B 只保证"命中时链能走完"，不制造命中。**
+- **✅ 待分离**：MOVRECLAIM 才是"提高命中"的候选（B2 只开 MOVRECLAIM、shape 回 A，正在跑）。
+- ⚠️ **pstore 会造假**：未 panic 的发，`/sys/fs/pstore` 仍是**上一次**的记录。a1 因此被显示成崩在 `+0x4b8`。
+  **判据：先问"这一发 panic 了没有"（`boot_id` 是否变化），再看崩点。**
 
 | 形状 | 字段 | 结果 |
 |---|---|---|
