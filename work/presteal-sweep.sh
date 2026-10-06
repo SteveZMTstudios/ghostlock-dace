@@ -143,6 +143,20 @@ for v in $VALUES; do
   for a in $(seq 1 "$PER_VAL"); do
     wait_device || { echo "[abort] device never came back"; exit 3; }
     health_gate
+    # A stray payload from an earlier (killed) attempt keeps its sockets, its
+    # memory footprint and -- worse -- the per-CPU order-2 pools this exploit's
+    # reclaim depends on, so an attempt on top of one is not a clean measurement.
+    # Observed 2026-10-07: two `gl213` survived their batch, `pkill -f
+    # libghostlock64.so` could not match them (the process name IS the binary
+    # name) and one survived `kill -9`.  Refuse rather than measure a poisoned
+    # machine and then attribute the result to the variable under test.
+    stray="$(sh_ "ps -A -o NAME 2>/dev/null | grep -c '^$BIN\$'" | tr -d ' \r')"
+    case "$stray" in
+      '') echo "[warn] stray check unreadable -- continuing" ;;
+      0) : ;;
+      *) echo "[abort] $stray stray '$BIN' process(es) alive -- refusing to measure on top of them;"
+         echo "        clean with: adb shell pkill $BIN  (or adb reboot), then re-run"; exit 7 ;;
+    esac
     sh_ "rm -f $LOG; true" >/dev/null
     bi0="$(boot_id)"
     if ! is_bootid "$bi0"; then echo "[skip] boot_id unreadable before launch"; continue; fi
@@ -157,25 +171,42 @@ for v in $VALUES; do
     sh_ "cd /data/local/tmp && setsid ./run.sh $BIN >/dev/null 2>&1 & sleep 2; true" >/dev/null
     echo "-- [$v] attempt $a/$PER_VAL  boot=${bi0:0:8}"
 
-    res="timeout"; t=0; offline=0
+    res="timeout"; t=0; offline=0; bad=0
+    # ONE adb round-trip per tick, read back BY LABEL.
+    #
+    # The previous version issued `boot_id`, the doors-open grep and the ps grep
+    # as THREE separate `adb shell` calls per tick.  On this watch each costs
+    # 1-3 s, so a "240 s" budget actually burned 8-10 minutes of wall clock while
+    # `t` only counted the sleeps -- that, not the exploit, is where most of the
+    # "why does one attempt take 12 minutes" went.  Measured 2026-10-07: the
+    # first D4 attempt printed no verdict for 11 minutes with a 240 s budget.
+    #
+    # Labels, never line numbers: adb can prepend an error line (`adb.exe: device
+    # ... not found`) and shift every positional field -- that is exactly how a
+    # fabricated DOORS OPEN was produced this evening.  $BIN/$LOG are expanded on
+    # the HOST here; the rest of the device script is single-quoted so nothing
+    # else is expanded on either side.
+    DEV_SNAP="B='$BIN'; L='$LOG'; "
+    DEV_SNAP="$DEV_SNAP"'echo "bi=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"; '
+    DEV_SNAP="$DEV_SNAP"'echo "doors=$(grep -c "doors open" < $L 2>/dev/null)"; '
+    DEV_SNAP="$DEV_SNAP"'echo "alive=$(ps -A -o NAME 2>/dev/null | grep -c "^$B$")"'
     while [ "$t" -lt "$POLL_MAX" ]; do
       sleep 10; t=$((t + 10))
-      bi="$(boot_id)"
+      snap="$(sh_ "$DEV_SNAP" 2>/dev/null)"
+      gv() { printf '%s\n' "$snap" | grep -m1 "^$1=" | cut -d= -f2- | tr -d ' \r'; }
+      bi="$(gv bi)"; doors="$(gv doors)"; alive="$(gv alive)"
       if ! is_bootid "$bi"; then
-        # NOT a panic by itself -- the launch loads the device and adb can hiccup.
-        sleep 5; bi="$(boot_id)"
-        if ! is_bootid "$bi"; then
-          if sh_ 'getprop sys.boot_completed' | grep -q '^1$'; then
-            echo "   [t=${t}s] boot_id unreadable but the device is up -- ignoring"
-            continue
-          fi
-          offline=1
-        fi
+        # adb lost the device -- a panic-reboot and a hiccup look identical from
+        # here, so require three consecutive failures before calling it a panic
+        # (treating one bad tick as a panic is the recorded landmine).
+        bad=$((bad + 1))
+        [ "$bad" -lt 3 ] && continue
+        res="PANIC(offline)"; break
       fi
-      if [ "$offline" = "1" ]; then res="PANIC(reboot)"; break; fi
+      bad=0
       if [ "$bi" != "$bi0" ]; then res="PANIC(bootid changed)"; break; fi
-      if sh_ "grep -q 'doors open' $LOG 2>/dev/null && echo Y" | grep -q Y; then res="DOORS-OPEN"; break; fi
-      if [ "$(sh_ "ps -A -o NAME | grep -c '^${BIN}\$'")" = "0" ]; then res="died(silent)"; break; fi
+      case "$doors" in ''|*[!0-9]*) ;; 0) ;; *) res="DOORS-OPEN"; break ;; esac
+      case "$alive" in ''|*[!0-9]*) ;; 0) res="exited"; break ;; esac
     done
 
     # ---- archive + extract (do not lose the attempt) ------------------------

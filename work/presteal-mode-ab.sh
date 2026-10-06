@@ -59,9 +59,14 @@ for r in $(seq 1 "$ROUNDS"); do
     echo "########## round $r  GHOSTLOCK_PRESTEAL=$m  $(date '+%H:%M:%S')"
     # GHOSTLOCK_PAIRS / PRESTEAL_PAIRS / W2_SECOND stay exactly as in the
     # settled baseline: this is a one-variable test.
+    # NO filter pipe here on purpose.  `bash script | grep` puts an external
+    # stdio program at the end of the chain, and grep block-buffers when its own
+    # stdout is not a tty -- so every progress line sat in a buffer until the
+    # invocation exited, which is why a 12-minute attempt looked like a hang and
+    # the driver log stayed at 128 bytes.  The caller tees/redirects the whole
+    # stream instead; filter the LOG afterwards, never the live stream.
     EXTRA_KV="GHOSTLOCK_PRESTEAL=$m" BIN="$BIN_" VALUES=40 PER_VAL=1 \
-      bash presteal-sweep.sh 2>&1 \
-      | grep -E "PRESTEAL_PAIRS=|attempt 1/1|\[verdict\]|REFUSING|abort|\[health\]"
+      bash presteal-sweep.sh 2>&1
   done
 done
 echo "=== PRESTEAL MODE A/B DONE $(date '+%H:%M:%S') ==="

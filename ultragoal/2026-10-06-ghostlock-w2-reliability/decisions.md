@@ -45,3 +45,59 @@
 - 选项：① 在任务根建仓库，配 `.gitignore` 排除 `*.zip` / `*.img` / `fw/` / `GhostLockApp/build/`，只提交 `ultragoal/` + `work/*.sh` + `work/tools/ghostlock-app` 的源码改动；② 不建，用文件快照取代阶段提交。
 - 推荐 ①，但这属于"跨范围/根级"改动，按你的要求必须先问。
 - 阻塞：S0 之后的"阶段提交"动作。
+
+---
+
+## 2026-10-07 00:5x —— **D4 定向实验（本条是当前主线）**
+
+### 依据
+`util.c:19-92` 的 **PORT DEVIATION LEDGER**（D1/D2/D3）+ `util.c:2078-2106` 的 **D4**：
+- 回收分配 **order-2 MIGRATE_UNMOVABLE** skb frag；被释放的页会记到**它所在 pageblock 的 migratetype** 的 per-CPU 链表上
+  ⇒ 交接只有在**目标 slab 页处于 UNMOVABLE pageblock** 时才可能赢；免费拿到这种 pageblock 的唯一条件是
+  slab 被 `free_list[UNMOVABLE][2]` 服务。
+- **mode 1（当前默认，= 所有历史运行）在 AFU 上"严格更差"**：它刻意清空 `free_list[UNMOVABLE][2]`，
+  把泄漏子进程那一页逼进 `__rmqueue_fallback()` 赌博。
+- **mode 2**：先分配 burst（偷+改标）再释放 ⇒ slab 遇到有货的 UNMOVABLE 表 ⇒ 确定性拿到 UNMOVABLE pageblock。
+- 作者**预注册的证伪判据**（原文）：*"If PRESTEAL=2 changes nothing, the pageblock migratetype is not the deciding
+  variable and this comment is wrong."* ⇒ **无论结果如何都可判定**（这正是 A6 要的形式）。
+
+### 事实核查
+- 配方无 `GHOSTLOCK_PRESTEAL` ⇒ 默认 1；`grep -rl "presteat=2"` 空 ⇒ **该臂从未跑过**。
+- `pageblock_order = 10`（4 MB，作者 root 读 `/proc/pagetypeinfo` 实测）⇒ `pageblock_order/2 = 5 > order 2`。
+  （想用反汇编独立复核 `steal_suitable_fallback`/pindex 公式，但本 vmlinux 符号表不含分配器内部函数——已内联；
+  以实验为准，不再花时间。）
+
+### 设计
+`work/presteal-mode-ab.sh`：`ARMS="1 2 0" ROUNDS=5`，**交错**、每次 1 发、单变量、其余键固定（PAIRS=48/PRESTEAL_PAIRS=40/W2_SECOND=空）。
+选 3 臂而非 2 臂：mode 0（纯 LIFO，最接近上游）用 5 发换一条独立的机制信息，值得。
+**臂验证只看每发自己的日志**（`presteal=1` 的 pool 行 / `presteal=2` 的 UNMOVABLE seed 行 / mode 0 两者皆无）。
+分析器 `work/presteal-mode-report.py`；panic 判定取该批 `sweep.csv` 的 `verdict`。
+
+### 判据（事先写死）
+1. mode 2 的 **W1 落地率显著高于 mode 1**，且 `witness -> HIT` 比例上升 ⇒ D4 成立，继续沿此方向（下一步 polish mode 2 的 seed 量 / 与 settle 组合）。
+2. mode 2 ≈ mode 1 ⇒ **pageblock migratetype 不是决定变量**，D4 注释作废；回到"第二个 prepare 少做了什么"的结构性排查。
+3. mode 0 明显好 ⇒ 上游纯 LIFO 路径在本机可用，应考虑把 D1 默认关掉（并复核 D2 是否仍必要）。
+
+### 观察到的**两个独立终点**（别混）
+D4 实验第 1 发（mode 1）就给了完整形态：`walk#1 ✓ → walk#2 ✓ → walk#3 ✓ → exploit complete`，
+**三个 walk 全部 won**，但 `NO root channel reachable (file channel rc=5, socket unreachable)` ⇒ 设备留在 permissive。
+⇒ 说明终点的失败有两个互不相同的层：
+1. **回收可靠性**（D4 / settle 管的就是它）—— 决定 walk 能不能 won；
+2. **cred store 是否真的落到 target** —— 决定 root 子进程能不能变 uid 0。
+   离线已证：`/proc/<pid>/status` 的 `Uid:` 读 **real_cred（0x790）**，`getuid()` 读 **cred（0x798）**，
+   而 W2 默认只写 0x798 ⇒ `beacon lead_uid=2000` **不能单独证明 store 失败**；
+   而且 `commit_creds()` 有 `BUG_ON(cred != real_cred)` ⇒ **两个指针都必须写**。
+   ⇒ 只有 **shape B**（无条件 `*(target)=value`）**且** `W2_SECOND=realcred`（补写 0x790）才可能同时满足。
+
+### 排队中的下一步（等 D4 结果）
+- 若 **mode 2 有效**（W1/W2 稳定落地）⇒ 立刻做「**mode2 + shape B + `W2_SECOND=realcred`**」，
+  **两个见证分开记**：`/proc/<pid>/status` 的 `Uid:`（=real_cred）与子进程自己的 `getuid()`（=cred）。
+  判据：`getuid()==0`；`Uid:` 与 `getuid()` 都是 0 ⇒ 最后一公里打开。
+- 若 **mode 2 无效** ⇒ 按 D4 的预注册判据宣布"pageblock migratetype 不是决定变量"，
+  转向 **`GHOSTLOCK_PRESTEAL_HOLD=1`（需先推 gl214）** 与 **`GHOSTLOCK_PRESTEAL=0`** 的解释，
+  并回到"第 2 次 prepare 少做了什么"的结构性排查。
+
+### 本轮已知的混淆（分析时必须处理）
+设备在"跑完但不 panic"之后会被留在 **permissive**（A7：不自动重启），于是**下一发**的 settle 判据会变成 PSI
+（`/proc/pressure/memory` 在 enforcing 下被 SELinux 挡掉）⇒ **臂与判据可能相关**。
+报告器已带 `enf`/`cm`（churn metric）两列，并**按判据分层**输出，禁止把两种判据混在一起汇总。

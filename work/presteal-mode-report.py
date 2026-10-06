@@ -55,18 +55,30 @@ def one(path):
     else:
         mode = "?"
     pool = re.search(r"pool\(held=(\d+) seed=(\d+) rel_pairs=(\d+)\)", s)
-    fire = re.search(r"\[settle\] firing: \S+?=(\d+) \(calm<=(\d+)\) after (\d+)ms", s)
+    fire = re.search(r"\[settle\] firing: (\S+?)=(\d+) \(calm<=(\d+)\) after (\d+)ms", s)
+    metric = re.search(r"\[settle\] churn metric = (\S+)", s)
+    enf = re.search(r"startup context[^\n]*enforce=(\d)", s)
     stages = re.findall(r"=== ([A-Za-z0-9:_ .+-]+) ===", s)
     return dict(
         file=os.path.basename(path), dir=os.path.basename(os.path.dirname(path)),
         mode=mode,
+        enf=(enf.group(1) if enf else "?"),
+        # The churn metric is chosen at runtime ('first readable source wins'), and
+        # /proc/pressure/memory is SELinux-denied to the shell domain while
+        # enforcing -- so the metric is a 1:1 proxy for the SELinux mode at start.
+        # It MUST be carried into the analysis: an arm that happens to start
+        # permissive gets the better gate and is therefore advantaged on W1.
+        cm=("psi" if metric and "psi" in metric.group(1) else
+            ("vmstat" if metric else "?")),
         pool=(f"h{pool.group(1)}/s{pool.group(2)}/r{pool.group(3)}" if pool else "-"),
-        settle=(f"{fire.group(1)}@{fire.group(3)}" if fire else "-"),
+        settle=(f"{fire.group(2)}@{fire.group(4)}" if fire else "-"),
         w1="route won seq=1 walk#1" in s,
         w2="route won seq=1 walk#2" in s,
-        w2b="W2b repair routed=1" in s,
+        w2b="route won seq=1 walk#3" in s,
+        repair="W2b repair routed=1" in s,
         hit="-> HIT" in s,
         doors="[GLROOT] payload: doors open" in s,
+        complete="exploit complete" in s,
         writes=len(re.findall(r"write LANDED", s)),
         last=(stages[-1].strip() if stages else "-"),
         lead=("uid=0" if re.search(r"lead_uid=0\b", s) else
@@ -96,13 +108,15 @@ def main(argv):
     if not rows:
         print("no attempts found in", argv)
         return 1
-    print(f"{'dir':<26}{'file':<20}{'md':<4}{'pool':<14}{'settle':<14}"
-          f"{'W1':>3}{'W2':>3}{'W2b':>4}{'HIT':>4}{'w':>3}  verdict / pc")
+    print(f"{'dir':<26}{'file':<20}{'md':<3}{'enf':<4}{'cm':<8}{'pool':<14}"
+          f"{'settle':<12}{'W1':>3}{'W2':>3}{'W3':>3}{'rep':>4}{'HIT':>4}{'cmp':>4}"
+          f"{'w':>3}  verdict / pc")
     for r in rows:
-        print(f"{r['dir']:<26}{r['file']:<20}{r['mode']:<4}{r['pool']:<14}"
-              f"{r['settle']:<14}{int(r['w1']):>3}{int(r['w2']):>3}{int(r['w2b']):>4}"
-              f"{int(r['hit']):>4}{r['writes']:>3}  {r['verdict']} {r['panicsite'][:34]}"
-              f"  last={r['last']}")
+        print(f"{r['dir']:<26}{r['file']:<20}{r['mode']:<3}{r['enf']:<4}{r['cm']:<8}"
+              f"{r['pool']:<14}{r['settle']:<12}{int(r['w1']):>3}{int(r['w2']):>3}"
+              f"{int(r['w2b']):>3}{int(r['repair']):>4}{int(r['hit']):>4}"
+              f"{int(r['complete']):>4}{r['writes']:>3}  {r['verdict']} "
+              f"{r['panicsite'][:30]}  last={r['last']}")
     print()
     for m in sorted(set(r["mode"] for r in rows)):
         sub = [r for r in rows if r["mode"] == m]
@@ -110,10 +124,20 @@ def main(argv):
         def pct(k):
             return f"{sum(1 for r in sub if r[k])}/{n}"
         panic = sum(1 for r in sub if "PANIC" in r["verdict"])
-        print(f"mode={m}: n={n}  W1 {pct('w1')}  W2 {pct('w2')}  W2b {pct('w2b')}  "
-              f"HIT {pct('hit')}  doors {pct('doors')}  panic {panic}/{n}  "
-              f"writes={sum(r['writes'] for r in sub)}  lead_uid=0: "
-              f"{sum(1 for r in sub if r['lead'] == 'uid=0')}/{n}")
+        print(f"mode={m}: n={n}  W1 {pct('w1')}  W2 {pct('w2')}  W3 {pct('w2b')}  "
+              f"repair_ok {pct('repair')}  HIT {pct('hit')}  complete {pct('complete')}  "
+              f"panic {panic}/{n}  lead_uid=0 {sum(1 for r in sub if r['lead'] == 'uid=0')}/{n}")
+    print()
+    print("STRATIFIED BY CHURN METRIC (== SELinux mode at start; do not pool these):")
+    for cm in sorted(set(r["cm"] for r in rows)):
+        for m in sorted(set(r["mode"] for r in rows)):
+            sub = [r for r in rows if r["cm"] == cm and r["mode"] == m]
+            if not sub:
+                continue
+            n = len(sub)
+            print(f"  cm={cm:<7} mode={m}: n={n}  W1 {sum(1 for r in sub if r['w1'])}/{n}  "
+                  f"W2 {sum(1 for r in sub if r['w2'])}/{n}  "
+                  f"complete {sum(1 for r in sub if r['complete'])}/{n}")
     bad = [r["file"] for r in rows if r["mode"] == "?"]
     if bad:
         print("\nWARNING unclassified arm in:", bad)
