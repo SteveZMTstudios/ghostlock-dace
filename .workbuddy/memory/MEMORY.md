@@ -90,6 +90,18 @@
   ⚠️ **本机 `panic_on_warn=0` 但 WARN 实测仍致死**（`Unexpected kernel BRK exception at EL1`）⇒ **"内核告警≈死"**，伪造对象必须活过 PI 链的**后续遍历**（`get_task_struct`/`put_task_struct`/`wake_up_state`），不只是让 store 落地。
   ⚠️ **pstore 里第一条 `pc :` 不是致命项**：每发都会先出现一条**无关的** `WARNING: CPU: … at mm/page_alloc.c:5255 __alloc_pages_slowpath+0xa68/0xc1c`，而 `+0xa68` 反汇编就是 `brk #0x800`（`WARN_ON_ONCE_GFP`）。**判据 = 最后一条 `pc :`（或 `Internal error:` 之后那条）**。我曾据此把 Shizuku 6 发误判成"5/6 死在分配器"。
   ⚠️ summary 里的 `panicsite` 读的是设备上**活的** pstore ⇒ 本发没 panic 时会拿到**上一条**记录（本轮 attempt 1–5 打出同一条 `T1458/200.570002`）。
+  ⚠️ **判定字符串绝不能"多命令设备往返 + 按行号取"**（2026-10-06 23:5x 我因此**伪造了一个 `DOORS OPEN`**）：
+  snapshot 输出 5 个裸值、主机 `sed -n Np` 取；adb 在前面插一行错误（`adb.exe: device ... not found`，实测会出现）⇒ 全部错位 ⇒
+  `doors` 拿到错误文本 ⇒ `[ "$doors" != "0" ]` 为真 ⇒ **宣布成功并终止整轮**（设备其实什么都没开）。
+  修法：设备端**自带标签**输出、主机**按标签**读；计数取**末尾数字**（toybox `grep -c` 输出 `FILE:COUNT`；`$( ... < $F )` 会静默返回空）；
+  解析不出数字就**重试，不猜**。**通则：判定必须来自单一可核对的字段。**
+  ⚠️ **先问"这一发 panic 了没有"（`boot_id` 是否变化），再看崩点**（未 panic 的发，pstore 仍是上一次的记录）。
+
+## ★★★★★ 两个 cred 指针**必须相等**（内核要求，离线可验）
+`main.c:3029-3037` 记录：`commit_creds()` 有 `BUG_ON(task->cred != old)`（`old = real_cred`）
+⇒ **只 swap 一个指针的任务，在下一次 cred commit 时会 panic**（实测：`[GLROOT] payload: doors open` 之后 `commit_creds+0x47c` oops）。
+⇒ W2 必须**两个都写**（0x798 + 0x790）。payload 的成功标记是 `main.c:3206` 的 `[GLROOT] payload: doors open`。
+
   ⇒ 现在的形态：最远的两发是 `W1 ✓ → W2 ✓ → witness HIT → W2b`，死在 **W2 之后 walk 的延续段**（`+0x1b0`/`+0xe88`），不是 W1。`gl_build_owner_pool()` **默认禁用**（`GHOSTLOCK_OWNER_POOL` 未设即 return）。
 - **写是否生效的实证**：四次 walk 全 won，但 `W2 witness: beacon lead_uid=2000 -- NOT rooted` ⇒ **cred 那次 store 没生效**（shape A 是条件写，要求 `*(target+8)==node`；`cred+8`=0x7A0 是 `cached_requested_key`，不满足）。
 - **历史更正（勿再引用旧结论）**：① "W1 只有 15%" 是**读错文件**造成的（实际 ~3/4）；② "adb 路 0/4 证明 launcher 无罪" 那批日志不可信，**依据无效**；③ `SETTLE_MAXMS=6000` 与 `GHOSTLOCK_ROUTE=tcp` **均已否证**；④ "settle 上限决定成败" **否证**。
