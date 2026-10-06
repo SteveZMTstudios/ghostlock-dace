@@ -154,8 +154,27 @@ for v in $VALUES; do
     case "$stray" in
       '') echo "[warn] stray check unreadable -- continuing" ;;
       0) : ;;
-      *) echo "[abort] $stray stray '$BIN' process(es) alive -- refusing to measure on top of them;"
-         echo "        clean with: adb shell pkill $BIN  (or adb reboot), then re-run"; exit 7 ;;
+      *)
+        # CLEAN, do not abort.  A run that completes the chain without panicking
+        # deliberately leaves a root-channel holder alive ("temporary root ready;
+        # root manager handoff pending"), so a stray is the NORMAL state after a
+        # good attempt -- the first version of this guard aborted on it and
+        # silently threw away 9 of 15 invocations.  A guard must distinguish
+        # "contaminated, must be cleaned" from "conditions, must be abandoned";
+        # turning the former into the latter loses most of the sample.
+        echo "[clean] $stray stray '$BIN' alive (normal after a completed run) -- cleaning"
+        sh_ "pkill $BIN" >/dev/null 2>&1
+        sleep 3
+        stray="$(sh_ "ps -A -o NAME 2>/dev/null | grep -c '^$BIN\$'" | tr -d ' \r')"
+        if [ "$stray" != "0" ]; then
+          # It is in state D/unkillable, so take a known start state instead.
+          echo "[clean] pkill did not take -- rebooting for a known start state"
+          adb reboot >/dev/null 2>&1
+          t=0; until online; do sleep 5; t=$((t + 5)); [ "$t" -gt 300 ] && break; done
+          sleep 15
+          echo "[clean] back: uptime=$(sh_ 'cut -d. -f1 /proc/uptime')s enforce=$(sh_ 'getenforce')"
+          sh_ "pkill $BIN" >/dev/null 2>&1
+        fi ;;
     esac
     sh_ "rm -f $LOG; true" >/dev/null
     bi0="$(boot_id)"

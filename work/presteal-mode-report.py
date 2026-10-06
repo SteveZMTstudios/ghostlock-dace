@@ -8,7 +8,33 @@
 import glob
 import os
 import re
+import subprocess
 import sys
+
+
+def class_of(dirpath, attempt):
+    """Fatal pc for THIS attempt, attributed by thread (crash-parse.py).
+
+    The batch CSV's panicsite takes the FIRST 'pc :' in the dump, and every dump
+    opens with the unrelated 'WARNING ... __alloc_pages_slowpath+0xa68' -- so it
+    is not usable as a class.  And an archived ramoops cannot even say whether the
+    attempt panicked at all, because /sys/fs/pstore keeps the most recent record.
+    panic-vs-not comes from the batch CSV verdict; the CLASS comes from here.
+    """
+    rp = os.path.join(dirpath, f"presteal40-a{attempt}.ramoops.txt")
+    if not os.path.exists(rp):
+        return "-"
+    try:
+        out = subprocess.run([sys.executable, os.path.join(os.path.dirname(
+            os.path.abspath(__file__)), "crash-parse.py"), rp],
+            capture_output=True, text=True, timeout=90).stdout
+    except Exception:
+        return "?"
+    m = re.search(r"fatal pc = (\S+)", out)
+    if not m:
+        return "-"
+    f = re.search(r"fault = (\S+)", out)
+    return m.group(1) + ("|" + f.group(1) if f else "")
 
 
 def verdicts(dirpath):
@@ -102,8 +128,9 @@ def main(argv):
         if not r:
             continue
         m = re.search(r"-a(\d+)\.log$", r["file"])
-        r["verdict"], r["panicsite"] = vmap.get(
-            (r["dir"], int(m.group(1)) if m else -1), ("?", "-"))
+        idx = int(m.group(1)) if m else -1
+        r["verdict"], r["panicsite"] = vmap.get((r["dir"], idx), ("?", "-"))
+        r["cls"] = class_of(r["dir"], idx) if "PANIC" in r["verdict"] else "-"
         rows.append(r)
     if not rows:
         print("no attempts found in", argv)
@@ -115,8 +142,8 @@ def main(argv):
         print(f"{r['dir']:<26}{r['file']:<20}{r['mode']:<3}{r['enf']:<4}{r['cm']:<8}"
               f"{r['pool']:<14}{r['settle']:<12}{int(r['w1']):>3}{int(r['w2']):>3}"
               f"{int(r['w2b']):>3}{int(r['repair']):>4}{int(r['hit']):>4}"
-              f"{int(r['complete']):>4}{r['writes']:>3}  {r['verdict']} "
-              f"{r['panicsite'][:30]}  last={r['last']}")
+              f"{int(r['complete']):>4}{r['writes']:>3}  {r['verdict']:<22}"
+              f"{r['cls'][:50]:<52} last={r['last']}")
     print()
     for m in sorted(set(r["mode"] for r in rows)):
         sub = [r for r in rows if r["mode"] == m]
@@ -127,6 +154,18 @@ def main(argv):
         print(f"mode={m}: n={n}  W1 {pct('w1')}  W2 {pct('w2')}  W3 {pct('w2b')}  "
               f"repair_ok {pct('repair')}  HIT {pct('hit')}  complete {pct('complete')}  "
               f"panic {panic}/{n}  lead_uid=0 {sum(1 for r in sub if r['lead'] == 'uid=0')}/{n}")
+    print()
+    print("FATAL CLASS PER ARM (reclaim miss = +0x4b8 with a USER VA; "
+          "+0x1b0/+0xe88 = the forged object did not survive the walk):")
+    for m in sorted(set(r["mode"] for r in rows)):
+        sub = [r for r in rows if r["mode"] == m and "PANIC" in r["verdict"]]
+        h = {}
+        for r in sub:
+            k = r["cls"].split("|")[0]
+            k = ("+0x4b8" if "0x4b8" in k else "+0x1b0" if "0x1b0" in k else
+                 "+0xe88" if "0xe88" in k else ("none" if k in ("-", "?") else k))
+            h[k] = h.get(k, 0) + 1
+        print(f"  mode={m}: " + "  ".join(f"{k}={v}" for k, v in sorted(h.items())))
     print()
     print("STRATIFIED BY CHURN METRIC (== SELinux mode at start; do not pool these):")
     for cm in sorted(set(r["cm"] for r in rows)):

@@ -85,6 +85,19 @@ port 逐条记录了与上游的每一处偏离（WHAT/WHY/EVIDENCE/SWITCH/STATU
   ⇒ 安静是**概率性**保证，`presteal=2` 是**确定性**保证。
 - **口径更正**：W1 的"46%"是**跨所有批次/模式**的总数；**在已收敛的配置里 W1 ≈ 87%（13/15），真正的瓶颈是 W2 cred**（2/15）。
   D4 也解释 W2：第二个 prepare 又要拿新的 slab 页，此时 machine 已被自己的 spray 消耗过。
+- ★★ **D4 已于 2026-10-07 02:5x 判定成立**（三臂交错 `ARMS="1 2 0"`，n=20，全部 `enforce=1` 起跑 ⇒ 判据统一）：
+
+  | 臂 | n | W1 | W2 | W3 | repair_ok | HIT | **完整** | panic | 致命崩点 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 0（无池） | 5 | 2/5 | 2/5 | 2/5 | 1/5 | 2/5 | 1/5 | 4/5 | `+0x1b0`×4 |
+  | **1（历史默认）** | 9 | **9/9** | **2/9** | 2/9 | 2/9 | 2/9 | **2/9** | 7/9 | **`+0x4b8`×7（全为用户 VA = 回收 miss）** |
+  | **2（D4 提议）** | 6 | 5/6 | **4/6** | 4/6 | **3/6** | **4/6** | **3/6** | **3/6** | `+0x1b0`×2、`+0xe88`×1 |
+
+  **最强证据是"类别"而非"率"**：`+0x4b8`+用户 VA（页不是我们的）**只出现在 mode 1（7/7）**，mode 2 **零次**；
+  mode 2 的失败改成 `+0x1b0`/`+0xe88`（页已是我们的、**伪造对象没活过 PI 链遍历**）。
+  ⇒ **mode 2（`GHOSTLOCK_PRESTEAL=2`）是新基线**；mode 0 不能替代（W1 仅 2/5）。
+  ⇒ `lead_uid=0` 20/20 未出现 ⇒ **最后一公里（cred 两个指针）仍是独立的一道墙**。
+  文档：`ultragoal/2026-10-06-ghostlock-w2-reliability/deliverables/S3-presteal-mode-ab-result.md`。
 
 ## ★★★★★ 根因（已找到并修复）：漏了 `cleanup_page_prepare_state()`
 上游 `support/util.cpp:477 prepare_kernel_page()` 开头两行是 `close_reclaim_sockets(); cleanup_page_prepare_state();`，注释原话：*"Keeping the final post-spray memfd pinned leaked one mm_struct per stage and **progressively poisoned later sprays**."*
