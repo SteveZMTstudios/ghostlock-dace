@@ -63,6 +63,29 @@
   `[slab] target window: mm A->B slabs C->D -> "target slab discarded" / "TARGET SLAB NEVER FREED"`，
   **只在 `GHOSTLOCK_DIAG>=2` 打印**（它是一次 `/proc/slabinfo` 读，会从刚建立好顺序的 per-CPU 链表取对象，破坏 shaping free 的头 ⇒**会扰动的诊断**）。同处注释记着 2026-10-01 实测："geometry perfect（target slab discarded、reclaim 1248 frag pages、prepare ok attempt=1）而第一次 walk 仍解引用到陈旧 mm_struct" ⇒ **即使 slab 已丢弃也不够，问题在 frag 没拿到它**。
 
+## ★★★★★ ★★ port 自己的"偏离账本"（`util.c:19-92`）+ **D4 预注册证伪测试**（2026-10-07 00:5x）
+port 逐条记录了与上游的每一处偏离（WHAT/WHY/EVIDENCE/SWITCH/STATUS），**先读它，别自己重推**：
+- **D1 `presteal_pool()`**（`GHOSTLOCK_PRESTEAL=1` 默认）：持住 ~1040 个 order-2 块，在目标 free 前一次性释放。
+- **D2 `flush_pcp_burst()` pre-close**（`GHOSTLOCK_FLUSH` bit0=1）：`FLUSH=0` 在 BFU **可复现 panic** ⇒ **载重，不许简化掉**。
+- **D3 同函数 post-close**（bit1=2）：**实测恒 `post=0`** ⇒ 在本机从未真正生效（故 FLUSH=1 与 =3 等价）。
+- **D4**（`util.c:2078-2106`，写在 `int use_presteal = 1;` 上方）：**回收分配 order-2 MIGRATE_UNMOVABLE 的 skb frag，
+  而被释放的页会被记到"它所在 pageblock 的 migratetype"的 per-CPU 链表上**（`free_unref_page_prepare() -> get_pfnblock_migratetype()`）
+  ⇒ 交接只有在**目标 slab 页处于一个标为 UNMOVABLE 的 pageblock** 时才可能赢。slab **免费**拿到 UNMOVABLE pageblock 的条件
+  = 它被 `free_list[UNMOVABLE][2]` 服务（那张表上任何东西的 pageblock 按构造即 UNMOVABLE）。只有走 `__rmqueue_fallback()` 时
+  pageblock 才变成赌博（`steal_suitable_fallback()` 仅在 `free_pages+alike_pages >= pageblock_nr_pages/2` 时改标；AFU 机器做不到）。
+  **Mode 1 在 AFU 上"严格更差"**：它刻意清空 `free_list[UNMOVABLE][2]`，把**泄漏子进程的 mm_struct slab 页（整轮都依赖的那页）逼进 fallback 赌博**；
+  **Mode 2**＝先分配 burst（偷+改标 pageblock 为 UNMOVABLE）**再释放** ⇒ slab 遇到有货的 UNMOVABLE 表 ⇒ **确定性**拿到 UNMOVABLE pageblock。
+  **原文的预注册证伪判据**：*"AFU + PRESTEAL=2 should root …, while AFU + PRESTEAL=1 keeps failing. **If PRESTEAL=2 changes nothing,
+  the pageblock migratetype is not the deciding variable and this comment is wrong.**"*
+- **两个硬事实**：① 配方无 `GHOSTLOCK_PRESTEAL` ⇒ **我们一直跑 mode 1**（D4 自称最差的模式）；
+  ② **`presteal=2` 从未在任何归档日志里出现** ⇒ 预注册测试从未执行。`pageblock_order = 10`（**4 MB**，作者 root 读 `/proc/pagetypeinfo` 实测），
+  故 `pageblock_order/2 = 5 > 我们的 order 2` ⇒ 反汇编 `find_suitable_fallback` 亦见 `cmp w1,#9` 一类常量比较。
+- **统一（两条线索是同一个变量）**：settle"真的达到安静"（`at=15000`）⇒ W1 6/7；而 D4 说目标页必须在 UNMOVABLE pageblock。
+  **安静 ⇒ 没人抢 `free_list[UNMOVABLE][2]` ⇒ slab 直接从 UNMOVABLE 被服务 ⇒ 目标页在 UNMOVABLE pageblock ⇒ 可达。**
+  ⇒ 安静是**概率性**保证，`presteal=2` 是**确定性**保证。
+- **口径更正**：W1 的"46%"是**跨所有批次/模式**的总数；**在已收敛的配置里 W1 ≈ 87%（13/15），真正的瓶颈是 W2 cred**（2/15）。
+  D4 也解释 W2：第二个 prepare 又要拿新的 slab 页，此时 machine 已被自己的 spray 消耗过。
+
 ## ★★★★★ 根因（已找到并修复）：漏了 `cleanup_page_prepare_state()`
 上游 `support/util.cpp:477 prepare_kernel_page()` 开头两行是 `close_reclaim_sockets(); cleanup_page_prepare_state();`，注释原话：*"Keeping the final post-spray memfd pinned leaked one mm_struct per stage and **progressively poisoned later sprays**."*
 我们只调了第一句；`cleanup_page_prepare_state()`（真正关 ctx memfd 的）**只在失败路径**被调，而 `prepare_ctxs()` 直接 `calloc` 覆盖旧数组、**旧 memfd 从不关闭** ⇒ 每 stage 漏掉上一阶段钉住的 mm_struct（+`skb_buf`）⇒ 完美对应"**W1 落、W2 必 miss**"。
