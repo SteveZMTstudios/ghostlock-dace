@@ -6,7 +6,9 @@
 > 逐日细节 `.workbuddy/memory/2026-10-0X.md`；10-06 全文 `DETAIL-2026-10-06-full.md`；
 > 交接 `work/HANDOFF-2026-10-06-why-W1-collapsed.md`；任务 `ultragoal/2026-10-06-ghostlock-w2-reliability/`。
 
-## ★★★ 里程碑：锁定 BL 下已取到 root（2026-10-07 03:53）
+## ★★★ 里程碑：锁定 BL 下已取到 root（2026-10-07 03:53）—— **⚠️ 该发是 BFU 工况**
+> 事后用 `state` 行核实：`memfree=223952 kB` = BFU。**交付工况（AFU）从未成功过**，
+> 见下面「AFU 实测」。这条里程碑**不能当成交付证据**。
 - 配置 = `GHOSTLOCK_PRESTEAL=2` + `GHOSTLOCK_W2_SECOND_FRESH=1` + `PAIRS=48` + `PRESTEAL_PAIRS=40`
   + `W2_SECOND=`空 + `KEEP_PERMISSIVE=1` + `MAX_ATTEMPTS=5`；payload **sha `d42fa491`（2,397,880 B）= `/data/local/tmp/gl218`**。
 - 四重独立见证：①`gl.out` 首行 boot_id 与本发一致 ②`real_cred store verified: child real_cred uid 2000 -> 0`
@@ -14,6 +16,44 @@
   以 uid 2000 发起得 `uid=0 context=u:r:magisk:s0`**。`waited 10900ms` ⇒ 11 s 闭合。
 - 文档 `work/MILESTONE-2026-10-07-root.md`；证据 `work/MILESTONE-2026-10-07-root/` + `work/sweep-2026-10-07_034245/`。
 - 残余崩点 `+0x1b0`/`+0x4b8` 未除 ⇒ **单发复现率约 1/5–1/3**（靠 `MAX_ATTEMPTS=5` 重试；sweep 命中自动停）。
+
+## ★★★★★ 交付前提 = **AFU**（Steve 2026-10-07 纠正）—— 别再拿 BFU 的数当交付数
+- Shizuku 路**结构上不能跑 BFU**（BFU 下 `ShizukuProvider` 不实例化）⇒ 交付工况就是 **AFU**。
+- 两 regime **不可比**：BFU 刚开机、安静、空闲池健康（~210 MB）；AFU 用户 app 全在
+  （实测 procs **425–531**、MemFree **27–170 MB**）、**空闲内存碎片化**——而这正是 reclaim 接头变难的原因。
+- ⚠️ **`presteal-sweep.sh` 曾只等 `sys.boot_completed=1`（BFU 也成立）⇒ 2026-10-07 之前的所有批次
+  （含 03:53 里程碑、21:43 的 1/4）全是 BFU 数。**
+- **设备上真判据**：`dumpsys user | sed -n 's/.*State: \(RUNNING_[A-Z]*\).*/\1/p'` = **`RUNNING_UNLOCKED`**
+  （重锁屏仍保持，只有重启才回 `RUNNING_LOCKED`）。❌ **`sys.user.0.ce_available` 本机不存在**（返回空）——
+  用它当闸门会"永远拒绝"而不是"测一个"。
+- 解锁序列（实测 `RUNNING_LOCKED`→`RUNNING_UNLOCKED`，+11 s）：`input keyevent 224` → `82`
+  → `wm dismiss-keyguard` → `input text <PIN>` → `66`。**PIN 不入库**，只经 `UNLOCK_PIN` 传。
+- `presteal-sweep.sh` 现有 **AFU 闸门**（`AFU=1` 默认 / `UNLOCK_PIN=<pin>`；不满足 exit 7），
+  并打印 `[regime]`。**跑任何"率"之前先看这一行。**
+
+## ★★★★★ settle 闸门确证是缺陷（2026-10-07），已改为**相对**判据
+- 旧判据 = 绝对阈值（PSI 在 shell 域 DENIED ⇒ 退化成 `vmstat-pages/s<=80`）。真实归档读数
+  **1461 / 1414 / 217 / 137** ⇒ **阈值不可达 ⇒ 每次靠 20 s 上限硬发 ⇒ 在 churn 里开火**。
+  与既有记录吻合：**真达标 ⇒ 首次 walk 6/7；上限硬发 ⇒ 27/57**。
+- 新判据 = **相对**（"当前样本在本次 settle 见过的最安静值 25% 以内"，floor=0，自校准无魔数）；
+  新增指标 **`cpu-kwork-ji/s`** = `/proc/stat` per-CPU `system+irq+softirq`（**每个域都可读**）。
+- ⚠️ **`sscanf(line+3, …)` 会把 CPU 序号吃进 v[0]**（正确是 `v[3]+v[6]+v[7]`）。
+  第一版求和 `v[2]+v[5]+v[6]` = nice+iowait+irq ⇒ 读到 0 ⇒ **"永远安静"**（正是要消除的失效模式）。
+  **通则：解析 `/proc` 行先确认第一个 token 是不是索引；绝对阈值换机器/换指标后必须重新验证可达性。**
+
+## ★★★★★ AFU 实测：**0/5，签名单一 `+0x4b8`**（2026-10-07 22:36，`sweep-2026-10-07_223627`）
+- `[regime] confirmed AFU (RUNNING_UNLOCKED) procs=421 MemFree:32264kB`。
+  5 发全 PANIC：**4×`+0x4b8`**、1×`+0xe88`（BFU 批次是 `+0x1b0`/`+0x4b8` 混杂）。
+- **有记录以来所有成功都是 BFU**：03:53 里程碑 `memfree=223952 kB`、21:43 成功发 `183128 kB`。
+  AFU = **20 868–30 748 kB**。⇒ **里程碑是 BFU 里程碑；交付工况从未成功过。**
+- **机制（AFU 必输）**：碎片化 ⇒ 我们的 order-2 UNMOVABLE 分配只能走 `__rmqueue_fallback()`；
+  而 `steal_suitable_fallback()` 只在 `free_pages+alike_pages >= 512/1024` 时才改标 pageblock，
+  **碎片化的 AFU 永远不满足** ⇒ 目标被释放的 4 页归档到我们弹不出的表。
+  账本 D4 段**早就写了这条**。⇒ **`PRESTEAL=2` 在 AFU 同样救不了**（它依赖的正是这个条件）；
+  10-07 的 D4 A/B **也是 BFU**，所以它的"有效"结论**不适用于交付工况**。
+- ⇒ **"复现率"在 AFU 不是概率问题，是 0，是确定性失败。** 要解的是"AFU 下第一页为什么拿不到"。
+- ⚠️ **给 witness 找起飞前 oracle 在本设备不可能**：`/proc/kpageflags`、`/proc/pagetypeinfo`
+  都要 CAP_SYS_ADMIN，shell 域实测 `CapEff=0`、两者 Permission denied。
 
 ## 硬约束（Steve，反复确认）
 - bootloader **保持锁定**；解锁**仅应急**；不写 `persist`；设备必须仍可用。
