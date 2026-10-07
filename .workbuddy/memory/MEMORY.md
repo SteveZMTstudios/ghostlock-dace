@@ -41,48 +41,38 @@
   第一版求和 `v[2]+v[5]+v[6]` = nice+iowait+irq ⇒ 读到 0 ⇒ **"永远安静"**（正是要消除的失效模式）。
   **通则：解析 `/proc` 行先确认第一个 token 是不是索引；绝对阈值换机器/换指标后必须重新验证可达性。**
 
-## ★★★★★ AFU 实测：**0/5，签名单一 `+0x4b8`**（2026-10-07 22:36，`sweep-2026-10-07_223627`）
-- `[regime] confirmed AFU (RUNNING_UNLOCKED) procs=421 MemFree:32264kB`。
-  5 发全 PANIC：**4×`+0x4b8`**、1×`+0xe88`（BFU 批次是 `+0x1b0`/`+0x4b8` 混杂）。
-- **有记录以来所有成功都是 BFU**：03:53 里程碑 `memfree=223952 kB`、21:43 成功发 `183128 kB`。
-  AFU = **20 868–30 748 kB**。⇒ **里程碑是 BFU 里程碑；交付工况从未成功过。**
-- **机制（AFU 必输）**：碎片化 ⇒ 我们的 order-2 UNMOVABLE 分配只能走 `__rmqueue_fallback()`；
-  而 `steal_suitable_fallback()` 只在 `free_pages+alike_pages >= 512/1024` 时才改标 pageblock，
-  **碎片化的 AFU 永远不满足** ⇒ 目标被释放的 4 页归档到我们弹不出的表。
-  账本 D4 段**早就写了这条**。⇒ **`PRESTEAL=2` 在 AFU 同样救不了**（它依赖的正是这个条件）；
-  10-07 的 D4 A/B **也是 BFU**，所以它的"有效"结论**不适用于交付工况**。
-- ⇒ **"复现率"在 AFU 不是概率问题，是 0，是确定性失败。** 要解的是"AFU 下第一页为什么拿不到"。
-- **DIAG=2 已排除一个机制**：`[slab] target window ... -> target slab discarded` ⇒ **目标 slab 确实被回收**，
-  且 `reclaim: pairs=48 used=48 queued_frag_pages=1248 last_errno=0`。**不是"slab 没释放"**。
-- ★ **数值上的决定差别**：AFU `zone_free` = **5217–7687 页**（BFU 45 518–60 118）；
-  而 payload 自身需求 = reclaim 1248 块 = **4992 页** + presteal seed 1040 块 = **4160 页**
-  ≈ **9152 页 > 整机空闲池**。`mm_struct` 种群两边相当（**不是**判别量）。
-- **机制**：`steal_suitable_fallback()` 只在 `free_pages+alike_pages >= 512/1024` 时改标 pageblock；
-  AFU 碎片化 ⇒ 永不满足 ⇒ 目标 slab 的 pageblock 是别的 migratetype ⇒ 它被 discard 的 4 页
-  归档到我们 UNMOVABLE frag **弹不出的表** ⇒ 7/7 必输且确定。`PRESTEAL=2` 依赖同一条件 ⇒ 也救不了。
-- **正在试的修法**：`GHOSTLOCK_BALLOON_RELEASE=1`（配 `BALLOON_MB`）——早分配、**在 mm_struct slab
-  分配之前 munmap**，现场造出"近乎空"的 MOVABLE pageblock，让 fallback 的 `>=512` 重新成立。
-  **判据：AFU 下 `+0x4b8` 不再 7/7；若崩点纹丝不动 ⇒ pageblock migratetype 不是 AFU 的决定变量。**
-- ⚠️ **起飞前无法验证页归属**：`/proc/buddyinfo`、`/proc/pagetypeinfo`、`/proc/kpageflags`
-  在 shell 域**全部 DENIED**；可读的只有 `/proc/zoneinfo`、`/proc/vmstat`、`/proc/slabinfo`。
-- ⚠️ 本机 **没有 BTF**（`/sys/kernel/btf/*` 也是 Permission denied），vmlinux **无 DWARF**（只有 `.symtab`）。
+## ★★★★★ AFU 实测 **0/16**，及 `+0x4b8` 的**正确**语义（2026-10-08 定案）
+| 目录 | n | `+0x4b8` | `+0x1b0` | 成功 | 臂 |
+|---|---|---|---|---|---|
+| `223627` | 5 | 5 | 0 | 0 | 基线 `PRESTEAL=2` |
+| `230224` | 2 | 2 | 0 | 0 | `DIAG=2` |
+| `231520` | 3 | 1 | 2 | 0 | balloon 12 MB+release |
+| `233103` | 3 | 2 | 1 | 0 | balloon 4 MB+release |
+| `234608` | 3 | 2 | 1 | 0 | `PRESTEAL=0` |
+（**我上一轮报的 "0/13" 是错的** —— 没对全集枚举。教训见元规则。）
 
-## ★★★★★ AFU 实测：**0/13，且基线是"确定性输"**（2026-10-07 22:36–24:0x）
-| 臂 | n | `+0x4b8` | `+0x1b0` | 成功 |
-|---|---|---|---|---|
-| **基线 `PRESTEAL=2`** (gl220) | **7** | **7** | **0** | 0 |
-| balloon 12MB+release | 3 | 1 | 2 | 0 |
-| balloon 4MB+release | 3 | 2 | 1 | 0 |
-| `PRESTEAL=0` | 3 | 2 | 1 | 0 |
-- `+0x4b8` = 页**不是**我们的（`x0=[x27+0x10]=0x0000007f…ff0` 用户栈地址，`x27` 每发不同）；
-  `+0x1b0` = **写落地了**、页是我们的、但伪造对象没活过 PI 链。
-- ⇒ **基线的 7/7 同一签名是配置特异现象**：动一下内存整形 `+0x1b0` 就出现（非基线 9 发里 4 发）。
-- **已排除**：slab 没释放 ✗（`-> target slab discarded`）；churn ✗（settle 真等到安静 `cap=0` 结果不变）；
-  **pageblock migratetype ✗（本轮按事先判据否掉**：12MB 臂看似有效，但 4MB 臂（不打破分配）
-  `+0x4b8` 回到 2/3 —— 12MB 是"把钱花光"不是修好）；起飞前验证页归属 ✗（shell 域无 oracle）。
-- **仍指向**：payload 工作集（≈9152 页 = reclaim 4992 + seed 4160）**> AFU 整机空闲池（5217–7687 页）**
-  ⇒ **尺寸问题**，而所有尺寸旋钮都是在 BFU 下调的、从没按 AFU 重新推导。`[diag]` 佐证 `unrecl` +4880 页。
-- **纪律**：不拿有利的那一臂当结论；否证要按事先写下的判据执行。
+**`+0x4b8` 指令级语义（自己看反汇编定的，旧笔记"x27=mm_struct"是错的）**：
+`ldr x0,[x27,#0x10]; cbz x0; ldr x8,[x0,#0x38]; cmp x8,x27`
+⇒ **`x27` 是 `struct rt_mutex_base*`**：`owner@+0x18`（`&~1` = `RT_MUTEX_OWNER_MASKALL`）、
+`waiters.rb_leftmost@+0x10`。**`0` 是被处理的**（`cbz`），崩的是读 `[rb_leftmost+0x38]`（= waiter->lock）。
+
+**AFU 现场**：`x27 == 日志里 `mcast route enter … lock=` == `page + LOCK_OFF(0xe80)`** ——
+内核**确实**按我们 stamp 里的 `waiter->lock` 走进了**我们自己的假锁**（页是我们的）；
+但 `[page+0xe80+0x10]` 读出的是**用户栈地址**（每发不同、恒以 `...ff0` 结尾 ⇒ fault `...028`）。
+
+### 根因 = **stamp 老化**，不是回收（`main.c:384-391` 早已记下同一签名）
+stamp 264 B 写在**waiter 线程**死掉的 `futex_wait_requeue_pi` 栈帧（绝对深度 `[Ein+0x250,Ein+0x358]`），
+由**另一个核**的 consumer 去读。"让该线程别进内核"是必要**但不充分**：**时钟中断会抢占自旋线程**，
+调度路径的栈帧会伸到 `Ein+0x358` 以下，把 stamp 覆盖成"在途 syscall 自己的缓冲区用户指针"。
+- **BFU**（~200 MB、安静）⇒ 自旋线程不被抢占 ⇒ 能成（**有记录的成功全在 BFU**）。
+- **AFU**（400+ 进程/4 核）⇒ 几百 µs 内必被抢占 ⇒ 12/16 躺在这里；`+0x1b0` 是同一件事的另一半（那一格被覆写成 0）。
+⇒ **AFU 的瓶颈既不是 D4 / migratetype，也不是 churn 或"尺寸"**（这些都已被本轮或上轮否掉）。
+- 修法：**`GHOSTLOCK_MCAST_RESTAMP=<rounds>`**（新键，默认 50000）；=0 恢复旧单发。见下"配置"。
+
+**仍成立的旁证**：`DIAG=2` 显示 `[slab] target window … -> target slab discarded` 且
+`reclaim: queued_frag_pages=1248 last_errno=0` ⇒ 至少那一发里 slab 侧与回收侧都"看起来对"。
+⚠️ **起飞前无法验证页归属**：buddyinfo/pagetypeinfo/kpageflags 在 shell 域全 DENIED
+（只有 zoneinfo/vmstat/slabinfo 可读）。本机**无 BTF**、vmlinux **无 DWARF**（仅 `.symtab`）。
 
 ## 硬约束（Steve，反复确认）
 - bootloader **保持锁定**；解锁**仅应急**；不写 `persist`；设备必须仍可用。
@@ -150,7 +140,7 @@ BootReceiver 只在此时消耗一次预算并重新 arm（成功即清零）。
 `util.c:681-691` 判据选择=“第一个可读来源胜出”（先 PSI）⇒ enforcing 下 PSI 被挡，静默退化成 `vmstat-pages/s<=80`；该阈值基本达不到 ⇒ 多数是 **cap(20 s) 硬发**。真达标 ⇒ W1 6/7；cap 硬发 27/57。
 
 ## ★★★★★ 回收机制（失败签名来源）
-`util.c:174 presteal_pool()` + `2440-2630`：① 池持 **1040 个 order-2 块**；② **一次性释放**推 `pcp->count` 过 `high`，使紧接着的 free（目标 slab 4 页）走 `free_pcppages_bulk()` **进 buddy**；③ `sendmmsg` 48 对×26 frag = **1248 块**，赌其一是目标块；④ mcast stamp 写伪造 waiter。**frag 没拿到 ⇒ `+0x4b8`+用户 VA**。
+`util.c:174 presteal_pool()` + `2440-2630`：① 池持 **1040 个 order-2 块**；② **一次性释放**推 `pcp->count` 过 `high`，使紧接着的 free（目标 slab 4 页）走 `free_pcppages_bulk()` **进 buddy**；③ `sendmmsg` 48 对×26 frag = **1248 块**，赌其一是目标块；④ mcast stamp 写伪造 waiter（**这一步写在 waiter 线程的栈上，是 AFU 真正的瓶颈**）。
 - 最脆处 = **目标块落在哪个 CPU/哪条 pcp 链表**（PCP per-CPU；`discard_slab` 可能在子进程 CPU）。
 - `GHOSTLOCK_PAIRS` 加宽**无用**。目标 slab 释放见证 `[slab] target window …` **只在 `GHOSTLOCK_DIAG>=2`** 打印。
 
@@ -188,10 +178,13 @@ BootReceiver 只在此时消耗一次预算并重新 arm（成功即清零）。
 ## 崩溃签名（指令级核实）
 | pc | 指令 | 语义 | 类别 |
 |---|---|---|---|
-| `+0x4b8` | `ldr x8,[x0,#0x38]`（`x0=[x27,#0x10]`） | 取"下一个 waiter"的 `->lock`；故障地址是**用户 VA** | **回收 miss** |
-| `+0x1b0` | `ldar w8,[x27]`（`x27=[x28,#0x38]`） | NULL 解引用；`x28` 在 vmalloc/内核栈 ⇒ 栈上真 waiter 且 `lock==0` | **不是 miss** ⇒ 写成功但 PI 链后续遍历不自洽 |
-| `+0xe88` | `brk #0x800` | `refcount_inc()` 打在 `usage==0` ⇒ `get_task_struct(owner)` 的 owner 已死 | 同上 |
+| `+0x4b8` | `ldr x0,[x27,#0x10]`→`cbz`→`ldr x8,[x0,#0x38]`→`cmp x8,x27` | **`x27` = `rt_mutex_base*`**（`owner@0x18` 经 `&~1`、`waiters.rb_leftmost@0x10`）；`rb_leftmost==0` 是**被处理**的，崩在读 `[rb_leftmost+0x38]` | **stamp 老化**：stamp 里 `waiter->lock` 是我们写的 `fake_lock`（页是我们的），但页/栈被覆写 ⇒ 读出的指针非法（AFU 下恒为**用户栈地址** `…ff0`） |
+| `+0x1b0` | `ldar w8,[x27]`（`x27=[x28,#0x38]`） | 同一件事的另一半：那一格被覆写成 **0** | **stamp 老化（内容为 0）** |
+| `+0xe88` | `brk #0x800` | `refcount_inc()` 打在 `usage==0` ⇒ `get_task_struct(owner)` 的 owner 已死 | 伪造对象没活过 PI 链 |
 `waiter` 布局（指令验证）：`task`@0x30 / `lock`@0x38 / `wake_state`@0x40 / `ww_ctx`@0x48。
+⚠️ 旧的"`+0x4b8` = **回收 miss**"（把 `x27` 当 mm_struct）**是错的**，已按反汇编改正：
+`x27` 就是假锁地址，因此 `+0x4b8` 说明**页到过手**（`fake_lock` 是我们自己算出来的地址），
+真正坏掉的是**持着 stamp 的那一帧**。
 
 ## ★★★★★ 两个 cred 指针（离线定案）
 - `proc_pid_status` @ `0xffffffc00864c8f4` 用 **`task+0x790`（real_cred）** 打 `/proc/<pid>/status` 的 `Uid:`。
@@ -220,7 +213,10 @@ BootReceiver 只在此时消耗一次预算并重新 arm（成功即清零）。
 
 ## 配置 / 配方 / 构建
 - **当前最佳**：`PRESTEAL=2` + `route=multicast` + `PAIRS=48` + `PRESTEAL_PAIRS=40` + `W2_SECOND=`空
-  + `W2_SECOND_FRESH=1` + `KEEP_PERMISSIVE=1` + `MAX_ATTEMPTS=5`。
+  + `W2_SECOND_FRESH=1` + `KEEP_PERMISSIVE=1` + `MAX_ATTEMPTS=5`
+  + **`MCAST_RESTAMP=50000`（保持 stamp 新鲜；=0 为旧行为，仅 A/B）**。交付工况（AFU）**尚未成功**。
+- **payload sha 链**：`d42fa491`(BFU 里程碑) → `558917f1`(settle 仪器) → `77c10fd5`(CE 标签) →
+  `a1e48d5c`(balloon release) → `63d09422`(restamp 首版，**有缺陷已弃**) → **`dfef1075`(2,399,968 B)**。
 - 配方唯一规范源 `work/recipe/dace-5.15.144.env`；**app 的 asset 是从它生成的**：
   改完必须 `bash work/recipe/sync.sh` **再重建 APK**。
 - ★★★★★ **2026-10-07 的真因：源配方长期是旧的**（`W2_SECOND=realcred` + `FRESH=0` = 本机确定性失效 6/6），
