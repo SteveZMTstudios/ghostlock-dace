@@ -52,8 +52,20 @@
   账本 D4 段**早就写了这条**。⇒ **`PRESTEAL=2` 在 AFU 同样救不了**（它依赖的正是这个条件）；
   10-07 的 D4 A/B **也是 BFU**，所以它的"有效"结论**不适用于交付工况**。
 - ⇒ **"复现率"在 AFU 不是概率问题，是 0，是确定性失败。** 要解的是"AFU 下第一页为什么拿不到"。
-- ⚠️ **给 witness 找起飞前 oracle 在本设备不可能**：`/proc/kpageflags`、`/proc/pagetypeinfo`
-  都要 CAP_SYS_ADMIN，shell 域实测 `CapEff=0`、两者 Permission denied。
+- **DIAG=2 已排除一个机制**：`[slab] target window ... -> target slab discarded` ⇒ **目标 slab 确实被回收**，
+  且 `reclaim: pairs=48 used=48 queued_frag_pages=1248 last_errno=0`。**不是"slab 没释放"**。
+- ★ **数值上的决定差别**：AFU `zone_free` = **5217–7687 页**（BFU 45 518–60 118）；
+  而 payload 自身需求 = reclaim 1248 块 = **4992 页** + presteal seed 1040 块 = **4160 页**
+  ≈ **9152 页 > 整机空闲池**。`mm_struct` 种群两边相当（**不是**判别量）。
+- **机制**：`steal_suitable_fallback()` 只在 `free_pages+alike_pages >= 512/1024` 时改标 pageblock；
+  AFU 碎片化 ⇒ 永不满足 ⇒ 目标 slab 的 pageblock 是别的 migratetype ⇒ 它被 discard 的 4 页
+  归档到我们 UNMOVABLE frag **弹不出的表** ⇒ 7/7 必输且确定。`PRESTEAL=2` 依赖同一条件 ⇒ 也救不了。
+- **正在试的修法**：`GHOSTLOCK_BALLOON_RELEASE=1`（配 `BALLOON_MB`）——早分配、**在 mm_struct slab
+  分配之前 munmap**，现场造出"近乎空"的 MOVABLE pageblock，让 fallback 的 `>=512` 重新成立。
+  **判据：AFU 下 `+0x4b8` 不再 7/7；若崩点纹丝不动 ⇒ pageblock migratetype 不是 AFU 的决定变量。**
+- ⚠️ **起飞前无法验证页归属**：`/proc/buddyinfo`、`/proc/pagetypeinfo`、`/proc/kpageflags`
+  在 shell 域**全部 DENIED**；可读的只有 `/proc/zoneinfo`、`/proc/vmstat`、`/proc/slabinfo`。
+- ⚠️ 本机 **没有 BTF**（`/sys/kernel/btf/*` 也是 Permission denied），vmlinux **无 DWARF**（只有 `.symtab`）。
 
 ## 硬约束（Steve，反复确认）
 - bootloader **保持锁定**；解锁**仅应急**；不写 `persist`；设备必须仍可用。

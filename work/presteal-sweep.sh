@@ -288,10 +288,19 @@ for v in $VALUES; do
 
     # ---- archive + extract (do not lose the attempt) ------------------------
     online || wait_device
-    pc="$(pstore_pc)"
     sh_ "cat $LOG" > "$OUT/presteal$v-a$a.log" 2>/dev/null
     adb shell "cat $NATIVE" > "$OUT/presteal$v-a$a.native.log" 2>/dev/null
     adb shell 'cat /sys/fs/pstore/dmesg-ramoops-0' > "$OUT/presteal$v-a$a.ramoops.txt" 2>/dev/null
+    # The FATAL pc, by the documented rule: take the LAST `pc :`, not the first.
+    # Every pstore opens with an unrelated WARNING (__alloc_pages_slowpath+0xa68
+    # = WARN_ON_ONCE_GFP), so `grep -m1 "pc :"` reports a benign line as the
+    # crash site.  Measured 2026-10-07 23:08: the CSV said
+    # "__alloc_pages_slowpath" while crash-parse.py put the same attempt at
+    # rt_mutex_adjust_prio_chain+0x4b8.  crash-parse.py already implements the
+    # rule, so use it rather than re-deriving the rule in shell.
+    pc="$(cd "$ROOT" && python crash-parse.py "$OUT/presteal$v-a$a.ramoops.txt" 2>/dev/null \
+          | sed -n 's/.*fatal pc = \([^ ]*\).*/\1/p' | head -1)"
+    [ -z "$pc" ] && pc="$(pstore_pc)"
     sett="$(grep -hm1 'settle\] firing' "$OUT/presteal$v-a$a.log" 2>/dev/null | sed -n 's/.*firing: [^=]*=\(-\{0,1\}[0-9][0-9]*\).*/\1/p')"
     # A settle that burned its cap did NOT actually wait for quiet.  That
     # distinction used to be invisible in the archive, and it is the one thing
