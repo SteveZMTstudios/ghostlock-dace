@@ -181,3 +181,24 @@ BootReceiver 只在此时消耗一次预算并重新 arm（成功即清零）。
 `second shot (fresh page) routed=0`**，5 次 `MISS(buddy)`（`flags=0x400`=KPF_BUDDY：目标块空闲在 buddy，
 从没被取到）⇒ **AFU 的堵点 = "新页第二发"，`slot1` 绕开它**。
 ⚠️ **深水区（memfree ≈ 14–23 MB）下的 `slot1` 仍待测**（成功那发是 83 MB 的浅水区）。
+
+## ★★★★★ 交付口径（Steve 2026-10-08 二次纠正）：**Shizuku 与 AFU 是 "and"，不是 "or"**
+- Shizuku 路**完全可接受**；app 域全链自举是"**极好**"的加分项，不是门槛。
+- ⇒ 当前唯一靶场 = **Shizuku（shell 域）** × **AFU**。这条至今 **0 成功**；先把这一步走通。
+- 附带记录的 app 域障碍（不作为当前目标）：`AppZygote` + `libmagica` 那条路**缺库**
+  （jniLibs 只有 `libghostlock64.so`）⇒ `System.loadLibrary("magica")` 必然失败，目前是死路。
+
+## ★★★★★ app 侧的 root 通道（2026-10-07 打通，`RootChannel.kt`）
+→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
+
+## ★★★★★ 软重启（保留 root）—— 2026-10-07 实测通过
+`(sleep 1; setprop ctl.restart zygote) >/dev/null 2>&1 &`（后台化：重启 zygote 会杀掉调用者自己）。
+实测前后 `boot_id` **不变**、`uptime` 只 +68 s、`boot_completed=1`、`su -c id` 仍 `uid=0 context=u:r:magisk:s0`、
+**三个 payload PID 原样存活**、BT `crashed 0`。⇒ **内核与 setsid 出去的 listener 不受 zygote 重启影响。**
+app 内：Root 会话区"软重启（保留 root）"按钮 + "越狱后自动软重启"开关。
+
+## 复现率：有限次跨启动自动重试（`Jailbreak.KEY_RETRY_BUDGET`，默认 0=关）
+→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
+
+## ⚠️ 环境：主机现在挂着**两个** adb 设备
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。

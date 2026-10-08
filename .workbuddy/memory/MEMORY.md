@@ -6,36 +6,55 @@
 > 逐日细节 `.workbuddy/memory/2026-10-0X.md`；10-06 全文 `DETAIL-2026-10-06-full.md`；
 > 交接 `work/HANDOFF-2026-10-06-why-W1-collapsed.md`；任务 `ultragoal/2026-10-06-ghostlock-w2-reliability/`。
 
-## ★★★★★★ 2026-10-08 三条长期事实（最新，优先读）
+## ★★★★★★ 2026-10-08 定案（最新，优先读）
 
-### A. 第一条**认证的 AFU 成功**，配置 = 交付配方原样
+### A. 第一条**认证的 AFU 成功**；交付配置 = 配方原样
 `work/afu-1008_144817-slot1`：`DOORS-OPEN`、`walk_won=4 write_landed=4`、`lead_uid=0`。
 **四项硬判据**：① uid 2000 经 `/data/local/tmp/su -c id` → `uid=0(root) context=u:r:kernel:s0`；
 ② file channel `.glstate="ab1 0"` / `.glout=uid=0…`；③ root 域可执行；④ BT `crashed 0`、**BL 仍锁定**。
-配置 = `GHOSTLOCK_FLUSH=0` + `PRESTEAL=0` + `PAIRS=48` + `W2_SECOND=realcred` + `W2_SECOND_FRESH=0`。
-⚠️ **口径**：闸门时 memfree 13.2 MB，**开火时 63.8 MB**（载荷自己的 state 行）⇒ 说"**开火时约 64 MB**"；
-上一轮那句"深水区 11.2 MB 打通"**未认证、且配置被驱动覆盖**，**该说法已撤回**。样本量 **1**，不足以谈率。
+配置 = `FLUSH=0` + `PRESTEAL=0` + `PAIRS=48` + `W2_SECOND=realcred` + `W2_SECOND_FRESH=0`。
+⚠️ **口径**：闸门时 memfree 13.2 MB，**开火时 63.8 MB** ⇒ 说"**开火时约 64 MB**"；上一轮"深水区 11.2 MB 打通"
+**已撤回**（未认证 + 配置被驱动覆盖）。样本 **1**，不足以谈率。
 
-### B. SELinux 只有三个值，且**无 root 也能全部判出**（`Selinux.kt` = 单一权威）
-实测依据（2026-10-08 14:49，app 域）：`/sys/fs/selinux` = `drwxr-xr-x`、`enforce` = **`-rw-r--r--`（0644）**
-而 app 域 `cat` 得 **Permission denied** ⇒ **拒绝只能来自 MAC**，而 MAC 拒绝**只在 enforcing 下生效**；
-另 `/proc/self/mounts` app 域可读（`grep -c selinuxfs` = 1）。判定表：
-`mounted+"0"`=宽容 / `mounted+"1"`=强制执行 / `mounted+"2"`=已停用 / **`mounted+被拒`=强制执行** / `not mounted`=已停用。
-**"?" 是个缺陷**：native(`jni_bridge.c`) 早就把 EACCES 判成 ENFORCING，而 `JailbreakState.readEnforce()`
-在 Kotlin 里直接读文件、把失败吞成 -2 ⇒ UI 信了错的那一份。**通则：同一事实只许有一处权威。**
+### B. 路由决策：**AFU + shell(Shizuku)**（不要 BFU+untrusted+W3）
+| | AFU + shell | BFU + untrusted |
+|---|---|---|
+| 实证 | **认证成功**（见 A） | 今天崩：`Comm: libghostlock64.` `+0x14b0` |
+| W3 | **不在关键路径**（shell 域 `Seccomp: 0` ⇒ payload `skipping W3`） | 只有 Magisk handoff 才真需要；**拿 root 本身同样卡 PI 链** |
+⇒ **W3 不是 app 域的墙**（实测更正）；app 域的墙与 shell 域同类 = PI 链。
+★ **自举的物理边界**（Steve 2026-10-08 晚）：**"只有经外部 adb 才能到 BFU，那就不叫自举"** ⇒
+自举的 app 永远面对 **AFU**；**评估 app 一律用 AFU**，别再为 BFU 设计。
+★ **harness 永远不许写它没被要求写的键**（同类第 3 例）：`afu-shot.sh` 曾硬写 `PRESTEAL=2` 覆盖配方
+⇒ 几发"认证样本"跑的是第三配置，我据此报的"交付配置 1 胜 1 负"**已撤回**。
+⇒ 驱动只写臂要求的键（arm KV + `EXTRA_KV`），其余**只校验并打印**。
 
-### C. 证据必须**绑 boot**，否则判决活过自己的真相
-root 是 **per-boot**，而产物不是（`/data/local/tmp/uid_beacon` 永不擦除；device-protected prefs 故意跨启动存活）。
-⇒ `BootScope`（RootChannel.kt）用 `/proc/sys/kernel/random/boot_id` 裁定；
-payload 的 beacon 现在盖 `boot_id=<uuid> hb=<开机秒数>`；`setStage()` 同时写 `stage_boot_id`。
-**双向验证**：root 不存在时 → `UNKNOWN -- beacon is NOT from this boot -- ignored`；
-root 存在时 → `ROOTED -- live: uid=0(root) …`。**app 域可读 boot_id，但 `/proc/uptime` 是 EACCES**（用 `SystemClock.elapsedRealtime` 折衷）。
+### C. Shizuku 服务端**只能由 manager 启动**（第三方起不来，已钉死）
+- 服务端主类 = **`rikka.shizuku.server.ShizukuService`**（**不在 `moe` 包**）；starter = `moe.shizuku.starter.ServiceStarter`，
+  参数 `--token=` / `--package=` / `--class=`（**不是 `--apk=`**）；模板见 APK 的 `assets/rish`：
+  `app_process -Djava.class.path=<apk> /system/bin --nice-name=<n> <主类> <args>`。
+- **token 必须由 manager 签发**（手工起服务端被拒：`IllegalArgumentException: unable to find token <x>`），
+  而 `moe.shizuku.manager.starter.StarterActivity` **不是 exported** ⇒ 第三方无法让它发 token。
+- Shizuku 官方"通过 ADB 启动"**在本机不可用**：要写 `/storage/emulated/0/Android/data/<manager>/`，
+  而**该目录不存在**（`/storage/emulated/0` 是空的）。
+- **自举的正解**：Shizuku 自带**无线调试自配对**（`manager.adb.AdbPairingClient/AdbPairingService` +
+  `receiver.BootCompleteReceiver`），配对一次后可自启服务端。**本机 `adb_wifi_enabled=0`、`wifi_on=0`**。
+- 工具：**`work/shizuku-start.sh <token>`**（token 需从 Shizuku 的 ADB 页读出；自带 uid 2000 校验）。
 
-### D. ★ harness 永远不许写它没被要求写的键（同类第 3 例）
-`afu-shot.sh` 曾硬写 `GHOSTLOCK_PRESTEAL=2` 覆盖配方 ⇒ 几发"重复/认证样本"跑的是**第三配置**，
-而我据此报过"交付配置 1 胜 1 负"（**已撤回**）。同类：`presteal-sweep.sh` 硬写 `GHOSTLOCK_PAIRS=48`
-（废掉 10-07 的 `PRESTEAL=0` 臂）、12:06 宿主配方与设备不一致。
-⇒ **规则**：驱动只写"臂明确要求的键"（arm KV + `EXTRA_KV`）；自己依赖的键**只校验并打印**，缺失就报错。
+### D. 判据纪律（今天三个缺陷，同一根因族：判据与生命周期/权威不一致）
+1. **SELinux 只有三个值，且无 root 也能全判**（`Selinux.kt` = **单一权威**）。实测依据：
+   `/sys/fs/selinux/enforce` 是 **0644** 而 app 域读被拒 ⇒ **拒绝只能来自 MAC，而 MAC 拒绝只在 enforcing 下生效**；
+   `/proc/self/mounts` 可读（`grep -c selinuxfs`=1）。判定：`0`=宽容 / `1`=强制执行 / `2`=已停用 /
+   **被拒=强制执行** / **未挂载=已停用**。**"?" 是缺陷**：native 早把 EACCES 判成 ENFORCING，而 Kotlin 侧把失败吞成 -2。
+2. **证据必须绑 boot**：root 是 per-boot，而 beacon（`/data/local/tmp`，永不擦除）与 stage（device-protected prefs，
+   故意跨启动存活）不是 ⇒ `BootScope` 读 `/proc/sys/kernel/random/boot_id`（**app 域可读**，`/proc/uptime` 是 EACCES）；
+   payload beacon 盖 `boot_id=`/`hb=`；`setStage` 写 `stage_boot_id`。
+3. **同一事实只许有一处权威**；**地址相等 ≠ 内容归属**（"x27==fake_lock ⇒ 页是我们的"是非逻辑，已撤回）。
+
+### E. 环境坑
+- **aapt2 的 XML 注释里禁止 `--`**（构建报"注释中不允许出现字符串 --"）。
+- `/storage/emulated/0` **是空的** ⇒ 任何依赖外部存储 app 目录的方案不可用。
+- 构建 APK 绕开 `gradlew`：`unset CLASSPATH` + 显式 `JAVA_HOME`（JDK21）+
+  `java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain assembleDebug`。
 
 ## ★★★ 里程碑：锁定 BL 下已取到 root（2026-10-07 03:53）—— **⚠️ 该发是 BFU 工况**
 → 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
@@ -84,11 +103,7 @@ root 存在时 → `ROOTED -- live: uid=0(root) …`。**app 域可读 boot_id�
 **通则：「拒绝一次测量」的代价远小于「毁掉交付物」。**
 
 ## ★★★★★ 交付口径（Steve 2026-10-08 二次纠正）：**Shizuku 与 AFU 是 "and"，不是 "or"**
-- Shizuku 路**完全可接受**；app 域全链自举是"**极好**"的加分项，不是门槛。
-- ⇒ 当前唯一靶场 = **Shizuku（shell 域）** × **AFU**。这条至今 **0 成功**；先把这一步走通。
-- 附带记录的 app 域障碍（不作为当前目标）：`AppZygote` + `libmagica` 那条路**缺库**
-  （jniLibs 只有 `libghostlock64.so`）⇒ `System.loadLibrary("magica")` 必然失败，目前是死路。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## ★★★★★ W3 = app 域的墙（细节见 ARCHIVE）
 - W3 = 用写原语把子任务 `seccomp.mode` 清 0（必要时清 `TIF_SECCOMP`）。**两条实测定案**：
   ① **非零值是死路**（`value` 在 erase 重链接里**当指针用**：`0x100000000` → `WRITE to read-only memory at ...`，
@@ -127,15 +142,11 @@ root 存在时 → `ROOTED -- live: uid=0(root) …`。**app 域可读 boot_id�
 - 真正危险 = **`selinux_state.initialized` 的 bit0=0** ⇒ 新 inode 永久 `u:object_r:unlabeled:s0` ⇒ 已有 **parity 闸门**挡住。
 
 ## ★★★★★ app 侧的 root 通道（2026-10-07 打通，`RootChannel.kt`）
-→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## ★★★★★ 软重启（保留 root）—— 2026-10-07 实测通过
-`(sleep 1; setprop ctl.restart zygote) >/dev/null 2>&1 &`（后台化：重启 zygote 会杀掉调用者自己）。
-实测前后 `boot_id` **不变**、`uptime` 只 +68 s、`boot_completed=1`、`su -c id` 仍 `uid=0 context=u:r:magisk:s0`、
-**三个 payload PID 原样存活**、BT `crashed 0`。⇒ **内核与 setsid 出去的 listener 不受 zygote 重启影响。**
-app 内：Root 会话区"软重启（保留 root）"按钮 + "越狱后自动软重启"开关。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## 复现率：有限次跨启动自动重试（`Jailbreak.KEY_RETRY_BUDGET`，默认 0=关）
-→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## ⚠️ 环境：主机现在挂着**两个** adb 设备
 → 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## 设备
