@@ -6,42 +6,49 @@
 > 逐日细节 `.workbuddy/memory/2026-10-0X.md`；10-06 全文 `DETAIL-2026-10-06-full.md`；
 > 交接 `work/HANDOFF-2026-10-06-why-W1-collapsed.md`；任务 `ultragoal/2026-10-06-ghostlock-w2-reliability/`。
 
+## ★★★★★★ 2026-10-08 三条长期事实（最新，优先读）
+
+### A. 第一条**认证的 AFU 成功**，配置 = 交付配方原样
+`work/afu-1008_144817-slot1`：`DOORS-OPEN`、`walk_won=4 write_landed=4`、`lead_uid=0`。
+**四项硬判据**：① uid 2000 经 `/data/local/tmp/su -c id` → `uid=0(root) context=u:r:kernel:s0`；
+② file channel `.glstate="ab1 0"` / `.glout=uid=0…`；③ root 域可执行；④ BT `crashed 0`、**BL 仍锁定**。
+配置 = `GHOSTLOCK_FLUSH=0` + `PRESTEAL=0` + `PAIRS=48` + `W2_SECOND=realcred` + `W2_SECOND_FRESH=0`。
+⚠️ **口径**：闸门时 memfree 13.2 MB，**开火时 63.8 MB**（载荷自己的 state 行）⇒ 说"**开火时约 64 MB**"；
+上一轮那句"深水区 11.2 MB 打通"**未认证、且配置被驱动覆盖**，**该说法已撤回**。样本量 **1**，不足以谈率。
+
+### B. SELinux 只有三个值，且**无 root 也能全部判出**（`Selinux.kt` = 单一权威）
+实测依据（2026-10-08 14:49，app 域）：`/sys/fs/selinux` = `drwxr-xr-x`、`enforce` = **`-rw-r--r--`（0644）**
+而 app 域 `cat` 得 **Permission denied** ⇒ **拒绝只能来自 MAC**，而 MAC 拒绝**只在 enforcing 下生效**；
+另 `/proc/self/mounts` app 域可读（`grep -c selinuxfs` = 1）。判定表：
+`mounted+"0"`=宽容 / `mounted+"1"`=强制执行 / `mounted+"2"`=已停用 / **`mounted+被拒`=强制执行** / `not mounted`=已停用。
+**"?" 是个缺陷**：native(`jni_bridge.c`) 早就把 EACCES 判成 ENFORCING，而 `JailbreakState.readEnforce()`
+在 Kotlin 里直接读文件、把失败吞成 -2 ⇒ UI 信了错的那一份。**通则：同一事实只许有一处权威。**
+
+### C. 证据必须**绑 boot**，否则判决活过自己的真相
+root 是 **per-boot**，而产物不是（`/data/local/tmp/uid_beacon` 永不擦除；device-protected prefs 故意跨启动存活）。
+⇒ `BootScope`（RootChannel.kt）用 `/proc/sys/kernel/random/boot_id` 裁定；
+payload 的 beacon 现在盖 `boot_id=<uuid> hb=<开机秒数>`；`setStage()` 同时写 `stage_boot_id`。
+**双向验证**：root 不存在时 → `UNKNOWN -- beacon is NOT from this boot -- ignored`；
+root 存在时 → `ROOTED -- live: uid=0(root) …`。**app 域可读 boot_id，但 `/proc/uptime` 是 EACCES**（用 `SystemClock.elapsedRealtime` 折衷）。
+
+### D. ★ harness 永远不许写它没被要求写的键（同类第 3 例）
+`afu-shot.sh` 曾硬写 `GHOSTLOCK_PRESTEAL=2` 覆盖配方 ⇒ 几发"重复/认证样本"跑的是**第三配置**，
+而我据此报过"交付配置 1 胜 1 负"（**已撤回**）。同类：`presteal-sweep.sh` 硬写 `GHOSTLOCK_PAIRS=48`
+（废掉 10-07 的 `PRESTEAL=0` 臂）、12:06 宿主配方与设备不一致。
+⇒ **规则**：驱动只写"臂明确要求的键"（arm KV + `EXTRA_KV`）；自己依赖的键**只校验并打印**，缺失就报错。
+
 ## ★★★ 里程碑：锁定 BL 下已取到 root（2026-10-07 03:53）—— **⚠️ 该发是 BFU 工况**
 → 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## ★★★★★ 交付前提 = **AFU**（Steve 2026-10-07 纠正）—— 别再拿 BFU 的数当交付数
 → 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## ★★★★★ settle 闸门确证是缺陷（2026-10-07），已改为**相对**判据
 → 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
-## ★★★★★ AFU 实测 **0/16**；**两个 regime 的瓶颈不同**（2026-10-08 定案）
-| regime | n | doors-open | `+0x4b8`（页**不是**我们的） | `+0x1b0`（stamp 没送到） |
+## ★★★★★ 两个 regime 的瓶颈**不同**（2026-10-08 定案；明细见 ARCHIVE）
+| regime | n | doors | `+0x4b8`（页不是我们的） | `+0x1b0`（stamp 没送到/为 0） |
 |---|---|---|---|---|
-| **AFU**（223627/230224/231520/233103/234608） | 16 | **0** | **12** | 4 |
-| **BFU**（034245/214323/221744） | 13 | 2 | 4 | **8** |
-⇒ **AFU 主导 = 回收 miss（75%）；BFU 主导 = stamp 没送到（62%）**。两者要用**不同**的杠杆。
-
-**★★★ 决定性判据（我上一轮判错了，此处更正）**：模板在 `page+0x10` 写的是 `page+0x1180`（低 12 位应 `0x180`）。
-对**全部归档枚举** `+0x4b8`：**n=62，x0 是用户地址 62/62，且低 12 位恒为 `0xff0` 62/62**（高位随 ASLR 变）
-—— 这是**用户栈指针**的指纹（活 mm_struct 的字段），**不是我们的模板、也不是随机垃圾**。
-⇒ **`+0x4b8` = `page_base` 那页不是我们的**（回收/接头 miss）—— **不是** "stamp 老化"。
-（旧推理 "`x27 == fake_lock` ⇒ 页是我们的" 是**非逻辑**：`x27` 只证明 stamp 里那个 `lock` 字活着。细则见下表。）
-
-### 几何在 AFU 下**装不下**（硬算术；`common.h:134-140` 是官方口径）
-回收 48 pairs × ~26 frags = 1248 frags × 16 KiB（`SKB_FRAG_SIZE=ORDER_SIZE`）= **≈4992 页 ≈ 20 MB**；
-presteal 池 40 pairs ≈ **1040 order-2 块 = 4160 页 ≈ 16 MB** ⇒ 合计 **≈9152 页 ≈ 36 MB**，
-而 AFU 实测 **memfree 11.8–14.7 MB（3020–3760 页）** ⇒ **需求 > 整机空闲池**。
-`common.h` 自己写明代价：`presteal_pool(0)` 在目标 free 前**一条指令**释放 ~1040 块 ⇒
-"**the target block is one entry among a thousand**"，于是 reclaim 从 416 发加宽到 1248 发硬扫
-（上游只 **4 发**：两个 free 之间什么都不做，目标落在 PCP LIFO 头部）——**BFU 扫得到，AFU 扫不动**。
-
-**仍成立的旁证**：`DIAG=2` 下 `[slab] target window … -> target slab discarded`（slab **确实**被丢弃）、
-`reclaim: pairs=48 used=48 queued_frag_pages=1248 last_errno=0`。
-**已排队待试的两条杠杆**：① `GHOSTLOCK_MOVRECLAIM=<pages>`（MOVABLE 侧 order-0 流，靠"连续 4K 分配切开
-目标 order-2 块"；源码注释明说**在 AFU 从未跑过**，而账本 D1 恰好说"没有池子时目标 4 页会落到 MOVABLE 链表"）；
-② `sweep` 自带的 TRIM 注记：回收要求 mm_struct SLUB **必须申请新页**，而 churn / `am kill-all` 产生的空闲对象
-会让它复用旧 slab（历史实测 adb 67% vs Shizuku 14%）。
-⚠️ **起飞前无法验证页归属**：buddyinfo/pagetypeinfo/kpageflags 在 shell 域全 DENIED
-（只有 zoneinfo/vmstat/slabinfo 可读）。本机**无 BTF**、vmlinux **无 DWARF**（仅 `.symtab`）。
-
+| **AFU** | 16 | **0** | **12** | 4 |
+| **BFU** | 13 | 2 | 4 | **8** |
+⇒ 两个工况要**不同的杠杆**；把 BFU 的数当交付数 = 上一轮的错。
 ## ★★★★★★ AFU 打通：**根因 = 目标被冲进 buddy 尾**；交付配置 = `FLUSH=0` + `PRESTEAL=0` + `W2_SECOND=realcred`
 **2026-10-08 13:52 实测（`afu-1008_135100-slot1`，工况 `procs=427 memfree=11252 kB` = 迄今最深）**：
 `DOORS-OPEN`、`walk_won=3 write_landed=3`、`lead_uid=0`。**四项硬判据**：uid 2000 发起
@@ -59,17 +66,7 @@ presteal 池 40 pairs ≈ **1040 order-2 块 = 4160 页 ≈ 16 MB** ⇒ 合计 *
 **待办**：写进源配方 `work/recipe/dace-5.15.144.env` + app asset；再重复 2–3 发取重复证据。
 
 ## ★★★★★ AFU 下的**浅水区**成功（2026-10-08 13:15，同一个 `slot1`，但当时内存宽裕）
-臂：`GHOSTLOCK_W2_SECOND=realcred` + `W2_SECOND_FRESH=0`（+ 已验证配方 `PRESTEAL=2`/`PAIRS=48`/gl223）。
-载荷日志：`mcast route won` walk#1/#2/#3 各带 `write LANDED` → **`[GLROOT] payload: doors open` + `shell up`**
-+ `W2b repair routed=1` + `beacon lead_uid=0` + `ORACLE child exit code=0`。
-**四项独立硬判据**：① uid 2000 发起 `/data/local/tmp/su -c id` → `uid=0(root) context=u:r:kernel:s0`；
-② file channel（app 那条路）`.glstate="v9 0"` / `.glout=uid=0…`；③ root 域可执行；
-④ 设备健康（BT `crashed 0`、**BL 仍锁定**、可用）。工况 `procs=501 memfree=83 MB`（浅水区 AFU）。
-对比臂 `fresh`（`W2_SECOND_FRESH=1`，另开新页）在深水区 `procs=429 memfree=13.9 MB` **W1/W2/W2b 全落地但
-`second shot (fresh page) routed=0`**，5 次 `MISS(buddy)`（`flags=0x400`=KPF_BUDDY：目标块空闲在 buddy，
-从没被取到）⇒ **AFU 的堵点 = "新页第二发"，`slot1` 绕开它**。
-⚠️ **深水区（memfree ≈ 14–23 MB）下的 `slot1` 仍待测**（成功那发是 83 MB 的浅水区）。
-
+→ 全文见 `ARCHIVE-MEMORY.md`。
 ## ★★★★★ AFU 判据（2026-10-08 再次更正；两条都是坑）
 - ❌ `/data/user/0` 的 **f2fs/dm 挂载计数不是判据**：刚开机 38 s 的设备上它也是 1。
 - ❌ `dumpsys user` 的 **`Last logged in` 跨启动持久**，不能当"本次开机已解锁"。
@@ -119,6 +116,11 @@ presteal 池 40 pairs ≈ **1040 order-2 块 = 4160 页 ≈ 16 MB** ⇒ 合计 *
 - 不用"N 发统计出率"代替找根因；**默认假设是"我方实现错了"**；**率的结论必须先证明仪器可靠**。
 - **先懂机制再实现**；与上游语义不同之处必须说清为什么。
 - 批次漂移极大 ⇒ **一律交错配对设计（A/B 交替）**。报数前**全量枚举**，不许抽样估算。
+- ★ **不虚构用户消息**（2026-10-08 Steve 纠正）：不得把未发生的话（含任务通知、系统事件、我自己的推断）
+  记为"用户说"。上一轮我多次这样做，实际上用户只发了 3 条。
+- ★ **用户的话是输入，不是判据**（同一次纠正）：判据只来自设备/内核/文件里可核对的字段；
+  用户说"app 显示已越狱"只有**去查**之后才成为事实——不是因为"用户说了所以对"。
+- ★ **归档必须自带工况**：任何"率"的前提是**每发可认证**（`regime.txt` 落盘），否则该发**不计入**。
 
 ## permissive 是受支持的正常状态（Steve 纠正）
 - **不要**把 `enforce=0` 当紧急、**不要**为它自动重启（`PERMISSIVE_REBOOT=1` 可开）。

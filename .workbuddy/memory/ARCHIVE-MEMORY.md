@@ -169,3 +169,15 @@ BootReceiver 只在此时消耗一次预算并重新 arm（成功即清零）。
 ## 版本控制
 - 工作区根**已是本地 git 仓库**（`.gitignore` 排除 `*.zip`/`*.img`/`fw/`/`build/`/`bench-*`/`sweep-*`）。子仓库：`work/tools/ghostlock-app`、`work/GhostLockApp`。提交一律 `-c commit.gpgsign=false`。
 - 重装 APK 后需**重新授权**：`pm grant io.github.ghostlock.dace moe.shizuku.manager.permission.API_V23`。
+
+## ★★★★★ AFU 下的**浅水区**成功（2026-10-08 13:15，同一个 `slot1`，但当时内存宽裕）
+臂：`GHOSTLOCK_W2_SECOND=realcred` + `W2_SECOND_FRESH=0`（+ 已验证配方 `PRESTEAL=2`/`PAIRS=48`/gl223）。
+载荷日志：`mcast route won` walk#1/#2/#3 各带 `write LANDED` → **`[GLROOT] payload: doors open` + `shell up`**
++ `W2b repair routed=1` + `beacon lead_uid=0` + `ORACLE child exit code=0`。
+**四项独立硬判据**：① uid 2000 发起 `/data/local/tmp/su -c id` → `uid=0(root) context=u:r:kernel:s0`；
+② file channel（app 那条路）`.glstate="v9 0"` / `.glout=uid=0…`；③ root 域可执行；
+④ 设备健康（BT `crashed 0`、**BL 仍锁定**、可用）。工况 `procs=501 memfree=83 MB`（浅水区 AFU）。
+对比臂 `fresh`（`W2_SECOND_FRESH=1`，另开新页）在深水区 `procs=429 memfree=13.9 MB` **W1/W2/W2b 全落地但
+`second shot (fresh page) routed=0`**，5 次 `MISS(buddy)`（`flags=0x400`=KPF_BUDDY：目标块空闲在 buddy，
+从没被取到）⇒ **AFU 的堵点 = "新页第二发"，`slot1` 绕开它**。
+⚠️ **深水区（memfree ≈ 14–23 MB）下的 `slot1` 仍待测**（成功那发是 83 MB 的浅水区）。

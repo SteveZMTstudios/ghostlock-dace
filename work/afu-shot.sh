@@ -139,11 +139,32 @@ if ! is_afu "$st"; then
 fi
 
 # ---- recipe + arm verification on the DEVICE -----------------------------
+#
+# THE RECIPE IS THE SINGLE SOURCE OF TRUTH.  This driver used to carry a
+# hard-coded override list -- GHOSTLOCK_PAIRS=48, GHOSTLOCK_PRESTEAL=2,
+# GHOSTLOCK_PRESTEAL_PAIRS=40, GHOSTLOCK_KEEP_PERMISSIVE=1 -- and applied it ON
+# TOP of the recipe.  Audited 2026-10-08 14:50: the recipe says PRESTEAL=0 (the
+# free-path configuration this project measured at 11.2 MB), so that list
+# SILENTLY REPLACED the delivery configuration with PRESTEAL=2 in every run that
+# did not happen to also pass EXTRA_KV="...GHOSTLOCK_PRESTEAL=0".
+#
+# Consequence, and it invalidated a claim I had written down: the run that
+# "repeated" the delivery config (afu-1008_140213) and all three CERTIFIED
+# samples (142559 / 142923 / 143157) actually ran PRESTEAL=2 (with FLUSH=0 from
+# the recipe) -- a THIRD configuration.  So "the delivery config lost a clean
+# repeat" was never measured; what was measured is that this hybrid loses.
+#
+# This is the same defect class as the hard-coded GHOSTLOCK_PAIRS=48 that killed
+# the 2026-10-07 PRESTEAL=0 arm in presteal-sweep.sh.  The fix is the same: the
+# only keys this harness may WRITE are the ones an arm asks for (arm KV +
+# EXTRA_KV).  Everything the harness merely NEEDS is VERIFIED, and a missing key
+# is reported instead of being patched over -- a harness that edits the thing it
+# is measuring is not measuring it.
 PUSH_ROOT="$(printf '%s' "$PWD" | sed 's|^/\([a-zA-Z]\)/|\U\1:/|')"
 R_HOST="$PUSH_ROOT/$OUT/recipe.env"
 cp recipe/dace-5.15.144.env "$R_HOST"
-for kv in "GHOSTLOCK_PAIRS=48" "GHOSTLOCK_PRESTEAL=2" "GHOSTLOCK_PRESTEAL_PAIRS=40" \
-          "GHOSTLOCK_KEEP_PERMISSIVE=1" ${KV//;/ }; do
+for kv in ${KV//;/ }; do
+  [ -z "$kv" ] && continue
   k="${kv%%=*}"
   if grep -qE "^${k}=" "$R_HOST"; then sed -i "s|^${k}=.*|${kv}|" "$R_HOST"; else printf '%s\n' "$kv" >> "$R_HOST"; fi
 done
@@ -161,6 +182,13 @@ while IFS= read -r kv; do
   [ "$devv" != "$w" ] && bad=1
 done < <(printf '%s' "$KV" | tr ';' '\n')
 [ "$bad" = 1 ] && { echo "[fatal] an arm key is not in force on the device (arm=$ARM) -- refusing to measure"; exit 6; }
+# The keys the harness depends on are now only CHECKED (never written), and the
+# values actually in force are printed so an archive carries its own config.
+echo "[config] keys this verdict depends on:"
+for k in GHOSTLOCK_PRESTEAL GHOSTLOCK_FLUSH GHOSTLOCK_PAIRS GHOSTLOCK_W2_SECOND \
+         GHOSTLOCK_W2_SECOND_FRESH GHOSTLOCK_KEEP_PERMISSIVE GHOSTLOCK_UID_BEACON; do
+  printf '[config]   %-30s = %s\n' "$k" "$(sh_ "sed -n 's/^${k}=//p' /data/local/tmp/recipe.env | head -1")"
+done
 
 # ---- stray cleanup -------------------------------------------------------
 # A LIVE payload poisons the per-cpu order-2 pools, so an attempt on top of one is
