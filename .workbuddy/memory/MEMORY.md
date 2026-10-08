@@ -76,14 +76,24 @@ stamp 264 B 写在**waiter 线程**死掉的 `futex_wait_requeue_pi` 栈帧（�
 ## ★★★★★ W3 = app 域的墙（Steve：上一任研究员卡 5 天）
 - W3 = 用写原语把子任务的 **`seccomp.mode` 清 0**（必要时清 `TIF_SECCOMP`），否则 root 子进程仍被
   app 过滤器约束（`ksud` late-load / `finit_module` 被 `SECCOMP_RET_TRAP`）。
-- **墙 = 这个写原语写不出 0**：`value != 0` → 无条件 arm `*(target)=value`；`value == 0` → 有条件 arm，
-  只在 `*(target)` 恰等于节点地址时才落到 `target`。⇒ W1/W2 落地、W3（要 0）从不落地（代码 gl182 段原文）。
-- **证据状态（全量枚举）**：归档 `W3_MODE_VALUE` = **`=0`×65 / `=0x100000000`×1**；**app 配方至今是 0**；
-  所有归档日志 = `no app seccomp filter (adb/shell flow); skipping W3` ⇒ 这条修法**几乎没被跑过**。
+- **墙（两条指令级性质，2026-10-08 实测定案，都推翻了旧说法）**：
+  1. **非零值这条路是死路**：`*(target)=value` 的 arm 里 **`value` 是被当指针用的**。
+     实测 arm B（`W3_MODE_VALUE=0x100000000`）→ `rb_erase+0x140` 报
+     `WRITE to read-only memory at virtual address 0000000100000000`：**故障地址就是那个 value**。
+     W1 安全只因为 `value = base+0x100` **指向我们自己喷洒的页**。⇒ **"低 4 字节为 0 的非零值"作废**
+     （不是不落地，是把内核写崩）。
+  2. **零写也不落在 nominal**：arm A（nominal `child+0x8e8`）与 arm C（`AIM_DELTA=+8` → nominal `child+0x8f0`）
+     **两边都 `witness HIT`、两边 `lead_seccomp=2`** ⇒ "瞄偏 8 字节"也被否掉。
+- **★ 领先假设：写对地址、写错 task。** `seccomp.mode`/`TIF_SECCOMP` 都是 **per-task**，`fork()` 复制父线程的
+  seccomp；payload 写 **`child_task`**、beacon 量 **leader**、真正 fork+exec root shell 的是**执行者线程**
+  （payload 1911-1920 行本来就在问这件事）。
+  **下一格**：W3 目标换成 leader / 换成正 fork shell 的线程；或让 root shell 由被清的那个 task 自己 fork。
 - **仪器 `GHOSTLOCK_FAKE_SECCOMP=1`**（已实现）：payload 自装 `SECCOMP_RET_ALLOW` 过滤器（什么都不挡，
-  但 `Seccomp: 2` 且孩子继承）⇒ `process_has_seccomp()` 真 ⇒ **W3 真的执行**。判据 = 孩子 beacon 的
-  `lead_seccomp`。**2026-10-08 12:03 首次跑通**：该发到 `doors open`，W3 第一笔（`child_task+0x88`）
-  route won，第二笔（`child_task+0x8e8`，leaf/value=0）崩在 spray：`+0x13fc`（refcount 打在已死 owner）。
+  但 `Seccomp: 2` 且孩子继承）⇒ `process_has_seccomp()` 真 ⇒ **W3 真的执行**（本树首次）。
+  判据 = 孩子 beacon 的 `lead_seccomp`。**W3 失败不 panic**（两发都跑完 `doors open`+`shell up`）⇒ 可廉价迭代。
+  新开关 `GHOSTLOCK_W3_MODE_ONLY=1` / `GHOSTLOCK_W3_AIM_DELTA=±8`（payload `gl224`/`af8b585b`）。
+- **证据状态（全量枚举）**：归档 `W3_MODE_VALUE` = **`=0`×65 / `=0x100000000`×1**；**app 配方至今是 0**；
+  所有归档日志 = `no app seccomp filter (adb/shell flow); skipping W3` ⇒ W3 过去**从未被真正执行过**。
 - **★ 绕开而非撞它**：AOSP `SetUpSeccompFilter()` 在 `!gIsSecurityEnforced` 时**直接不装过滤器**，
   而 `gIsSecurityEnforced = security_getenforce()` **只在 zygote 启动时采样一次**
   （"Initialize and cache the value before zygote forks"）。⇒ **趁 `enforce==0` 重启 zygote** ⇒

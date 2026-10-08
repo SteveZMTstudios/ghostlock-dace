@@ -132,7 +132,103 @@ app 域的 cred 归一化就是一行的事。**（若走通第 2 节的无过�
 
 ---
 
-## 4. 本轮已落地的改动
+## 4. 实测（2026-10-08，BFU，全程 `GHOSTLOCK_FAKE_SECCOMP=1`）
+
+| 时间 | 臂 | 结果 | W3 执行 | W3 判据 |
+|---|---|---|---|---|
+| 12:03 | A（`=0`） | PANIC `+0x13fc` | **是**（walk#5 route won；第 2 笔崩在 spray） | — |
+| 12:14 | B（`0x100000000`） | PANIC | 是（`w3_ran=3`） | 没走到判定行 |
+| **12:20** | **A（`=0`）** | **DOORS-OPEN（机器存活）** | **是（4 轮）** | **见下** |
+| 12:22 | B | DOORS-OPEN | 未知 | **日志在 adb 掉线中丢失（42 B）⇒ 不可用** |
+| 12:28 | B | PANIC `+0x4b8` | 否（W1/W2 没落地） | — |
+| 12:31 | B | 中止 | — | 设备掉线（`boot_id unreadable`，安全退出） |
+
+**12:20 那一发的现场（本轮最有价值的数据）**：
+```
+[GLROOT] payload: doors open
+[GLROOT] shell up
+[*] W3: TIF_SECCOMP+mode attempt 1/6
+[*] === W3: TIF_SECCOMP === target=child_task+0x88 mode=1 leaf=1
+[*] witness[W3: TIF_SECCOMP]: ... -> MISS(buddy → 拒绝点火，重新喷洒)
+[*] W3: TIF_SECCOMP+mode attempt 2/6
+[*] === W3: TIF_SECCOMP === ...      -> witness ... HIT     ← 页是我们的
+[*] === W3: seccomp mode === target=child_task+0x8e8 mode=1 leaf=1
+[*] witness[W3: seccomp mode]: ...   -> HIT                  ← 也是我们的
+[*] W3 beacon line after 1s: thr_seccomp=2 lead_uid=0 lead_seccomp=2 lead_filters=1
+[*]   -> leader uid=0 seccomp=2: W3 is NOT in effect on the task we write
+```
+
+### 本轮**能站得住**的三条结论
+1. **W3 现在可执行、可观测**（仪器生效，本树首次真正跑 W3）。
+2. **墙的机制被正面证实，且排除了回收：** 那一发里 `witness` 报 **HIT**（页确实是我们的，
+   kpageflags 的 slab/buddy/chead 三个标志都指向我们），**两次写都 HIT**，而孩子的 beacon 仍然
+   **`lead_seccomp=2`**（同时 `lead_uid=0` ⇒ W2 cred 已落地）。
+   ⇒ **失败不是"没拿到页"，而是"写没有落到 `target` 上"** —— 与"`value == 0` 走有条件 arm"**完全一致**。
+   这是对 gl182 那段分析的一次**独立正面验证**。
+3. **W3 失败不 panic**：那一发照常跑完 `doors open` + `shell up` ⇒ **W3 可以廉价迭代**
+   （不需要每次都赌 panic 预算）。
+
+### ★★★★★ 12:33 那一发（arm B，可读）把两条性质都钉死了
+
+日志（`w3-1008_123206-B/gl.log`，37 828 B）：
+```
+[-] W3 mode value = 0x0000000100000000 -> UNCONDITIONAL arm; its low 4 bytes 0x00000000 land in seccomp.mode (0 = disabled)
+[*] === W3: TIF_SECCOMP === target=child_task+0x88  mode=1 leaf=1   -> witness ... HIT
+[*] === W3: seccomp mode === target=child_task+0x8e8 mode=1 leaf=0   -> witness ... HIT   ← 无条件 arm
+<日志到此为止>   （机器随后死亡；`doors open` 在 W3 之前，所以试跑轮询看不见这次崩）
+```
+ramoops：
+```
+Unable to handle kernel WRITE to read-only memory at virtual address 0000000100000000
+Internal error: Oops: ... PREEMPT SMP     CPU: 1 PID: 504 Comm: gl223
+pc : rb_erase+0x140/0x334      lr : rt_mutex_adjust_prio_chain+0x5a4/0x14c0
+```
+
+**故障地址就是我们要写的那个值（`0x100000000`）。** ⇒ **`value` 在 erase 的重链接里是当"指针"用的。**
+W1 之所以安全，是因为 `value = base + 0x100` **指向我们自己喷洒的页**；而 `0x100000000` 指向空处 ⇒ 崩。
+⇒ **gl182 的"写一个低 4 字节为 0 的非零值"这条路是死路**（不是"没落地"，是把内核写崩）。
+
+### ★★★★★ W3 的真实问题（两条测量合起来给出解）
+1. **零写不会落在它标称的目标上**：arm A 那发里 `witness` 两次都报 **HIT**（页确实是我们的），
+   而 `seccomp.mode` **没变**（`lead_seccomp=2`）⇒ 写落在了字段**旁边**（gl182 注释说 `value==0` 的 arm
+   落在 `target-8`）。**代码里本来就有针对这件事的补偿**（`w3_context.leaf_to_target8`），
+   但它**只在 `!tcp_route_selected()` 时才做探测**，而本机 `tcp_route_selected()` 为真 ⇒ **探测被跳过**
+   ⇒ **W3 每次都瞄偏 8 字节**。
+2. **非零值是死路**（上面 12:33 那条）。
+
+**⇒ 解法 = 保留零写，去掉 `TIF_SECCOMP` 那一笔（注释自己说它不必要，而且它是往
+`thread_info.flags` 打零写、更危险），然后把瞄准点整体挪 ±8 字节。** 已实现成两个新开关：
+`GHOSTLOCK_W3_MODE_ONLY=1`、`GHOSTLOCK_W3_AIM_DELTA=±8`（payload `gl224`，`af8b585b`）。
+
+### ★★★★★ 然后 arm C 把这个解释也否掉了 → **领先假设改成"写对了地址、写错了 task"**
+arm C（`MODE_ONLY=1` + `AIM_DELTA=+8`）拿到一个可读数据点（`w3-1008_124659-C`）：
+```
+[-] W3 aim delta +8 -> flags=child+0x90 mode=child+0x8f0
+[-] W3 mode-only: TIF_SECCOMP write skipped
+[*] === W3: seccomp mode === target=child+0x8f0 mode=1 leaf=1   -> witness ... HIT
+[*] W3 beacon line after 1s: thr_seccomp=2 lead_uid=0 lead_seccomp=2 lead_filters=1
+[*]   -> leader uid=0 seccomp=2: W3 is NOT in effect on the task we write
+```
+**两次测量的交点把它否掉了**：arm A 的 nominal 是 `child+0x8e8`，arm C 的 nominal 是 `child+0x8f0`；
+若零写落在 `nominal-8`，则 arm C 恰好应该打到 `child+0x8e8` 而生效 —— **没有**。
+两边都 `witness HIT`（页是我们的，回收没问题），两边 `lead_seccomp` 都是 2。
+
+⇒ 排除"瞄偏 8 字节"。**剩下最站得住的是：写对地址、但清错了 task。**
+`seccomp.mode` 与 `TIF_SECCOMP` 都是 **per-task（每线程）** 的，而 `fork()` 会复制父线程的 seccomp。
+payload 写的是 **`child_task`**（W2 那个孩子），而 beacon 量的是 **leader**；
+真正要跑那个不限 syscall 的 root shell 的，是**实际执行 fork+exec 的那个线程**（leader，或文件通道的
+服务线程）。**这与 payload 自己 1911-1920 行的疑问完全一致**（"`seccomp` are PER-TASK, not
+per-process. W2/W3 write to `child_task`, which ..."）。
+
+**下一格要测的**（按优先级）：
+1. **把 W3 的目标从 `child_task` 换成 leader（或换成真正 fork shell 的那个线程）**；
+   或者等价地：**让 root shell 由被清过滤器的那个 task 自己 fork 出来**（fork 会复制父线程的 seccomp）。
+2. 若仍不行，再考虑 `AIM_DELTA=-8`（保底扫一遍方向）。
+
+
+
+
+## 5. 本轮已落地的改动
 
 | 改动 | 文件 | 说明 |
 |---|---|---|
