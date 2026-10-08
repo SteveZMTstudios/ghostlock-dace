@@ -63,6 +63,10 @@ case "$ARM" in
   slot1) KV="GHOSTLOCK_W2_SECOND=realcred;GHOSTLOCK_W2_SECOND_FRESH=0" ;;
   *) echo "[fatal] unknown arm '$ARM'"; exit 2 ;;
 esac
+# EXTRA_KV: semicolon-separated extra recipe keys on TOP of the arm, so one more
+# variable can be measured without inventing another arm name.
+EXTRA_KV="${EXTRA_KV:-}"
+[ -n "$EXTRA_KV" ] && KV="$KV;$EXTRA_KV"
 
 sh_() { timeout 30 adb $SERIAL shell "$1" 2>&1 | tr -d '\r'; }
 online() { [ "$(timeout 5 adb $SERIAL get-state 2>/dev/null | tr -d '\r')" = "device" ]; }
@@ -112,14 +116,19 @@ for kv in "GHOSTLOCK_PAIRS=48" "GHOSTLOCK_PRESTEAL=2" "GHOSTLOCK_PRESTEAL_PAIRS=
   if grep -qE "^${k}=" "$R_HOST"; then sed -i "s|^${k}=.*|${kv}|" "$R_HOST"; else printf '%s\n' "$kv" >> "$R_HOST"; fi
 done
 push_recipe || { echo "[fatal] recipe push failed"; exit 6; }
-dev_sec="$(sh_ "sed -n 's/^GHOSTLOCK_W2_SECOND=//p' /data/local/tmp/recipe.env | head -1")"
-dev_fresh="$(sh_ "sed -n 's/^GHOSTLOCK_W2_SECOND_FRESH=//p' /data/local/tmp/recipe.env | head -1")"
-want_sec="$(printf '%s' "$KV" | tr ';' '\n' | sed -n 's/^GHOSTLOCK_W2_SECOND=//p' | head -1)"
-want_fresh="$(printf '%s' "$KV" | tr ';' '\n' | sed -n 's/^GHOSTLOCK_W2_SECOND_FRESH=//p' | head -1)"
-echo "[recipe] dev_second='$dev_sec' want='$want_sec' | dev_fresh='$dev_fresh' want='$want_fresh'"
-if [ "$dev_sec" != "$want_sec" ] || [ "$dev_fresh" != "$want_fresh" ]; then
-  echo "[fatal] arm not in force on the device (arm=$ARM) -- refusing to measure"; exit 6
-fi
+# ARM VERIFICATION, generically and ON THE DEVICE: every key in $KV must read back
+# with the same value.  Two A/Bs already ran the wrong arm twice (2026-10-08 12:06,
+# and a hard-coded GHOSTLOCK_PAIRS=48 in presteal-sweep.sh defeated a whole arm),
+# so this is now the only accepted proof that the intended configuration is in force.
+bad=0
+while IFS= read -r kv; do
+  [ -z "$kv" ] && continue
+  k="${kv%%=*}"; w="${kv#*=}"
+  devv="$(sh_ "sed -n 's/^${k}=//p' /data/local/tmp/recipe.env | head -1")"
+  printf '[recipe] %-32s dev=%s want=%s\n' "$k" "${devv:-<unset>}" "$w"
+  [ "$devv" != "$w" ] && bad=1
+done < <(printf '%s' "$KV" | tr ';' '\n')
+[ "$bad" = 1 ] && { echo "[fatal] an arm key is not in force on the device (arm=$ARM) -- refusing to measure"; exit 6; }
 
 # ---- stray cleanup -------------------------------------------------------
 # A LIVE payload poisons the per-cpu order-2 pools, so an attempt on top of one is
