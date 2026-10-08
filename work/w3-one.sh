@@ -29,8 +29,31 @@ else
   KV="GHOSTLOCK_FAKE_SECCOMP=1;GHOSTLOCK_W3_MODE_VALUE=0x100000000"
 fi
 
-sh_() { timeout 30 adb shell "$1" 2>&1 | tr -d '\r'; }
-online() { [ "$(timeout 5 adb get-state 2>/dev/null | tr -d '\r')" = "device" ]; }
+sh_() { timeout 30 adb $SERIAL shell "$1" 2>&1 | tr -d '\r'; }
+online() { [ "$(timeout 5 adb $SERIAL get-state 2>/dev/null | tr -d '\r')" = "device" ]; }
+SERIAL="-s ${ANDROID_SERIAL:-C101X36101815}"
+# MSYS path landmine, 5th occurrence in this project.  MSYS_NO_PATHCONV=1 is
+# REQUIRED so adb does not mangle DEVICE paths, but it also switches OFF Git
+# Bash's translation of HOST paths -- so `adb push /e/Users/...` hands adb a
+# unix path Windows cannot resolve and the push fails.  Measured 2026-10-08
+# 12:41: "adb: error: cannot stat '/e/Users/.../recipe.env'", which is why the
+# arm-B attempt silently ran with arm A's recipe.  Convert explicitly.
+push_recipe() {
+  # LOUD and verified.  Measured 2026-10-08 12:30: a silent `adb push ... >/dev/null
+  # 2>&1` left the PREVIOUS arm's recipe on the device while the launcher's log
+  # said "arm B" -- the run would have been filed under the wrong arm.  So: remove
+  # the target first (the sweep does; a stale root-owned copy is not overwritable
+  # by the shell user), keep the output, require "1 file pushed", retry, and let
+  # the caller verify the value by name.
+  for a in 1 2 3; do
+    sh_ "rm -f /data/local/tmp/recipe.env" >/dev/null 2>&1
+    out="$(adb $SERIAL push "$R_HOST" /data/local/tmp/recipe.env 2>&1 | tr -d '\r')"
+    printf '%s' "$out" | grep -q "1 file pushed" && { echo "[push] ok (try $a)"; return 0; }
+    echo "[push] try $a failed: $out"
+    sleep 2
+  done
+  return 1
+}
 is_bootid() { echo "$1" | grep -qE '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'; }
 
 # ---- wait for the device, then for BFU --------------------------------------
@@ -47,15 +70,30 @@ done
 echo "[regime] $st (want RUNNING_LOCKED/BFU)  procs=$(sh_ 'ls -d /proc/[0-9]* 2>/dev/null | wc -l')  $(sh_ 'grep -m1 ^MemFree /proc/meminfo')"
 
 # ---- recipe: the settled baseline + this arm's two keys --------------------
-R_HOST="$PWD/$OUT/recipe.env"
+PUSH_ROOT="$(printf '%s' "$PWD" | sed 's|^/\([a-zA-Z]\)/|\U\1:/|')"
+R_HOST="$PUSH_ROOT/$OUT/recipe.env"
 cp recipe/dace-5.15.144.env "$R_HOST"
 for kv in "GHOSTLOCK_PAIRS=48" "GHOSTLOCK_PRESTEAL_PAIRS=40" "GHOSTLOCK_W2_SECOND=" \
           "GHOSTLOCK_KEEP_PERMISSIVE=1" ${KV//;/ }; do
   k="${kv%%=*}"
   if grep -qE "^${k}=" "$R_HOST"; then sed -i "s|^${k}=.*|${kv}|" "$R_HOST"; else printf '%s\n' "$kv" >> "$R_HOST"; fi
 done
-adb push "$R_HOST" /data/local/tmp/recipe.env >/dev/null 2>&1
-echo "[recipe] $(sh_ 'grep -E "^(GHOSTLOCK_FAKE_SECCOMP|GHOSTLOCK_W3_MODE_VALUE|GHOSTLOCK_PRESTEAL|GHOSTLOCK_PAIRS)=" /data/local/tmp/recipe.env' | tr '\n' ' ')"
+push_recipe || { echo "[fatal] recipe push failed"; exit 6; }
+# ARM VERIFICATION, on the DEVICE, by name -- never from the launcher.
+#
+# Measured 2026-10-08 12:06: the arm-B temporary file on the host was correct
+# (GHOSTLOCK_W3_MODE_VALUE=0x100000000 at line 133) but the device still held
+# the arm-A value, i.e. the push had failed silently -- and the launcher's own
+# log said "arm B".  An arm that is only asserted by the launcher is not
+# asserted at all: this is the same failure that produced the fabricated
+# DOORS-OPEN earlier (a verdict read from the wrong place).
+dev_w3="$(sh_ "sed -n 's/^GHOSTLOCK_W3_MODE_VALUE=//p' /data/local/tmp/recipe.env | head -1")"
+want_w3="${KV##*W3_MODE_VALUE=}"
+echo "[recipe] dev_w3_mode='$dev_w3' want='$want_w3'  $(sh_ 'grep -hE "^(GHOSTLOCK_FAKE_SECCOMP|GHOSTLOCK_PRESTEAL|GHOSTLOCK_PAIRS)=" /data/local/tmp/recipe.env' | tr '\n' ' ')"
+if [ "$dev_w3" != "$want_w3" ]; then
+  echo "[fatal] arm not in force on the device (arm=$ARM) -- refusing to measure"
+  exit 6
+fi
 
 # ---- stray cleanup (a live payload poisons the per-cpu pools) --------------
 n="$(sh_ "ps -A -o NAME 2>/dev/null | grep -c '^$BIN\$'")"
@@ -87,7 +125,22 @@ done
 # ---- archive --------------------------------------------------------------
 for i in $(seq 1 30); do online && break; sleep 5; done
 sleep 3
-sh_ "cat $LOG" > "$OUT/gl.log" 2>/dev/null
+# The log IS the criterion, and this tablet drops off adb on its own (3 times on
+# 2026-10-08).  Measured 12:25: the link went down during the archive step, the
+# log came back at 42 bytes, and the verdict then read "fake_seccomp=0 w3_ran=0"
+# -- i.e. a MISSING LOG was reported as "the instrument never installed", which is
+# exactly the class of fabricated verdict this project keeps having to undo.  So:
+# retry, and mark the attempt unusable when the log is implausibly small.
+log_ok=0
+for i in $(seq 1 6); do
+  for j in $(seq 1 20); do online && break; sleep 3; done
+  sh_ "cat $LOG" > "$OUT/gl.log" 2>/dev/null
+  sz=$(wc -c < "$OUT/gl.log" 2>/dev/null || echo 0)
+  [ "${sz:-0}" -ge 400 ] && { log_ok=1; break; }
+  echo "[archive] log read try $i gave ${sz:-0} bytes; retrying"
+  sleep 5
+done
+[ "$log_ok" = 0 ] && echo "[archive] WARNING: log unreadable -- verdict below is NOT usable"
 adb shell "cat $NATIVE" > "$OUT/native.log" 2>/dev/null
 adb shell 'cat /sys/fs/pstore/dmesg-ramoops-0' > "$OUT/ramoops.txt" 2>/dev/null
 
@@ -100,5 +153,5 @@ secc=$(grep -ahoE "lead_seccomp=[0-9-]+" "$OUT/gl.log" 2>/dev/null | tail -1)
 pc=$(python crash-parse.py "$OUT" 2>/dev/null | sed -n 's/.*fatal pc = \(.*\)   .*/\1/p' | tail -1)
 [ -z "${pc:-}" ] && pc="$(grep -ahoE 'rt_mutex_adjust_prio_chain\+0x[0-9a-f]+' "$OUT/ramoops.txt" 2>/dev/null | tail -1)"
 
-echo "[verdict] arm=$ARM result=$res fake_seccomp=$fake w3_ran=$w3ran landed=$landed missed=$missed $secc ${pc:+pc=$pc}"
+echo "[verdict] arm=$ARM result=$res log_ok=$log_ok fake_seccomp=$fake w3_ran=$w3ran landed=$landed missed=$missed ${secc:-} ${pc:+pc=$pc}"
 echo "[out] $OUT"

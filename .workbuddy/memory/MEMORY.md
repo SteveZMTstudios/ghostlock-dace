@@ -7,16 +7,7 @@
 > 交接 `work/HANDOFF-2026-10-06-why-W1-collapsed.md`；任务 `ultragoal/2026-10-06-ghostlock-w2-reliability/`。
 
 ## ★★★ 里程碑：锁定 BL 下已取到 root（2026-10-07 03:53）—— **⚠️ 该发是 BFU 工况**
-> 事后用 `state` 行核实：`memfree=223952 kB` = BFU。**交付工况（AFU）从未成功过**，
-> 见下面「AFU 实测」。这条里程碑**不能当成交付证据**。
-- 配置 = `GHOSTLOCK_PRESTEAL=2` + `GHOSTLOCK_W2_SECOND_FRESH=1` + `PAIRS=48` + `PRESTEAL_PAIRS=40`
-  + `W2_SECOND=`空 + `KEEP_PERMISSIVE=1` + `MAX_ATTEMPTS=5`；payload **sha `d42fa491`（2,397,880 B）= `/data/local/tmp/gl218`**。
-- 四重独立见证：①`gl.out` 首行 boot_id 与本发一致 ②`real_cred store verified: child real_cred uid 2000 -> 0`
-  ③`W2 witness: beacon lead_uid=0` ④`[GLROOT] shell up`+`uid=0(root)`，且 **`/data/local/tmp/su -c id`
-  以 uid 2000 发起得 `uid=0 context=u:r:magisk:s0`**。`waited 10900ms` ⇒ 11 s 闭合。
-- 文档 `work/MILESTONE-2026-10-07-root.md`；证据 `work/MILESTONE-2026-10-07-root/` + `work/sweep-2026-10-07_034245/`。
-- 残余崩点 `+0x1b0`/`+0x4b8` 未除 ⇒ **单发复现率约 1/5–1/3**（靠 `MAX_ATTEMPTS=5` 重试；sweep 命中自动停）。
-
+→ 全文已移入 `ARCHIVE-MEMORY.md`（历史记录，非操作事实）。
 ## ★★★★★ 交付前提 = **AFU**（Steve 2026-10-07 纠正）—— 别再拿 BFU 的数当交付数
 - Shizuku 路**结构上不能跑 BFU**（BFU 下 `ShizukuProvider` 不实例化）⇒ 交付工况就是 **AFU**。
 - 两 regime **不可比**：BFU 刚开机、安静、空闲池健康（~210 MB）；AFU 用户 app 全在
@@ -73,6 +64,33 @@ stamp 264 B 写在**waiter 线程**死掉的 `futex_wait_requeue_pi` 栈帧（�
 `reclaim: queued_frag_pages=1248 last_errno=0` ⇒ 至少那一发里 slab 侧与回收侧都"看起来对"。
 ⚠️ **起飞前无法验证页归属**：buddyinfo/pagetypeinfo/kpageflags 在 shell 域全 DENIED
 （只有 zoneinfo/vmstat/slabinfo 可读）。本机**无 BTF**、vmlinux **无 DWARF**（仅 `.symtab`）。
+
+## ★★★★★ 交付路线 = **app 域自举**（Steve 2026-10-08 纠正）；Shizuku **超出范围**
+- 目标：**设备本体自举、在 AFU 拿到 root**。交付路径 = `ExploitService.execRunner()` →
+  `ProcessBuilder(applicationInfo.nativeLibraryDir/libghostlock64.so)`，**以 app 自己的 uid** 跑 payload。
+- ⇒ **`presteal-sweep.sh` 走的是 shell 域（adb）= 代理工况**，我此前所有"AFU 率"都不是交付路的数。
+- 两条路**阶段集合不同**：shell 域 `Seccomp: 0` ⇒ payload 直接 `skipping W3`；app 域有过滤器 ⇒ **必须过 W3**。
+- 另：`AppZygote` + `libmagica`（per-app zygote 里抢 CAP_SETUID）**缺 `libmagica` 库**（jniLibs 只有
+  `libghostlock64.so`）⇒ `doPreload` 里 `System.loadLibrary("magica")` 必然失败，那条路目前是死的。
+
+## ★★★★★ W3 = app 域的墙（Steve：上一任研究员卡 5 天）
+- W3 = 用写原语把子任务的 **`seccomp.mode` 清 0**（必要时清 `TIF_SECCOMP`），否则 root 子进程仍被
+  app 过滤器约束（`ksud` late-load / `finit_module` 被 `SECCOMP_RET_TRAP`）。
+- **墙 = 这个写原语写不出 0**：`value != 0` → 无条件 arm `*(target)=value`；`value == 0` → 有条件 arm，
+  只在 `*(target)` 恰等于节点地址时才落到 `target`。⇒ W1/W2 落地、W3（要 0）从不落地（代码 gl182 段原文）。
+- **证据状态（全量枚举）**：归档 `W3_MODE_VALUE` = **`=0`×65 / `=0x100000000`×1**；**app 配方至今是 0**；
+  所有归档日志 = `no app seccomp filter (adb/shell flow); skipping W3` ⇒ 这条修法**几乎没被跑过**。
+- **仪器 `GHOSTLOCK_FAKE_SECCOMP=1`**（已实现）：payload 自装 `SECCOMP_RET_ALLOW` 过滤器（什么都不挡，
+  但 `Seccomp: 2` 且孩子继承）⇒ `process_has_seccomp()` 真 ⇒ **W3 真的执行**。判据 = 孩子 beacon 的
+  `lead_seccomp`。**2026-10-08 12:03 首次跑通**：该发到 `doors open`，W3 第一笔（`child_task+0x88`）
+  route won，第二笔（`child_task+0x8e8`，leaf/value=0）崩在 spray：`+0x13fc`（refcount 打在已死 owner）。
+- **★ 绕开而非撞它**：AOSP `SetUpSeccompFilter()` 在 `!gIsSecurityEnforced` 时**直接不装过滤器**，
+  而 `gIsSecurityEnforced = security_getenforce()` **只在 zygote 启动时采样一次**
+  （"Initialize and cache the value before zygote forks"）。⇒ **趁 `enforce==0` 重启 zygote** ⇒
+  **app 进程再也没有过滤器** ⇒ W3 从关键路径消失。这个"重启 zygote"就是本项目的**软重启**（10-07 已实测保 root）。
+  流程：(1) app 域只跑 W1+W2（不需要被挡的 syscall）→ permissive；(2) 软重启；(3) 新 app 进程无过滤器 → 全链。
+- **否掉的替代**：`prctl(PR_SET_SECCOMP, SECCOMP_MODE_DISABLED)` 在 5.15 上返回 **EINVAL**
+  ⇒ seccomp 过滤器**从用户态不可撤销** ⇒ 只有上面两条路。
 
 ## 硬约束（Steve，反复确认）
 - bootloader **保持锁定**；解锁**仅应急**；不写 `persist`；设备必须仍可用。
@@ -258,9 +276,7 @@ BootReceiver 只在此时消耗一次预算并重新 arm（成功即清零）。
 **已证实有效**：补 `cleanup_page_prepare_state()` · `W2_SECOND=` 清空 · `W2_SECOND_FRESH=1` · `PRESTEAL=2` · 三个扫描器的仪器修复 · 跳过 `keyevent 26`。
 
 ## 会话级 Magisk root（2026-10-05 21:47，Enforcing 下存活）
-`work/glstage.sh` + `work/tools/magisk_from_app.sh` + `work/magisk-up.sh`；里程碑 `work/MILESTONE-2026-10-05-session-magisk-enforcing.md`。
-**唯一可用窗口 = `restore_selinux_through_root()` 里的 `su -c "…"`**（enforce 仍 0）。验收：`su -c id` 从 uid 2000 → `uid=0 context=u:r:magisk:s0`；蓝牙 `crashed 0`。
-
+→ 全文已移入 `ARCHIVE-MEMORY.md`（历史记录，非操作事实）。
 ## 版本控制
 - 工作区根**已是本地 git 仓库**（`.gitignore` 排除 `*.zip`/`*.img`/`fw/`/`build/`/`bench-*`/`sweep-*`）。子仓库：`work/tools/ghostlock-app`、`work/GhostLockApp`。提交一律 `-c commit.gpgsign=false`。
 - 重装 APK 后需**重新授权**：`pm grant io.github.ghostlock.dace moe.shizuku.manager.permission.API_V23`。
