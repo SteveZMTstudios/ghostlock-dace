@@ -37,6 +37,23 @@ BIN="${BIN:-gl212}"
 VALUES="${VALUES:-40 80 160}"
 PER_VAL="${PER_VAL:-6}"
 POLL_MAX="${POLL_MAX:-240}"
+# PAIRS: the reclaim's breadth (GHOSTLOCK_PAIRS).  It was hard-coded to 48 here
+# until 2026-10-08, which is why the AFU "PRESTEAL=0" arm of 2026-10-07 changed
+# nothing: it still queued 48 pairs x ~26 frags = 1248 frags x 16 KiB = ~20 MB of
+# order-2 blocks, against an AFU machine whose whole free pool is ~3020-3760
+# pages.  The arm could not take effect.  Now an explicit, verified knob.
+#
+# Footprint arithmetic (common.h: SKB_FRAG_SIZE = ORDER_SIZE = 16 KiB):
+#   48 pairs -> 1248 frags -> ~4992 pages ~ 20 MB
+#    6 pairs ->  156 frags ->  ~624 pages ~ 2.5 MB
+# The 2026-09-30 note in common.h explains the 48: presteal_pool() releases
+# ~1040 order-2 blocks one instruction before close(memfd_leak), so "the target
+# block is one entry among a thousand" and the reclaim had to queue more frags
+# than the pool to reach it.  That is a deliberate trade that fits only on a
+# machine with tens of MB free.
+PAIRS="${PAIRS:-48}"
+# PRESTEAL: override GHOSTLOCK_PRESTEAL (1|2). Empty = leave the recipe's value.
+PRESTEAL="${PRESTEAL:-}"
 # GHOSTLOCK_MCAST_STAMP: empty = this port's stamp (writes a node triple at
 # waiter+0x00), "upstream" = byte-for-byte upstream's multicast stamp, which
 # writes ONLY task+lock (waiter+0x30/0x38) plus AF_UNSPEC at +8 and leaves the
@@ -169,7 +186,7 @@ for v in $VALUES; do
   # stage the recipe on the host, with the two other knobs pinned
   R="$OUT/recipe-$v.env"
   cp "$ROOT/recipe/dace-5.15.144.env" "$R"
-  for kv in "GHOSTLOCK_PAIRS=48" "GHOSTLOCK_PRESTEAL_PAIRS=$v" "GHOSTLOCK_W2_SECOND=" "GHOSTLOCK_KEEP_PERMISSIVE=1" ${STAMP:+GHOSTLOCK_MCAST_STAMP=$STAMP} ${EXTRA_KV//;/ }; do
+  for kv in "GHOSTLOCK_PAIRS=$PAIRS" "GHOSTLOCK_PRESTEAL_PAIRS=$v" "GHOSTLOCK_W2_SECOND=" "GHOSTLOCK_KEEP_PERMISSIVE=1" ${PRESTEAL:+GHOSTLOCK_PRESTEAL=$PRESTEAL} ${STAMP:+GHOSTLOCK_MCAST_STAMP=$STAMP} ${EXTRA_KV//;/ }; do
     k="${kv%%=*}"
     if grep -qE "^${k}=" "$R"; then sed -i "s|^${k}=.*|${kv}|" "$R"; else printf '%s\n' "$kv" >> "$R"; fi
   done
@@ -195,7 +212,20 @@ for v in $VALUES; do
   if ! sh_ "grep -q 'PRESTEAL_PAIRS=$v' /data/local/tmp/recipe.env && echo Y" | grep -q Y; then
     echo "REFUSING: PRESTEAL_PAIRS=$v missing on the device recipe"; exit 6
   fi
-  echo "[recipe] on device: $(sh_ 'grep -E "^(GHOSTLOCK_PAIRS|GHOSTLOCK_PRESTEAL_PAIRS|GHOSTLOCK_W2_SECOND)=" /data/local/tmp/recipe.env' | tr '\n' ' ')"
+  # ARM VERIFICATION, by name and by VALUE, off the DEVICE (not off $R).
+  # 2026-10-08: an A/B whose arm never reached the device silently measured arm A
+  # twice.  The host file being right proves nothing about what the payload reads.
+  dev_pairs="$(sh_ "sed -n 's/^GHOSTLOCK_PAIRS=//p' /data/local/tmp/recipe.env | head -1" | tr -d ' \r')"
+  if [ "$dev_pairs" != "$PAIRS" ]; then
+    echo "REFUSING: device GHOSTLOCK_PAIRS='$dev_pairs' != arm PAIRS='$PAIRS'"; exit 6
+  fi
+  if [ -n "$PRESTEAL" ]; then
+    dev_ps="$(sh_ "sed -n 's/^GHOSTLOCK_PRESTEAL=//p' /data/local/tmp/recipe.env | head -1" | tr -d ' \r')"
+    if [ "$dev_ps" != "$PRESTEAL" ]; then
+      echo "REFUSING: device GHOSTLOCK_PRESTEAL='$dev_ps' != arm PRESTEAL='$PRESTEAL'"; exit 6
+    fi
+  fi
+  echo "[recipe] on device: $(sh_ 'grep -E "^(GHOSTLOCK_PAIRS|GHOSTLOCK_PRESTEAL|GHOSTLOCK_PRESTEAL_PAIRS|GHOSTLOCK_W2_SECOND)=" /data/local/tmp/recipe.env' | tr '\n' ' ')"
 
   for a in $(seq 1 "$PER_VAL"); do
     wait_device || { echo "[abort] device never came back"; exit 3; }

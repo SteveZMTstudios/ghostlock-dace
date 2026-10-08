@@ -7,7 +7,7 @@
 > 交接 `work/HANDOFF-2026-10-06-why-W1-collapsed.md`；任务 `ultragoal/2026-10-06-ghostlock-w2-reliability/`。
 
 ## ★★★ 里程碑：锁定 BL 下已取到 root（2026-10-07 03:53）—— **⚠️ 该发是 BFU 工况**
-→ 全文已移入 `ARCHIVE-MEMORY.md`（历史记录，非操作事实）。
+→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## ★★★★★ 交付前提 = **AFU**（Steve 2026-10-07 纠正）—— 别再拿 BFU 的数当交付数
 - Shizuku 路**结构上不能跑 BFU**（BFU 下 `ShizukuProvider` 不实例化）⇒ 交付工况就是 **AFU**。
 - 两 regime **不可比**：BFU 刚开机、安静、空闲池健康（~210 MB）；AFU 用户 app 全在
@@ -23,85 +23,53 @@
   并打印 `[regime]`。**跑任何"率"之前先看这一行。**
 
 ## ★★★★★ settle 闸门确证是缺陷（2026-10-07），已改为**相对**判据
-- 旧判据 = 绝对阈值（PSI 在 shell 域 DENIED ⇒ 退化成 `vmstat-pages/s<=80`）。真实归档读数
-  **1461 / 1414 / 217 / 137** ⇒ **阈值不可达 ⇒ 每次靠 20 s 上限硬发 ⇒ 在 churn 里开火**。
-  与既有记录吻合：**真达标 ⇒ 首次 walk 6/7；上限硬发 ⇒ 27/57**。
-- 新判据 = **相对**（"当前样本在本次 settle 见过的最安静值 25% 以内"，floor=0，自校准无魔数）；
-  新增指标 **`cpu-kwork-ji/s`** = `/proc/stat` per-CPU `system+irq+softirq`（**每个域都可读**）。
-- ⚠️ **`sscanf(line+3, …)` 会把 CPU 序号吃进 v[0]**（正确是 `v[3]+v[6]+v[7]`）。
-  第一版求和 `v[2]+v[5]+v[6]` = nice+iowait+irq ⇒ 读到 0 ⇒ **"永远安静"**（正是要消除的失效模式）。
-  **通则：解析 `/proc` 行先确认第一个 token 是不是索引；绝对阈值换机器/换指标后必须重新验证可达性。**
+→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
+## ★★★★★ AFU 实测 **0/16**；**两个 regime 的瓶颈不同**（2026-10-08 定案）
+| regime | n | doors-open | `+0x4b8`（页**不是**我们的） | `+0x1b0`（stamp 没送到） |
+|---|---|---|---|---|
+| **AFU**（223627/230224/231520/233103/234608） | 16 | **0** | **12** | 4 |
+| **BFU**（034245/214323/221744） | 13 | 2 | 4 | **8** |
+⇒ **AFU 主导 = 回收 miss（75%）；BFU 主导 = stamp 没送到（62%）**。两者要用**不同**的杠杆。
 
-## ★★★★★ AFU 实测 **0/16**，及 `+0x4b8` 的**正确**语义（2026-10-08 定案）
-| 目录 | n | `+0x4b8` | `+0x1b0` | 成功 | 臂 |
-|---|---|---|---|---|---|
-| `223627` | 5 | 5 | 0 | 0 | 基线 `PRESTEAL=2` |
-| `230224` | 2 | 2 | 0 | 0 | `DIAG=2` |
-| `231520` | 3 | 1 | 2 | 0 | balloon 12 MB+release |
-| `233103` | 3 | 2 | 1 | 0 | balloon 4 MB+release |
-| `234608` | 3 | 2 | 1 | 0 | `PRESTEAL=0` |
-（**我上一轮报的 "0/13" 是错的** —— 没对全集枚举。教训见元规则。）
+**★★★ 决定性判据（我上一轮判错了，此处更正）**：模板在 `page+0x10` 写的是 `page+0x1180`（低 12 位应 `0x180`）。
+对**全部归档枚举** `+0x4b8`：**n=62，x0 是用户地址 62/62，且低 12 位恒为 `0xff0` 62/62**（高位随 ASLR 变）
+—— 这是**用户栈指针**的指纹（活 mm_struct 的字段），**不是我们的模板、也不是随机垃圾**。
+⇒ **`+0x4b8` = `page_base` 那页不是我们的**（回收/接头 miss）—— **不是** "stamp 老化"。
+（旧推理 "`x27 == fake_lock` ⇒ 页是我们的" 是**非逻辑**：`x27` 只证明 stamp 里那个 `lock` 字活着。细则见下表。）
 
-**`+0x4b8` 指令级语义（自己看反汇编定的，旧笔记"x27=mm_struct"是错的）**：
-`ldr x0,[x27,#0x10]; cbz x0; ldr x8,[x0,#0x38]; cmp x8,x27`
-⇒ **`x27` 是 `struct rt_mutex_base*`**：`owner@+0x18`（`&~1` = `RT_MUTEX_OWNER_MASKALL`）、
-`waiters.rb_leftmost@+0x10`。**`0` 是被处理的**（`cbz`），崩的是读 `[rb_leftmost+0x38]`（= waiter->lock）。
+### 几何在 AFU 下**装不下**（硬算术；`common.h:134-140` 是官方口径）
+回收 48 pairs × ~26 frags = 1248 frags × 16 KiB（`SKB_FRAG_SIZE=ORDER_SIZE`）= **≈4992 页 ≈ 20 MB**；
+presteal 池 40 pairs ≈ **1040 order-2 块 = 4160 页 ≈ 16 MB** ⇒ 合计 **≈9152 页 ≈ 36 MB**，
+而 AFU 实测 **memfree 11.8–14.7 MB（3020–3760 页）** ⇒ **需求 > 整机空闲池**。
+`common.h` 自己写明代价：`presteal_pool(0)` 在目标 free 前**一条指令**释放 ~1040 块 ⇒
+"**the target block is one entry among a thousand**"，于是 reclaim 从 416 发加宽到 1248 发硬扫
+（上游只 **4 发**：两个 free 之间什么都不做，目标落在 PCP LIFO 头部）——**BFU 扫得到，AFU 扫不动**。
 
-**AFU 现场**：`x27 == 日志里 `mcast route enter … lock=` == `page + LOCK_OFF(0xe80)`** ——
-内核**确实**按我们 stamp 里的 `waiter->lock` 走进了**我们自己的假锁**（页是我们的）；
-但 `[page+0xe80+0x10]` 读出的是**用户栈地址**（每发不同、恒以 `...ff0` 结尾 ⇒ fault `...028`）。
-
-### 根因 = **stamp 老化**，不是回收（`main.c:384-391` 早已记下同一签名）
-stamp 264 B 写在**waiter 线程**死掉的 `futex_wait_requeue_pi` 栈帧（绝对深度 `[Ein+0x250,Ein+0x358]`），
-由**另一个核**的 consumer 去读。"让该线程别进内核"是必要**但不充分**：**时钟中断会抢占自旋线程**，
-调度路径的栈帧会伸到 `Ein+0x358` 以下，把 stamp 覆盖成"在途 syscall 自己的缓冲区用户指针"。
-- **BFU**（~200 MB、安静）⇒ 自旋线程不被抢占 ⇒ 能成（**有记录的成功全在 BFU**）。
-- **AFU**（400+ 进程/4 核）⇒ 几百 µs 内必被抢占 ⇒ 12/16 躺在这里；`+0x1b0` 是同一件事的另一半（那一格被覆写成 0）。
-⇒ **AFU 的瓶颈既不是 D4 / migratetype，也不是 churn 或"尺寸"**（这些都已被本轮或上轮否掉）。
-- 修法：**`GHOSTLOCK_MCAST_RESTAMP=<rounds>`**（新键，默认 50000）；=0 恢复旧单发。见下"配置"。
-
-**仍成立的旁证**：`DIAG=2` 显示 `[slab] target window … -> target slab discarded` 且
-`reclaim: queued_frag_pages=1248 last_errno=0` ⇒ 至少那一发里 slab 侧与回收侧都"看起来对"。
+**仍成立的旁证**：`DIAG=2` 下 `[slab] target window … -> target slab discarded`（slab **确实**被丢弃）、
+`reclaim: pairs=48 used=48 queued_frag_pages=1248 last_errno=0`。
+**已排队待试的两条杠杆**：① `GHOSTLOCK_MOVRECLAIM=<pages>`（MOVABLE 侧 order-0 流，靠"连续 4K 分配切开
+目标 order-2 块"；源码注释明说**在 AFU 从未跑过**，而账本 D1 恰好说"没有池子时目标 4 页会落到 MOVABLE 链表"）；
+② `sweep` 自带的 TRIM 注记：回收要求 mm_struct SLUB **必须申请新页**，而 churn / `am kill-all` 产生的空闲对象
+会让它复用旧 slab（历史实测 adb 67% vs Shizuku 14%）。
 ⚠️ **起飞前无法验证页归属**：buddyinfo/pagetypeinfo/kpageflags 在 shell 域全 DENIED
 （只有 zoneinfo/vmstat/slabinfo 可读）。本机**无 BTF**、vmlinux **无 DWARF**（仅 `.symtab`）。
 
-## ★★★★★ 交付路线 = **app 域自举**（Steve 2026-10-08 纠正）；Shizuku **超出范围**
-- 目标：**设备本体自举、在 AFU 拿到 root**。交付路径 = `ExploitService.execRunner()` →
-  `ProcessBuilder(applicationInfo.nativeLibraryDir/libghostlock64.so)`，**以 app 自己的 uid** 跑 payload。
-- ⇒ **`presteal-sweep.sh` 走的是 shell 域（adb）= 代理工况**，我此前所有"AFU 率"都不是交付路的数。
-- 两条路**阶段集合不同**：shell 域 `Seccomp: 0` ⇒ payload 直接 `skipping W3`；app 域有过滤器 ⇒ **必须过 W3**。
-- 另：`AppZygote` + `libmagica`（per-app zygote 里抢 CAP_SETUID）**缺 `libmagica` 库**（jniLibs 只有
-  `libghostlock64.so`）⇒ `doPreload` 里 `System.loadLibrary("magica")` 必然失败，那条路目前是死的。
+## ★★★★★ 交付口径（Steve 2026-10-08 二次纠正）：**Shizuku 与 AFU 是 "and"，不是 "or"**
+- Shizuku 路**完全可接受**；app 域全链自举是"**极好**"的加分项，不是门槛。
+- ⇒ 当前唯一靶场 = **Shizuku（shell 域）** × **AFU**。这条至今 **0 成功**；先把这一步走通。
+- 附带记录的 app 域障碍（不作为当前目标）：`AppZygote` + `libmagica` 那条路**缺库**
+  （jniLibs 只有 `libghostlock64.so`）⇒ `System.loadLibrary("magica")` 必然失败，目前是死路。
 
-## ★★★★★ W3 = app 域的墙（Steve：上一任研究员卡 5 天）
-- W3 = 用写原语把子任务的 **`seccomp.mode` 清 0**（必要时清 `TIF_SECCOMP`），否则 root 子进程仍被
-  app 过滤器约束（`ksud` late-load / `finit_module` 被 `SECCOMP_RET_TRAP`）。
-- **墙（两条指令级性质，2026-10-08 实测定案，都推翻了旧说法）**：
-  1. **非零值这条路是死路**：`*(target)=value` 的 arm 里 **`value` 是被当指针用的**。
-     实测 arm B（`W3_MODE_VALUE=0x100000000`）→ `rb_erase+0x140` 报
-     `WRITE to read-only memory at virtual address 0000000100000000`：**故障地址就是那个 value**。
-     W1 安全只因为 `value = base+0x100` **指向我们自己喷洒的页**。⇒ **"低 4 字节为 0 的非零值"作废**
-     （不是不落地，是把内核写崩）。
-  2. **零写也不落在 nominal**：arm A（nominal `child+0x8e8`）与 arm C（`AIM_DELTA=+8` → nominal `child+0x8f0`）
-     **两边都 `witness HIT`、两边 `lead_seccomp=2`** ⇒ "瞄偏 8 字节"也被否掉。
-- **★ 领先假设：写对地址、写错 task。** `seccomp.mode`/`TIF_SECCOMP` 都是 **per-task**，`fork()` 复制父线程的
-  seccomp；payload 写 **`child_task`**、beacon 量 **leader**、真正 fork+exec root shell 的是**执行者线程**
-  （payload 1911-1920 行本来就在问这件事）。
-  **下一格**：W3 目标换成 leader / 换成正 fork shell 的线程；或让 root shell 由被清的那个 task 自己 fork。
-- **仪器 `GHOSTLOCK_FAKE_SECCOMP=1`**（已实现）：payload 自装 `SECCOMP_RET_ALLOW` 过滤器（什么都不挡，
-  但 `Seccomp: 2` 且孩子继承）⇒ `process_has_seccomp()` 真 ⇒ **W3 真的执行**（本树首次）。
-  判据 = 孩子 beacon 的 `lead_seccomp`。**W3 失败不 panic**（两发都跑完 `doors open`+`shell up`）⇒ 可廉价迭代。
-  新开关 `GHOSTLOCK_W3_MODE_ONLY=1` / `GHOSTLOCK_W3_AIM_DELTA=±8`（payload `gl224`/`af8b585b`）。
-- **证据状态（全量枚举）**：归档 `W3_MODE_VALUE` = **`=0`×65 / `=0x100000000`×1**；**app 配方至今是 0**；
-  所有归档日志 = `no app seccomp filter (adb/shell flow); skipping W3` ⇒ W3 过去**从未被真正执行过**。
-- **★ 绕开而非撞它**：AOSP `SetUpSeccompFilter()` 在 `!gIsSecurityEnforced` 时**直接不装过滤器**，
-  而 `gIsSecurityEnforced = security_getenforce()` **只在 zygote 启动时采样一次**
-  （"Initialize and cache the value before zygote forks"）。⇒ **趁 `enforce==0` 重启 zygote** ⇒
-  **app 进程再也没有过滤器** ⇒ W3 从关键路径消失。这个"重启 zygote"就是本项目的**软重启**（10-07 已实测保 root）。
-  流程：(1) app 域只跑 W1+W2（不需要被挡的 syscall）→ permissive；(2) 软重启；(3) 新 app 进程无过滤器 → 全链。
-- **否掉的替代**：`prctl(PR_SET_SECCOMP, SECCOMP_MODE_DISABLED)` 在 5.15 上返回 **EINVAL**
-  ⇒ seccomp 过滤器**从用户态不可撤销** ⇒ 只有上面两条路。
-
+## ★★★★★ W3 = app 域的墙（细节见 ARCHIVE）
+- W3 = 用写原语把子任务 `seccomp.mode` 清 0（必要时清 `TIF_SECCOMP`）。**两条实测定案**：
+  ① **非零值是死路**（`value` 在 erase 重链接里**当指针用**：`0x100000000` → `WRITE to read-only memory at ...`，
+  故障地址就是 value）；② **零写也不落在 nominal**（`AIM_DELTA=±8` 两边都 `witness HIT` 但 `lead_seccomp=2`）。
+- **领先假设：写对地址、写错 task**（`seccomp` 是 per-task；payload 写 `child_task`、beacon 量 leader）。
+- **仪器 `GHOSTLOCK_FAKE_SECCOMP=1`**：payload 自装 `SECCOMP_RET_ALLOW` ⇒ `Seccomp: 2` 且孩子继承 ⇒ **W3 真的执行**；
+  新开关 `GHOSTLOCK_W3_MODE_ONLY` / `GHOSTLOCK_W3_AIM_DELTA`。**W3 失败不 panic** ⇒ 可廉价迭代。
+- **★ 绕开而非撞**：AOSP `SetUpSeccompFilter()` 在 `!gIsSecurityEnforced` 时**不装过滤器**，而该值
+  **只在 zygote 启动时采样一次** ⇒ **趁 `enforce==0` 重启 zygote**（= 本项目已实测的软重启）⇒ app 进程无过滤器，W3 从关键路径消失。
+- `prctl(SECCOMP, DISABLED)` 在 5.15 返回 **EINVAL** ⇒ 过滤器从用户态不可撤销。
 ## 硬约束（Steve，反复确认）
 - bootloader **保持锁定**；解锁**仅应急**；不写 `persist`；设备必须仍可用。
 - 审查/研究：只出意见与判据，先问"该不该做"再问"怎么做"。git 只为**本地快照/回滚**。
@@ -125,20 +93,7 @@ stamp 264 B 写在**waiter 线程**死掉的 `futex_wait_requeue_pi` 栈帧（�
 - 真正危险 = **`selinux_state.initialized` 的 bit0=0** ⇒ 新 inode 永久 `u:object_r:unlabeled:s0` ⇒ 已有 **parity 闸门**挡住。
 
 ## ★★★★★ app 侧的 root 通道（2026-10-07 打通，`RootChannel.kt`）
-- **app 不能 exec `su`**：`run-as <pkg> /data/local/tmp/su -c id` → Permission denied（untrusted_app 不许 exec shell_data_file）。
-- **但 app 能驱动 file channel**（`main.c:2448-2525`，纯文件 I/O ⇒ SELinux 只查 FILE 类）：
-  写 `<nonce>\n<cmd>\n` 到 `<home>/.glreq`(0666) → payload `pread` 轮询、`sh -c` 执行、
-  stdout/stderr → `.glout` → `.glstate = "<nonce> <rc>"`。**实测从 app 域**：`sn2 0` + `uid=0 … u:r:kernel:s0` ✓
-- homes = `[Jailbreak.deviceFilesDir(ctx), /data/local/tmp]`（app 路 vs sweep/发布路，`GHOSTLOCK_PUBLISH_DIR`）。
-- `RootProbe` 三级证据阶梯（**不要用自报 token 当唯一判据**）：
-  **LIVE**（实跑 `id`，最硬）> **BEACON**（`uid_beacon` 的 `lead_uid=0`）> **STAGE**（自报）。
-- ⚠️ **stage token 曾两边不一致**：Shizuku 路写 `ready`、app 域路写 `done`，而 `MainActivity` 比 `ready`、
-  `JailbreakUiState` 比 `done` ⇒ 两个屏各自只认一条路。已统一 `TERMINAL_TOKENS`。
-- ⚠️ 旧 beacon 文件可能是垃圾字节且**遮蔽**另一 home 的好 beacon ⇒ 解析不出字段就跳过该文件；
-  LIVE 判据 TTL 12 s（> 7 s 轮询间隔）否则状态在"已越狱/未越狱"之间振荡。
-- 验收：`adb -s <watch> logcat -s GhostLock | grep root-probe` →
-  `ROOTED -- beacon(tmp): lead_uid=0` 与 `-- live: uid=0(root) … context=u:r:kernel:s0`。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## ★★★★★ 软重启（保留 root）—— 2026-10-07 实测通过
 `(sleep 1; setprop ctl.restart zygote) >/dev/null 2>&1 &`（后台化：重启 zygote 会杀掉调用者自己）。
 实测前后 `boot_id` **不变**、`uptime` 只 +68 s、`boot_completed=1`、`su -c id` 仍 `uid=0 context=u:r:magisk:s0`、
@@ -146,10 +101,7 @@ stamp 264 B 写在**waiter 线程**死掉的 `futex_wait_requeue_pi` 栈帧（�
 app 内：Root 会话区"软重启（保留 root）"按钮 + "越狱后自动软重启"开关。
 
 ## 复现率：有限次跨启动自动重试（`Jailbreak.KEY_RETRY_BUDGET`，默认 0=关）
-残余失败 = kernel panic ⇒ **重启前无法上报** ⇒ "上一 boot 的 stage 非终结"本身就是失败报告。
-BootReceiver 只在此时消耗一次预算并重新 arm（成功即清零）。上限 3，**严防**变成无限重启环
-（见 BootReceiver 里 2026-10-03 的 permissive 自杀环注释）。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## ⚠️ 环境：主机现在挂着**两个** adb 设备
 手表 `C101X36101815`（dace）+ 一台 `RMX6688` 手机 ⇒ **所有 adb 命令必须 `-s C101X36101815`**。
 - Shizuku 可授予的权限名 = **`moe.shizuku.manager.permission.API_V23`**
@@ -179,15 +131,7 @@ BootReceiver 只在此时消耗一次预算并重新 arm（成功即清零）。
 - 口径：W1"46%"是跨所有批次/模式总数；**已收敛配置 W1 ≈ 87%（13/15），瓶颈是 W2**。
 
 ## 已修的 5 个真缺陷（本轮分水岭）
-| # | 缺陷 | 证据 / 修法 | 效果 |
-|---|---|---|---|
-| 1 | 漏 `cleanup_page_prepare_state()` | 上游 `support/util.cpp:477` 开头两句都要调 | W2 落地 0/18→2/4 |
-| 2 | `FAKE_TASK_USAGE_OFF` 0x40 应为 **0x38** | `get_task_struct`/`put_task_struct` 反汇编 `add x8,x0,#0x38` | `+0xe88`/`+0x13fc` 归零 |
-| 3 | `stage_verify_ok(NULL)` 乐观返回 1 ⇒ 预检查伪造成功 | 改为返回 `g_last_write_routed` | real_cred stage 真的会重试 |
-| 4 | `verify_w2_stage` 的"管道无答案"当失败 ⇒ `W2: cred` 重复写 5 次 | 回落父侧 **`CapEff`**（shell=0、init_cred=满） | 消除重复写、不再拖过 45 s 预算 |
-| 5 | `real_cred`(+0x790) 从未被真写 | 启用 **`GHOSTLOCK_W2_SECOND_FRESH=1`**（独立 stage，`main.c:5419`） | cred 对闭合 ⇒ doors open |
-- **通则：fake 对象里每个被解引用的字段都必须逐条对着内核反汇编核**（HackTricks 判据："a malformed waiter normally crashes before the useful erase operation"）。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## ★★★★★ 判据速查 / 仪器纪律
 | 想回答 | 看什么 |
 |---|---|
@@ -203,27 +147,25 @@ BootReceiver 只在此时消耗一次预算并重新 arm（成功即清零）。
 - ⚠️ **判定字符串绝不能"多命令往返+按行号取"**（曾伪造 `DOORS OPEN`）。设备端**自带标签**、主机**按标签**读、计数取**末尾数字**、解析不出**重试不猜**。
 - ⚠️ **先问"这一发 panic 没有"（`boot_id`），再看崩点**。
 
-## 崩溃签名（指令级核实）
+## 崩溃签名（指令级核实，2026-10-08 用 vmlinux 反汇编逐条自证）
 | pc | 指令 | 语义 | 类别 |
 |---|---|---|---|
-| `+0x4b8` | `ldr x0,[x27,#0x10]`→`cbz`→`ldr x8,[x0,#0x38]`→`cmp x8,x27` | **`x27` = `rt_mutex_base*`**（`owner@0x18` 经 `&~1`、`waiters.rb_leftmost@0x10`）；`rb_leftmost==0` 是**被处理**的，崩在读 `[rb_leftmost+0x38]` | **stamp 老化**：stamp 里 `waiter->lock` 是我们写的 `fake_lock`（页是我们的），但页/栈被覆写 ⇒ 读出的指针非法（AFU 下恒为**用户栈地址** `…ff0`） |
-| `+0x1b0` | `ldar w8,[x27]`（`x27=[x28,#0x38]`） | 同一件事的另一半：那一格被覆写成 **0** | **stamp 老化（内容为 0）** |
+| `+0x4b8` | `ldr x0,[x27,#0x10]`→`cbz x0`（**0 被处理**）→`ldr x8,[x0,#0x38]`→`cmp x8,x27` | `x27 = waiter->lock`（来自 `ldr x27,[x28,#0x38]`，`x28` 在内核栈）；`x0 = lock->waiters.rb_leftmost`，崩在读 `[x0+0x38] = w->lock` = `rt_mutex_top_waiter()` 的 BUG_ON | **页不是我们的**：模板写的是 `page+0x1180`（低 12 位 0x180），实测 **62/62** 是用户地址且低 12 位恒 `0xff0`（= 活 mm_struct 的用户栈指针字段）⇒ 回收/接头 miss |
+| `+0x1b0` | `ldar w8,[x27]`（`x27=[x28,#0x38]`） | 读锁自己的 `wait_lock`；`x27==0`（**33/34**）| **stamp 没送到**：那份 waiter 的 `lock` 字是 0 |
 | `+0xe88` | `brk #0x800` | `refcount_inc()` 打在 `usage==0` ⇒ `get_task_struct(owner)` 的 owner 已死 | 伪造对象没活过 PI 链 |
+| `+0x13fc` | 同上（另一处 refcount） | 同上 | 同上 |
 `waiter` 布局（指令验证）：`task`@0x30 / `lock`@0x38 / `wake_state`@0x40 / `ww_ctx`@0x48。
-⚠️ 旧的"`+0x4b8` = **回收 miss**"（把 `x27` 当 mm_struct）**是错的**，已按反汇编改正：
-`x27` 就是假锁地址，因此 `+0x4b8` 说明**页到过手**（`fake_lock` 是我们自己算出来的地址），
-真正坏掉的是**持着 stamp 的那一帧**。
+✅ 关于 `+0x4b8` 的**结论纠正（两次）**：旧笔记"x27=mm_struct ⇒ 回收 miss"→ 我先改成"stamp 老化"
+→ **现在回到"回收 miss"，但理由换了**：`x27` 只证明 **stamp 里那个 `lock` 字活着**，
+它**不**证明 `page_base` 那页属于我们；而 62/62 的 x0 形态证明那页不是我们的。
+**通则：地址相等 ≠ 内容归属。**
 
 ## ★★★★★ 两个 cred 指针（离线定案）
-- `proc_pid_status` @ `0xffffffc00864c8f4` 用 **`task+0x790`（real_cred）** 打 `/proc/<pid>/status` 的 `Uid:`。
-- `__do_sys_getuid` @ `0xffffffc0081663c4` 用 **`task+0x798`（cred）**。常量冲突：`target.h` 0x820 / runtime 兜底 0x900 / **dace 条目 0x798（胜出）**。
-- **`commit_creds()` 有 `BUG_ON(task->cred != old)`（`old=real_cred`）⇒ 两个指针必须相等**（实测 `commit_creds+0x47c` oops）。成功标记 = `main.c:3206` `[GLROOT] payload: doors open`。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## ★★★★★ 最后一公里 = `real_cred` 从未被写
 → 全文已移入 `ARCHIVE-MEMORY.md`（历史记录）。
 ## 上游 W2 语义（与我方**逐项一致** ⇒ 页内容/形状不是病根）
-`memory/payload_builder.cpp`：值写（`preserve_child`）恒用 `{pc=value, rb_right=0, rb_left=target}`（shape B）；`Credential` ⇒ `fops = payload_base+CRED_COPY_OFF` + 填 cred 副本；`parent = target-8`。上游注释："The relink's second write lands in `*(value+8)`: cred image on W2, page rb_root at 0." ⇒ **W2b 修 `init_cred+8` 就是修这个连带写。** 我方 `util.c:1366-1419` 与之逐项相同，`util.c:1537 upstream_shape=1` 默认。地址与日志逐字节一致（本 boot slide=0）⇒ **排除**：页内容/shape 不同、`init_cred` 地址错、`mcast_waiter_off=0x60` 错。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## 写入原语 / 偏移
 - **值写**（leaf=0）node=`{pc=value, rb_right=0, rb_left=target}`；**零写**（leaf=1）node=`{pc=target-8,0,0}` ⇒ `*(target)=0`。
 - 连带写：shape B ⇒ `*(value+8)=target`；shape A ⇒ `*(value)=target-8`。W1 value=`base+0x100`（页内，无害）；W2 value=`init_cred`（`.data`，有害，靠 W2b 修）。
@@ -281,7 +223,7 @@ BootReceiver 只在此时消耗一次预算并重新 arm（成功即清零）。
 **已证实有效**：补 `cleanup_page_prepare_state()` · `W2_SECOND=` 清空 · `W2_SECOND_FRESH=1` · `PRESTEAL=2` · 三个扫描器的仪器修复 · 跳过 `keyevent 26`。
 
 ## 会话级 Magisk root（2026-10-05 21:47，Enforcing 下存活）
-→ 全文已移入 `ARCHIVE-MEMORY.md`（历史记录，非操作事实）。
+→ 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## 版本控制
 - 工作区根**已是本地 git 仓库**（`.gitignore` 排除 `*.zip`/`*.img`/`fw/`/`build/`/`bench-*`/`sweep-*`）。子仓库：`work/tools/ghostlock-app`、`work/GhostLockApp`。提交一律 `-c commit.gpgsign=false`。
 - 重装 APK 后需**重新授权**：`pm grant io.github.ghostlock.dace moe.shizuku.manager.permission.API_V23`。
