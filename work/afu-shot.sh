@@ -88,23 +88,55 @@ for i in $(seq 1 40); do
   sleep 5
 done
 PIN="${UNLOCK_PIN:-}"
-st=""
-for i in $(seq 1 30); do
-  st="$(sh_ "dumpsys user 2>/dev/null | sed -n 's/.*State: \(RUNNING_[A-Z]*\).*/\1/p' | head -1")"
-  [ "$st" = "RUNNING_UNLOCKED" ] && break
+# THE AFU CRITERION, and it must land IN THE ARCHIVE.
+#
+# Steve asked the question this file was failing: "after a reboot you have to type the
+# PIN -- did every round, and every post-crash round, actually enter it, and were they
+# all RUNNING_UNLOCKED?"  Audited 2026-10-08 14:2x: `regime_in_archive=none` for ALL 17
+# run directories.  The driver printed "[regime] RUNNING_UNLOCKED" to stdout and threw it
+# away, so every "this run was AFU" claim in my own tables was unauditable -- and the
+# payload's own `ce=` label is a constant recipe string (ce=locked in every run,
+# including the successes), so it proves nothing.
+#
+# So the gate now (a) uses `Unlock time:` -- the field that actually tracks CE being
+# unlocked this boot -- as the criterion, (b) keeps `State:` only as corroboration, and
+# (c) WRITES the evidence into regime.txt inside the run directory before anything else.
+# `State: RUNNING_UNLOCKED` alone is a derived field; `Unlock time: <unknown>` is what
+# distinguishes "never unlocked since boot" (BFU) from AFU.
+afu_probe() {
+  sh_ "echo -n 'unlock_time='; dumpsys user 2>/dev/null | grep -m1 'Unlock time' | sed 's/^ *//'; \
+       echo -n 'state='; dumpsys user 2>/dev/null | sed -n 's/.*State: \(RUNNING_[A-Z]*\).*/\1/p' | head -1; \
+       echo -n 'memfree='; grep -m1 ^MemFree /proc/meminfo | awk '{print \$2}'; \
+       echo -n 'procs='; ls -d /proc/[0-9]* 2>/dev/null | wc -l; \
+       echo -n 'boot_id='; cat /proc/sys/kernel/random/boot_id; \
+       echo -n 'uptime='; cut -d' ' -f1 /proc/uptime; \
+       echo -n 'enforce='; cat /sys/fs/selinux/enforce; \
+       echo -n 'checkreqprot='; cat /sys/fs/selinux/checkreqprot"
+}
+is_afu() { printf '%s\n' "$1" | grep -q 'unlock_time=.*[0-9]'; }
+st="$(afu_probe)"
+echo "[before] $(printf '%s' "$st" | tr '\n' ' ')"
+for i in $(seq 1 24); do
+  is_afu "$st" && break
   if [ -n "$PIN" ]; then
     sh_ 'input keyevent 224' >/dev/null 2>&1; sleep 1
     sh_ 'input keyevent 82'  >/dev/null 2>&1; sleep 1
-    sh_ 'wm dismiss-keyguard' >/dev/null 2>&1
+    sh_ 'wm dismiss-keyguard' >/dev/null 2>&1; sleep 1
     sh_ "input text $PIN"    >/dev/null 2>&1; sleep 1
     sh_ 'input keyevent 66'  >/dev/null 2>&1
   fi
-  sleep 5
+  sleep 4
+  st="$(afu_probe)"
 done
-if [ "$st" != "RUNNING_UNLOCKED" ]; then
-  echo "REFUSING: not AFU (state='$st') -- the delivery premise is Shizuku AND AFU"; exit 7
+printf '%s\n' "$st" > "$OUT/regime.txt"
+echo "[after ] $(printf '%s' "$st" | tr '\n' ' ')"
+echo "[regime] $(printf '%s' "$st" | tr '\n' ' ')  >> $OUT/regime.txt"
+if ! is_afu "$st"; then
+  echo "REFUSING: not AFU (unlock_time is <unknown> => CE never unlocked this boot)."
+  echo "          The delivery premise is Shizuku AND AFU; a BFU run answers a different"
+  echo "          question, and 'unlock_time' is the only field that settles it."
+  exit 7
 fi
-echo "[regime] $st  procs=$(sh_ 'ls -d /proc/[0-9]* 2>/dev/null | wc -l')  $(sh_ 'grep -m1 ^MemFree /proc/meminfo')"
 
 # ---- recipe + arm verification on the DEVICE -----------------------------
 PUSH_ROOT="$(printf '%s' "$PWD" | sed 's|^/\([a-zA-Z]\)/|\U\1:/|')"
