@@ -42,7 +42,23 @@ presteal 池 40 pairs ≈ **1040 order-2 块 = 4160 页 ≈ 16 MB** ⇒ 合计 *
 ⚠️ **起飞前无法验证页归属**：buddyinfo/pagetypeinfo/kpageflags 在 shell 域全 DENIED
 （只有 zoneinfo/vmstat/slabinfo 可读）。本机**无 BTF**、vmlinux **无 DWARF**（仅 `.symtab`）。
 
-## ★★★★★★ AFU 下整条链已打通（2026-10-08 13:15）——关键变量 = **`W2_SECOND=realcred`（同页 slot 1）**
+## ★★★★★★ AFU 打通：**根因 = 目标被冲进 buddy 尾**；交付配置 = `FLUSH=0` + `PRESTEAL=0` + `W2_SECOND=realcred`
+**2026-10-08 13:52 实测（`afu-1008_135100-slot1`，工况 `procs=427 memfree=11252 kB` = 迄今最深）**：
+`DOORS-OPEN`、`walk_won=3 write_landed=3`、`lead_uid=0`。**四项硬判据**：uid 2000 发起
+`/data/local/tmp/su -c id` → `uid=0(root) context=u:r:kernel:s0`；file channel `.glstate="vv 0"` /
+`.glout=uid=0…`；BT `crashed 0`、**BL 仍锁定**、可用；设备回读配置见下。
+**机制**：`FLUSH` bit0（默认 1）与 `PRESTEAL=2` 都会把 `pcp->count` 推过 `high` ⇒ 目标的 free
+走 `free_pcppages_bulk()` **进 buddy**；而 `add_to_free_list()` 是**尾插**、分配取**表头** ⇒
+新释放的块**最后**才被发出 ⇒ 深水区（buddy 里几百个 order-2 块）**永远轮不到**（witness 报
+`flags=0x400`=KPF_BUDDY，目标就那样空在 buddy 里）。**关掉这两条 ⇒ 目标留在 per-CPU 表（短、近似 LIFO）
+⇒ 紧接着的 order-2 分配弹到它**。这正是**上游的排序**（"two frees with nothing in between … PCP LIFO head
+… 4 frag allocations suffice"）⇒ **D1/D2 两条 port 偏离在 AFU 下是净伤害**。
+（`FLUSH=0` 在 **BFU** 必 panic ⇒ **AFU 专属配置**。）
+**交付配置**：`W2_SECOND=realcred` + `W2_SECOND_FRESH=0` + **`GHOSTLOCK_FLUSH=0`** + **`GHOSTLOCK_PRESTEAL=0`**
+（`PAIRS` **不变**，仍是 48 —— 足迹不是变量）。
+**待办**：写进源配方 `work/recipe/dace-5.15.144.env` + app asset；再重复 2–3 发取重复证据。
+
+## ★★★★★ AFU 下的**浅水区**成功（2026-10-08 13:15，同一个 `slot1`，但当时内存宽裕）
 臂：`GHOSTLOCK_W2_SECOND=realcred` + `W2_SECOND_FRESH=0`（+ 已验证配方 `PRESTEAL=2`/`PAIRS=48`/gl223）。
 载荷日志：`mcast route won` walk#1/#2/#3 各带 `write LANDED` → **`[GLROOT] payload: doors open` + `shell up`**
 + `W2b repair routed=1` + `beacon lead_uid=0` + `ORACLE child exit code=0`。
