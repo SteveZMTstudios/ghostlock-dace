@@ -122,11 +122,44 @@ if [ "$dev_sec" != "$want_sec" ] || [ "$dev_fresh" != "$want_fresh" ]; then
 fi
 
 # ---- stray cleanup -------------------------------------------------------
-n="$(sh_ "ps -A -o NAME 2>/dev/null | grep -c '^$BIN\$'")"
-if [ "${n:-0}" != "0" ]; then
-  echo "[clean] $n stray $BIN"; sh_ "pkill -9 $BIN" >/dev/null 2>&1; sleep 3
-  n="$(sh_ "ps -A -o NAME 2>/dev/null | grep -c '^$BIN\$'")"
-  if [ "${n:-0}" != "0" ]; then echo "[clean] still $n -- rebooting for a known start"; adb $SERIAL reboot >/dev/null 2>&1; for i in $(seq 1 40); do online && break; sleep 5; done; sleep 15; fi
+# A LIVE payload poisons the per-cpu order-2 pools, so an attempt on top of one is
+# not a clean measurement.  But measured 2026-10-08 13:20: this guard used to
+# `adb reboot` when pkill could not take the stray -- and the stray it could not
+# take was ROOT-OWNED, i.e. THE ROOT CHANNEL HOLDER FROM THE ATTEMPT THAT HAD JUST
+# SUCCEEDED.  So the guard destroyed the very thing the run had produced: the
+# reboot changed boot_id, the payload's `su` died with the old boot, and the device
+# came back rootless.  Steve watched it happen and said so.
+#
+# Rule now: a ROOT-OWNED stray is a RESULT, never garbage.  Report it, keep it, and
+# refuse to measure on top of it (the machine is not in a known start state) --
+# refusing costs one measurement, rebooting costs the delivery.  Escape hatches are
+# explicit: FORCE=1 measures anyway, ALLOW_REBOOT=1 permits the old behaviour.
+stray_info="$(sh_ "ps -A -o NAME,USER 2>/dev/null | awk '\$1==\"$BIN\"{print \$2}'")"
+n_stray="$(printf '%s\n' "$stray_info" | grep -c .)"
+n_root="$(printf '%s\n' "$stray_info" | grep -c '^root$')"
+if [ "${n_stray:-0}" != "0" ]; then
+  echo "[stray] $n_stray live '$BIN' ($n_root root-owned): $(printf '%s' "$stray_info" | tr '\n' ' ')"
+  if [ "${n_root:-0}" != "0" ]; then
+    if [ "${FORCE:-0}" != "1" ]; then
+      echo "[keep] root-owned '$BIN' is the ROOT CHANNEL HOLDER from a successful attempt."
+      echo "[keep] refusing to reboot (that destroyed the channel on 2026-10-08) and"
+      echo "[keep] refusing to measure on top of it.  FORCE=1 to measure anyway."
+      exit 8
+    fi
+    echo "[keep] FORCE=1 -- measuring on top of a live root channel holder"
+  else
+    sh_ "pkill -9 $BIN" >/dev/null 2>&1; sleep 3
+    n2="$(sh_ "ps -A -o NAME 2>/dev/null | grep -c '^$BIN\$'")"
+    if [ "${n2:-0}" != "0" ]; then
+      if [ "${ALLOW_REBOOT:-0}" = "1" ]; then
+        echo "[clean] pkill did not take $n2 non-root stray(s); ALLOW_REBOOT=1 -- rebooting"
+        adb $SERIAL reboot >/dev/null 2>&1
+        for i in $(seq 1 40); do online && break; sleep 5; done; sleep 15
+      else
+        echo "[clean] pkill did not take $n2 non-root stray(s); refusing (ALLOW_REBOOT=1 to reboot)"; exit 8
+      fi
+    fi
+  fi
 fi
 
 # ---- launch --------------------------------------------------------------
@@ -167,7 +200,26 @@ timeout 30 adb $SERIAL shell "cat /sys/fs/pstore/dmesg-ramoops-0" > "$OUT/ramoop
 G() { grep -ac "$1" "$OUT/gl.log" 2>/dev/null || echo 0; }
 pc=$(python crash-parse.py "$OUT" 2>/dev/null | sed -n 's/.*fatal pc = \(.*\)   .*/\1/p' | tail -1)
 [ -z "${pc:-}" ] && pc="$(grep -ahoE 'rt_mutex_adjust_prio_chain\+0x[0-9a-f]+' "$OUT/ramoops.txt" 2>/dev/null | tail -1)"
-echo "[verdict] arm=$ARM result=$res log_ok=$log_ok" \
+
+# The REGIME CRITERION HAS TO COME FROM THE PAYLOAD'S OWN STATE LINE, not from
+# `dumpsys user`.  Measured 2026-10-08 13:15: the driver passed its RUNNING_UNLOCKED
+# gate, launched, and minutes later `dumpsys user` reported RUNNING_LOCKED with
+# `Unlock time: <unknown>` -- while the PREVIOUS attempt's own state line said
+# `ce=locked procs=429 memfree=13924 kB`, i.e. AFU-like load.  `Unlock time` is
+# per-boot and `Last logged in` is PERSISTED across boots, so those fields cannot
+# be read as "this attempt was AFU".  procs/memfree are what the exploit actually
+# ran against, so they are the honest regime record: BFU ~= 195 MB / ~369 procs,
+# AFU ~= 12-31 MB / 420-530 procs.
+mstate="$(grep -ah -m1 'state pid=' "$OUT/gl.log" 2>/dev/null)"
+mprocs="$(printf '%s' "$mstate" | grep -oE 'procs=[0-9]+' | cut -d= -f2)"
+mmemfree="$(printf '%s' "$mstate" | grep -oE 'memfree=[0-9]+ kB' | cut -d= -f2- | tr -d 'kB ')"
+# "REBOOT NOW" with NO Oops is the payload's own voluntary restore request (its
+# permissive restore needs checkreqprot==0 as well as enforce==0), not a panic.
+reboot_req=$(G 'REBOOT NOW')
+oops=$(G 'Unable to handle')
+[ "$res" = "PANIC(reboot)" ] && [ "$reboot_req" != "0" ] && [ "$oops" = "0" ] && res="REBOOT(voluntary)"
+
+echo "[verdict] arm=$ARM result=$res log_ok=$log_ok regime_procs=${mprocs:-?} regime_memfree=${mmemfree:-?}kB" \
      "walk_won=$(G 'mcast route won') write_landed=$(G 'write LANDED')" \
      "$(grep -ahoE 'second shot \([^)]*\) routed=[0-9]+ \(verified=[0-9]+\)' "$OUT/gl.log" 2>/dev/null | tail -1)" \
      "$(grep -ahoE 'beacon lead_uid=[0-9]+[^ ]*.*' "$OUT/gl.log" 2>/dev/null | tail -1)" \

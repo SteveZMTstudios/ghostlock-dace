@@ -9,19 +9,7 @@
 ## ★★★ 里程碑：锁定 BL 下已取到 root（2026-10-07 03:53）—— **⚠️ 该发是 BFU 工况**
 → 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## ★★★★★ 交付前提 = **AFU**（Steve 2026-10-07 纠正）—— 别再拿 BFU 的数当交付数
-- Shizuku 路**结构上不能跑 BFU**（BFU 下 `ShizukuProvider` 不实例化）⇒ 交付工况就是 **AFU**。
-- 两 regime **不可比**：BFU 刚开机、安静、空闲池健康（~210 MB）；AFU 用户 app 全在
-  （实测 procs **425–531**、MemFree **27–170 MB**）、**空闲内存碎片化**——而这正是 reclaim 接头变难的原因。
-- ⚠️ **`presteal-sweep.sh` 曾只等 `sys.boot_completed=1`（BFU 也成立）⇒ 2026-10-07 之前的所有批次
-  （含 03:53 里程碑、21:43 的 1/4）全是 BFU 数。**
-- **设备上真判据**：`dumpsys user | sed -n 's/.*State: \(RUNNING_[A-Z]*\).*/\1/p'` = **`RUNNING_UNLOCKED`**
-  （重锁屏仍保持，只有重启才回 `RUNNING_LOCKED`）。❌ **`sys.user.0.ce_available` 本机不存在**（返回空）——
-  用它当闸门会"永远拒绝"而不是"测一个"。
-- 解锁序列（实测 `RUNNING_LOCKED`→`RUNNING_UNLOCKED`，+11 s）：`input keyevent 224` → `82`
-  → `wm dismiss-keyguard` → `input text <PIN>` → `66`。**PIN 不入库**，只经 `UNLOCK_PIN` 传。
-- `presteal-sweep.sh` 现有 **AFU 闸门**（`AFU=1` 默认 / `UNLOCK_PIN=<pin>`；不满足 exit 7），
-  并打印 `[regime]`。**跑任何"率"之前先看这一行。**
-
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## ★★★★★ settle 闸门确证是缺陷（2026-10-07），已改为**相对**判据
 → 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## ★★★★★ AFU 实测 **0/16**；**两个 regime 的瓶颈不同**（2026-10-08 定案）
@@ -53,6 +41,34 @@ presteal 池 40 pairs ≈ **1040 order-2 块 = 4160 页 ≈ 16 MB** ⇒ 合计 *
 会让它复用旧 slab（历史实测 adb 67% vs Shizuku 14%）。
 ⚠️ **起飞前无法验证页归属**：buddyinfo/pagetypeinfo/kpageflags 在 shell 域全 DENIED
 （只有 zoneinfo/vmstat/slabinfo 可读）。本机**无 BTF**、vmlinux **无 DWARF**（仅 `.symtab`）。
+
+## ★★★★★★ AFU 下整条链已打通（2026-10-08 13:15）——关键变量 = **`W2_SECOND=realcred`（同页 slot 1）**
+臂：`GHOSTLOCK_W2_SECOND=realcred` + `W2_SECOND_FRESH=0`（+ 已验证配方 `PRESTEAL=2`/`PAIRS=48`/gl223）。
+载荷日志：`mcast route won` walk#1/#2/#3 各带 `write LANDED` → **`[GLROOT] payload: doors open` + `shell up`**
++ `W2b repair routed=1` + `beacon lead_uid=0` + `ORACLE child exit code=0`。
+**四项独立硬判据**：① uid 2000 发起 `/data/local/tmp/su -c id` → `uid=0(root) context=u:r:kernel:s0`；
+② file channel（app 那条路）`.glstate="v9 0"` / `.glout=uid=0…`；③ root 域可执行；
+④ 设备健康（BT `crashed 0`、**BL 仍锁定**、可用）。工况 `procs=501 memfree=83 MB`（浅水区 AFU）。
+对比臂 `fresh`（`W2_SECOND_FRESH=1`，另开新页）在深水区 `procs=429 memfree=13.9 MB` **W1/W2/W2b 全落地但
+`second shot (fresh page) routed=0`**，5 次 `MISS(buddy)`（`flags=0x400`=KPF_BUDDY：目标块空闲在 buddy，
+从没被取到）⇒ **AFU 的堵点 = "新页第二发"，`slot1` 绕开它**。
+⚠️ **深水区（memfree ≈ 14–23 MB）下的 `slot1` 仍待测**（成功那发是 83 MB 的浅水区）。
+
+## ★★★★★ AFU 判据（2026-10-08 再次更正；两条都是坑）
+- ❌ `/data/user/0` 的 **f2fs/dm 挂载计数不是判据**：刚开机 38 s 的设备上它也是 1。
+- ❌ `dumpsys user` 的 **`Last logged in` 跨启动持久**，不能当"本次开机已解锁"。
+- ❌ 只用 **`procs`** 也不够（只是旁证：BFU≈369、AFU 420–550）。
+- ✅ **`dumpsys user` 的 `Unlock time:` 不是 `<unknown>`**（`State: RUNNING_UNLOCKED` 是其派生）；
+- ✅ 或 **能列出 CE 目录里的真实文件名**（未解密只有密文名）。
+- ⚠️ **`afu-shot.sh` 的 AFU 闸门是按我自己做的解锁序列**（`keyevent 224`→`82`→`wm dismiss-keyguard`
+  →`input text <PIN>`→`66`）**造出来的 AFU** —— 必须如实说明"是我解锁的"，不要暗示成用户解锁。
+
+## ★★★★★ 守则：**root 持有的残留进程 = 结果，不是垃圾**
+2026-10-08 13:20 我的残留守护发现 root 持有的 `gl223` 杀不掉就 `adb reboot` ⇒ **`boot_id` 一变，
+刚打通的 `su` 通道当场作废**（设备回来 `gl: no live root channel`），Steve 当场看见。
+`afu-shot.sh` 已改：root 残留 ⇒ 报告 + **拒绝测量（exit 8）、绝不重启**（`FORCE=1` 才在它之上测）；
+非 root 残留 ⇒ `pkill`，杀不掉则默认拒绝（`ALLOW_REBOOT=1` 才允许旧行为）。
+**通则：「拒绝一次测量」的代价远小于「毁掉交付物」。**
 
 ## ★★★★★ 交付口径（Steve 2026-10-08 二次纠正）：**Shizuku 与 AFU 是 "and"，不是 "or"**
 - Shizuku 路**完全可接受**；app 域全链自举是"**极好**"的加分项，不是门槛。
@@ -103,12 +119,7 @@ app 内：Root 会话区"软重启（保留 root）"按钮 + "越狱后自动软
 ## 复现率：有限次跨启动自动重试（`Jailbreak.KEY_RETRY_BUDGET`，默认 0=关）
 → 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## ⚠️ 环境：主机现在挂着**两个** adb 设备
-手表 `C101X36101815`（dace）+ 一台 `RMX6688` 手机 ⇒ **所有 adb 命令必须 `-s C101X36101815`**。
-- Shizuku 可授予的权限名 = **`moe.shizuku.manager.permission.API_V23`**
-  （manifest 里 uses 的 `moe.shizuku.privileged.api.permission.API_V23` 不能 `pm grant`）。
-- 设备上原有两个 ghostlock：`io.github.ghostlock.dace`（在用）与 `com.stevezmt.glwear`
-  （`work/ARCHIVE/wear-glwear-2026-09-30` 旧版）⇒ **glwear 已于 2026-10-07 卸载**。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## 设备
 - 构建 `TMDB.240925.002/379`，内核 `5.15.144-android13-8-gc8ae98590581-ab151`，A13 `user`/release-keys。
 - **32 位用户空间 + arm64 内核**：无 `linker64` ⇒ payload 必须 `-static`。
@@ -173,29 +184,9 @@ app 内：Root 会话区"软重启（保留 root）"按钮 + "越狱后自动软
 - `GHOSTLOCK_MCAST_SHAPE` 只控制 **stamp** 三元组形状（`fops.c:550-555`）；页内 pi_tree_entry 由 `util.c:1537` 决定。`GHOSTLOCK_MOVRECLAIM=512` 单独开**无效**（0/4）。
 
 ## 运行域：shell vs app
-- **W3（摘 seccomp）不是 exploit 要求，是 `untrusted_app` 域要求**；shell 域跑时 payload 自走 `skipping W3`。
-- **adb 路 vs Shizuku 路身份逐项相同**（`uid=2000`/`u:r:shell:s0`/`Seccomp=0`/同 elf），差别只在**谁 fork 它**与喷洒前机器历史。⚠️ 分路 W1 率是**跨 payload 版本**的，**不要引用**。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## 配置 / 配方 / 构建
-- **当前最佳**：`PRESTEAL=2` + `route=multicast` + `PAIRS=48` + `PRESTEAL_PAIRS=40` + `W2_SECOND=`空
-  + `W2_SECOND_FRESH=1` + `KEEP_PERMISSIVE=1` + `MAX_ATTEMPTS=5`
-  + **`MCAST_RESTAMP=50000`（保持 stamp 新鲜；=0 为旧行为，仅 A/B）**。交付工况（AFU）**尚未成功**。
-- **payload sha 链**：`d42fa491`(BFU 里程碑) → `558917f1`(settle 仪器) → `77c10fd5`(CE 标签) →
-  `a1e48d5c`(balloon release) → `63d09422`(restamp 首版，**有缺陷已弃**) → **`dfef1075`(2,399,968 B)**。
-- 配方唯一规范源 `work/recipe/dace-5.15.144.env`；**app 的 asset 是从它生成的**：
-  改完必须 `bash work/recipe/sync.sh` **再重建 APK**。
-- ★★★★★ **2026-10-07 的真因：源配方长期是旧的**（`W2_SECOND=realcred` + `FRESH=0` = 本机确定性失效 6/6），
-  而 `presteal-sweep.sh` 只在**它自己的副本**上 `sed -i` 覆盖成实测值 ⇒
-  **"sweep 能成、app 不成"的差别就是这一处**。已修。判据：APK 内
-  `assets/ghostlock/recipe.env` 有 `GHOSTLOCK_W2_SECOND_FRESH=1` 且**不含 `realcred`**。
-- ★★★★★ **重装前必须比 payload sha**：APK/jniLibs 应是已验证的 **`d42fa491`（2,397,880 B）**；
-  2026-10-07 设备上装的是旧的 `ae8c9d84`（2,396,416 B）⇒ app 路还缺那 5 个修复。
-  判据 `unzip -p app-debug.apk lib/armeabi-v7a/libghostlock64.so | sha256sum`。
-- `SETTLE_MAXMS` 默认 20000、`SETTLE_QUIET=3`、`SETTLE_WINDOW=5000`、`SETTLE_MINMS=3000`。
-- env 白名单 63 键（`main.c:4549-4680`）：`DIAG` `PRESTEAL` `PRESTEAL_HOLD` `PRESTEAL_PAIRS` `MOVRECLAIM` `MCAST_SHAPE` `MCAST_TRIPLE_OFF` `W2_SECOND` `W2_SECOND_FRESH` `PAIR_WAIT` `SENDS` `SENDM` `CORE` `CONSUMER_CORE` `W2_TARGET` `W1_LEAF` `OWNER_POOL` `INIT_PARITY` `TICK_LOG`。
-- **改了源码必须 `bash work/build_runner.sh --rebuild`**；构建后**一律比 sha256 与 APK 内大小**（AGP 会把 payload 从 2.4 MB 剥到 598,768 B；判据 `7z l app-debug.apk | grep libghostlock` = jniLibs 源大小）。
-- 推送：`adb push … /data/local/tmp/glNNN` + `chmod 755` + `sha256sum` 核对。扫描器：adb 路 `work/presteal-sweep.sh`（支持 `EXTRA_KV`）、`work/presteal-mode-ab.sh`、Shizuku 路 `work/shizuku-hunt.sh`。配方推送必须**端到端判据**（比较两侧有效键数）。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## 解锁 / BFU
 - `input keyevent 224`(WAKEUP，幂等) → `82`(MENU) → `wm dismiss-keyguard` → `input text <PIN>` → `66`。⚠️**不要用 `26`(POWER)**。**PIN 不入库**，只用 `UNLOCK_PIN` 传。
 - **Shizuku 路必须 AFU**（BFU 下 `ShizukuProvider` 不实例化）。判据 `sys.user.0.ce_available=true`。
@@ -203,21 +194,9 @@ app 内：Root 会话区"软重启（保留 root）"按钮 + "越狱后自动软
 - **UI 入口已接线**：主按钮与干跑入口都走 shell 分支，autorun 默认 `route=shizuku`（`--es route app` 仍可达）。
 
 ## 五个"不许再用"的坏判据
-1. `ls /data/app/*/<pkg>*` 无信息量；**只有 `pm path <pkg>` 算数**。
-2. 经 root 通道（`u:r:kernel:s0`）跑 `pm path` 是**假阴性**。
-3. "root 调用者的 `magisk su` 成功"证明不了 su 门通 ⇒ 必须用 **uid 2000** 测。
-4. "app 私有日志 chmod `o+r` 让 `adb shell` 直读"是死路（挡的是 SELinux）；只走**宿主侧 tag 过滤的 `adb logcat`**。
-5. **"native log 里有内容" ≠ "这一发跑过"**：先对 **mtime / payload pid / status**。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## 静默回退地雷（均实测）
-1. `build_runner.sh` 默认 `PROVEN` ⇒ 改源码必须 `--rebuild`。4. AGP 会静默 strip payload。
-2. 配方推送曾静默失败（`MSYS_NO_PATHCONV=1` + 暂存写宿主 `/tmp` + `>/dev/null` 吃错）。**MSYS 路径地雷已犯 4 次** ⇒ 跨宿主/设备的判据必须端到端。
-3. `hunt.sh` 曾把 adb 抖动当 panic 并 break（已修）；`presteal-sweep.sh` poll 曾每 tick 3 次往返（已改单次+按标签）。
-5. 判定字符串按位置拼接会伪造成功。
-6. **配方/asset 漂移（2026-10-07 实际发生）**：源 `work/recipe/*.env` 与 app 内 asset 是**两份**，
-   改了源不跑 `sync.sh`、不重建 APK ⇒ app 一直跑旧配置。**改配方后三件事缺一不可**：
-   `sync.sh` → 重建 APK → 比 payload sha。
-
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
 ## 已否证 / 已作废（勿再引用）
 `SETTLE_MAXMS=6000` · `ROUTE=tcp` · `MCAST_STAMP=upstream` · 提高 `PRESTEAL_PAIRS`(80/160) · 加宽 `PAIRS` · `am kill-all` · MOVRECLAIM 单独 · **"W1 只有 15%"（读错文件）** · **"adb 路 0/4 证明 launcher 无罪"（依据无效）** · **"Shizuku 只有 14%"（跨 payload 版本）** · **"2048 MB ⇒ 内存假设"**（每发都见 176–290 MB ⇒ MemFree 量级**不是**判别量）· **"slab 几何算错"** · **"起跑 permissive 利于 W2"** · **所有起跑状态量**（`boot_ms`/`procs`/`memavail`/`zone_free`/`pcp_*`/`mm_struct` 数/`alloc_pages_per_s`/`retries`/futex 耗时 —— 全部 |Δ|<40% 且不单调）· **"shape B 让 miss 不崩"**。
 **已证实有效**：补 `cleanup_page_prepare_state()` · `W2_SECOND=` 清空 · `W2_SECOND_FRESH=1` · `PRESTEAL=2` · 三个扫描器的仪器修复 · 跳过 `keyevent 26`。
@@ -225,5 +204,4 @@ app 内：Root 会话区"软重启（保留 root）"按钮 + "越狱后自动软
 ## 会话级 Magisk root（2026-10-05 21:47，Enforcing 下存活）
 → 全文见 `ARCHIVE-MEMORY.md`（历史过程/细节，内容未删）。
 ## 版本控制
-- 工作区根**已是本地 git 仓库**（`.gitignore` 排除 `*.zip`/`*.img`/`fw/`/`build/`/`bench-*`/`sweep-*`）。子仓库：`work/tools/ghostlock-app`、`work/GhostLockApp`。提交一律 `-c commit.gpgsign=false`。
-- 重装 APK 后需**重新授权**：`pm grant io.github.ghostlock.dace moe.shizuku.manager.permission.API_V23`。
+→ 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
