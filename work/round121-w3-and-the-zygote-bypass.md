@@ -221,9 +221,33 @@ payload 写的是 **`child_task`**（W2 那个孩子），而 beacon 量的是 *
 per-process. W2/W3 write to `child_task`, which ..."）。
 
 **下一格要测的**（按优先级）：
-1. **把 W3 的目标从 `child_task` 换成 leader（或换成真正 fork shell 的那个线程）**；
-   或者等价地：**让 root shell 由被清过滤器的那个 task 自己 fork 出来**（fork 会复制父线程的 seccomp）。
-2. 若仍不行，再考虑 `AIM_DELTA=-8`（保底扫一遍方向）。
+1. **★ 先判定"leaf（值=0）那一笔到底有没有 store"** —— 这是把剩下两个假设分开的唯一办法，
+   而且**不需要任何新知识**：把 W3 的**零写**瞄到一个**我们能读回来的字段**上——
+   payload 自己就在打印 `lead_comm=[ghostleaf_01234]`，而 `TASK_COMM_OFF = 0x830`。
+   一次零写打到 `child_task+0x830` 就会把 comm 前 8 字节清零 ⇒ **beacon 里 `lead_comm` 立刻可见**。
+   - 若 `lead_comm` 被清零 ⇒ **leaf 写是好的**，问题在"task 不对 / 地址不对"；
+   - 若 `lead_comm` 不变 ⇒ **leaf（值=0）这一笔根本不 store**，W3 的形状设计本身有问题
+     （而 W1/W2 用的是非 leaf 形状，所以它们能落地）。
+2. 若 1 判定 leaf 写是好的：把 W3 目标从 `child_task` 换成 **leader / 真正 fork+exec root shell 的线程**；
+   或让 root shell 由被清过滤器的那个 task 自己 fork（fork 复制父线程的 seccomp）。
+3. 兜底：`AIM_DELTA=-8`。
+
+### ★ 顺带发现：`task_seccomp` 这个偏移在树里有**四个值**，而内核只认 `0x860`
+反汇编 `copy_seccomp`（`fw/vmlinux.elf`）直接给出答案：
+```
+ldr x8, [x20, #0x868] ; str x8, [x19, #0x868]   ; parent->seccomp.filter -> child
+ldr x8, [x20, #0x860] ; str x8, [x19, #0x860]   ; parent->seccomp{-mode,-filter_count}
+add x8, x19, #0x860 ; ldr w8, [x8] ; cbz w8, ...; mov w8,#0x800 ; stset x8, [x19]
+```
+⇒ **`task->seccomp` 在 `+0x860`**（`filter` 在 `+0x868`），**TIF_SECCOMP = `[task+0x00]` 的 bit 11**（`0x800`）。
+而树里：`src/kernels/offsets.h` 三个条目分别是 **0x900 / 0x9C8 / 0x8E8**，
+`target.h:116` 静态兜底 **0x8E8**（它自己第 163 行的注释却写 0x860），
+`runtime_struct_offsets.h:76` 的兜底 **0x9C8**；
+只有 `src/kernels/5.15.144-android13-8-gc8ae98590581-ab151/offsets.h:109` 是 **0x860**（= 内核的真值）。
+本机 profile 恰好匹配上，所以这次是瞄对的（日志里的 `child+0x860` 也证实了）；
+但**任何一个兜底/换 profile 的路径都会让 W3 瞄偏 0x88（或 0x168）字节而毫无声息**。
+**建议**：把 `target.h` / `runtime_struct_offsets.h` 的兜底统一改成 **0x860**，并在注释里注明出处是反汇编。
+
 
 
 
