@@ -28,6 +28,7 @@
 !/work/*.py
 !/work/*.md
 !/work/recipe
+!/work/PATCHES
 
 # --- the two tool scripts that matter (not the 1 GB under work/tools) -------
 !/work/tools
