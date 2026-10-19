@@ -35,13 +35,19 @@ mkdir -p "$PROJ/app/src/main/cpp/runner"
 # ---------------------------------------------------------------------------
 # PROVEN mode (default): ship the binary that was actually verified on-device.
 #
-# The source tree under tools/ghostlock-app is shared and drifts between runs;
-# rebuilding from it silently produced a runner 80 KB smaller than the one that
-# demonstrably flipped selinux_state.enforcing (gl_dace44, sha 6fda9675...).
-# Shipping the verified artefact removes that whole failure mode. Pass
-# --rebuild to compile from source again (and re-verify before trusting it).
+# 2026-10-20: this pointed at gl_dace44 (2026-09-28), which has landed nothing
+# since.  The only artefact with landing records is gl226 (2026-10-10, built from
+# 62374ed): h2, h3 and c3b each produced `consumer FIRE` + `mcast route done=1`
+# + `enforce=0` with it.  Nothing built since has landed once in 8 shots.
+#
+# 62374ed already reads the whole stamp surface from the ENVIRONMENT --
+# GHOSTLOCK_MCAST_OFF / _SHAPE / _STAMP / _TRIPLE_OFF / _RESTAMP, GHOSTLOCK_CORE,
+# GHOSTLOCK_MCAST_ATTEMPTS, GHOSTLOCK_FLUSH, GHOSTLOCK_PRESTEAL -- so every
+# experiment is a knob ON gl226 and a rebuild is never required.  It is also not
+# reproducible: a clean rebuild of 62374ed comes out 2401440 bytes against
+# gl226's 2483440, so "same source" does not mean "same binary" here.
 # ---------------------------------------------------------------------------
-PROVEN="E:/Users/Documents/Agent Workspace/security-audit/work/tools/ghostlock-app/gl_dace44"
+PROVEN="E:/Users/Documents/Agent Workspace/security-audit/work/tools/ghostlock-app/gl226"
 if [ "$1" != "--rebuild" ] && [ -f "$PROVEN" ]; then
   echo "[*] PROVEN mode: shipping verified binary $PROVEN"
   sha256sum "$PROVEN"
