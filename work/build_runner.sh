@@ -17,7 +17,18 @@ export MSYS_NO_PATHCONV=1
 
 APP="E:/Users/Documents/Agent Workspace/security-audit/work/tools/ghostlock-app"
 PROJ="E:/Users/Documents/Agent Workspace/security-audit/work/GhostLockApp"
-CC="C:/Users/stevezmt/AppData/Local/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/bin/aarch64-linux-android35-clang.cmd"
+# NDK 27.0.12077973 is the toolchain gl226 was actually built with -- work/build_gl.log
+# line for the 2026-10-10T00:46:19 -> gl226 build records
+#   --- CC: .../ndk/27.0.12077973/.../aarch64-linux-android35-clang.cmd
+# This is not cosmetic.  The same source under 28.2.13676358 lands ~82 KB smaller than
+# gl226 (2401440 vs 2483440); under 27.0.12077973 it lands 144 bytes LARGER, with 170/170
+# behaviour fingerprints and 1732 byte-identical function sizes against the real gl226.
+# Everything built here between 2026-10-10 and 2026-10-20 used 28.2 and every one of
+# those shots failed.  Before changing this line, read the `-- CC:` line in build_gl.log.
+CC_NDK_VER="${CC_NDK_VER:-27.0.12077973}"
+CC="C:/Users/stevezmt/AppData/Local/Android/Sdk/ndk/$CC_NDK_VER/toolchains/llvm/prebuilt/windows-x86_64/bin/aarch64-linux-android35-clang.cmd"
+[ -f "$CC" ] || CC="$CC.exe"
+[ -f "$CC" ] || { echo "FATAL: NDK $CC_NDK_VER not found. The gl226 toolchain is 27.0.12077973 -- do not silently fall back to another one." >&2; exit 1; }
 
 cd "$APP" || exit 1
 

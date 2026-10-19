@@ -57,6 +57,30 @@ restamp 循环原先在 walk 飞行中继续 `setsockopt`，而 `ip_setsockopt` 
 `STAMP_EXACT` 是上游形状（节点在**页内** W0_OFF），必须配 `PAGE_LOCK`；配 `LOCK_MM` 会让 walk 走真实 mmap_lock 的空树（不崩也不落地）。
 **下一发唯一变量**：`rt_mutex_dequeue(lock, waiter)` 处实测 `lock = node + 0x70`，而 stamped waiter 的 `lock` 字段在 `node + 0x38` ⇒ 被 erase 的节点**不在** `greqs+0x60`。用握手后的确定性 walk 扫 `off`（`GHOSTLOCK_MCAST_OFF_SWEEP` 已存在但从未正确重新武装 consumer）。
 
+## 2026-10-20 头号结论：复现历史产物必须用 NDK **27.0.12077973**
+
+`work/build_gl.log` 逐次记录了每次构建用的 NDK。gl226（`d583e926`，唯一有 live Magisk
+记录的二进制）那次是 **27.0.12077973**；`GL226-PROVENANCE/rebuild.sh` 第 8 行硬写
+**28.2.13676358**。同一份源码只换编译器：
+
+| 编译器 | 大小 | 与 gl226 之差 | 行为指纹 | 函数尺寸逐字节相同 |
+|---|---|---|---|---|
+| NDK 28.2 | 2401440 | −82000 | 170/170 | 少 |
+| **NDK 27.0** | 2483584 | **+144** | **170/170** | **1732** |
+
+⇒ 我之前多轮说的「gl226 建不回来」「源码对不上、无法证明劳动成果」**全是错的**，
+根因是编译器选错。**gl226 之后 8 发全败、四个 CPU 修复净消耗，都建在错的 NDK 上。**
+
+- **判据只能是行为指纹 + 逐函数尺寸，不能是 sha256**（`rebuild.sh` 第 30 行已写明，
+  我之前没听进去）。`build_gl.log` 记的六个源文件哈希里只有 `offsets_json.c` 与还原树相同，
+  其余五个等于 `62374ed` ⇒ gl226 那次确实有未提交改动，但**行为面等价**。
+- **纪律**：复现任何历史产物前，先读 `build_gl.log` 的 `-- CC:` 行，
+  不要相信重建脚本里写的路径。
+- **`GL226-PROVENANCE/` 一律只读**（Steve 定的）。改动流程：
+  `cp -r` 到 `work/<name>/` → `diff -u` 导出到 `work/PATCHES/NNNN-*.patch` →
+  验收（指纹 + 尺寸）→ 发。`PATCHES/README.md` 记每条补丁的实测来源。
+  核验 provenance 未被动：`sha256sum -c SHA256SUMS.txt`（21 项全 OK）。
+
 ## 2026-10-19 决定性发现：`GHOSTLOCK_CORE=3` 是 reclaim 能否命中的开关
 
 **这是本设备唯一一次成功 root 的命令行里我从未传过的键。**
