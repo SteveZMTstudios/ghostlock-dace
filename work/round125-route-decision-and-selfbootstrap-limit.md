@@ -33,29 +33,48 @@
 
 ---
 
-## 3. Shizuku 服务端：为什么第三方起不来（今天把机制钉死了）
+## 3. Shizuku 服务端：怎么起来（★ 本节 20:38 已更正，原结论是错的）
 
-app 里本来就有完整的 Shizuku 路（`ShizukuJailbreak.kt`：等 binder、经 UserService 以 uid 2000 跑 payload、
-识别 `skipping W3`）。**缺的不是代码，是服务端没运行。** 为什么不能由我们启动：
+**原结论（错）**："服务端只能由 manager 启动，手工起被拒（`unable to find token`），`StarterActivity` 不 exported ⇒ 第三方起不来。"
 
-| 事实 | 证据（可复现） |
-|---|---|
-| 服务端主类 = **`rikka.shizuku.server.ShizukuService`**（**不在 `moe` 包**） | 枚举整个 dex：`moe.shizuku.server.*` 不存在，只有 AIDL 的 `IShizukuService` |
-| starter 参数 = `--token=` / `--package=` / `--class=`（**不是 `--apk=`**） | 用 `--apk=` → `starting service null/null` + `NullPointerException` |
-| 调用模板 | APK 自带 `assets/rish`：`app_process -Djava.class.path=<dex> /system/bin --nice-name=<n> <主类> <args>` |
-| **token 必须由 manager 签发** | 手工起服务端后 manager 明确拒绝：`E ShizukuManager: java.lang.IllegalArgumentException: unable to find token probe1` |
-| **`StarterActivity` 不是 exported** | `am start` → `SecurityException: … not exported from uid 10125` ⇒ 第三方**无法**让它生成 token |
-| Shizuku 官方"通过 ADB 启动"**在本机不可用** | 它要写 `/storage/emulated/0/Android/data/moe.shizuku.privileged.api/`，而**该目录不存在**（`/storage/emulated/0` 是空的） |
+**错在哪**：我把"**服务端类**"（`rikka.shizuku.server.ShizukuService`）拿来手工 `app_process` 起，还自己编了个 token —— 那当然被拒。
+**正解**：APK 自带一个 **starter 可执行文件**，就在 apk 旁边：
 
-### 但"自举"有正解：Shizuku 自带**无线调试自配对**
-dex 里有 `moe.shizuku.manager.adb.AdbPairingClient` / `AdbPairingService`，
-以及 `moe.shizuku.manager.receiver.BootCompleteReceiver`（`LOCKED_BOOT_COMPLETED` + `BOOT_COMPLETED`）。
-⇒ 配对一次之后，Shizuku **可以自己**用自己签发的 token 启动服务端，**全程不需要电脑**。
-**本机现状**：`adb_wifi_enabled=0`、`wifi_on=0` ⇒ **从未配过**。
+```
+/data/app/~~<hash>/moe.shizuku.privileged.api-<hash>/lib/arm/libshizuku.so
+```
 
-### 工具
-**`work/shizuku-start.sh <token>`** —— 把今天的调查固化成脚本：正确的 `app_process` 调用、
-uid 2000 校验、失败时给出人话解释（`unable to find token` ⇒ 重新打开 Shizuku 的 ADB 页取 token）。
+**它就是拿来"当程序跑"的**（uid 2000，adb shell 即可）：
+
+```
+$ adb shell /data/app/.../lib/arm/libshizuku.so
+info: starter begin
+info: killing old process...
+info: apk path is /data/app/.../base.apk
+info: starting server...
+info: shizuku_server pid is 2893
+info: shizuku_starter exit with 0
+```
+
+之后 `shizuku_server` 以 **Uid 2000 / PPid 1**（自 reparent）运行。**没有 token、没有广播、没有 exported activity、
+不依赖 `/storage/emulated/0`**。这正是 Shizuku 应用"通过 ADB 启动"页展示的同一条命令。
+**token 是 starter 内部的事**，不该由我们手工构造。工具 `work/shizuku-start.sh` 已按此重写（幂等）。
+
+### 3.1 app 侧的**真**门槛不是"谁启动服务端"，而是 **BFU/AFU**
+
+20:38 实测（BFU，`State: RUNNING_LOCKED` / `Unlock time: <unknown>`）：服务端**已在跑**（pid 2893, uid 2000），
+app 的 `pingBinder()` 仍为 false，故 `status()=NOT_RUNNING`。服务端自己的日志给出了原因：
+
+```
+2893  2906 E Service : provider is null io.github.ghostlock.dace.shizuku 0
+```
+
+服务端**主动**来推 binder，但拿不到我们 app 的 `ShizukuProvider`（`dumpsys activity providers` 里也确实**没有**该项）。
+`rikka.shizuku.ShizukuProvider` 未声明 `directBootAware` ⇒ **BFU 下建不出来**。
+⇒ **结论不变但理由更正**：app 的 Shizuku 路**必须 AFU**（与既有结论"交付前提 = Shizuku AND AFU"一致），
+但**卡点不是"服务端起不来"，而是"BFU 下 provider 无法实例化"**。
+（若将来要 BFU 也能用，可给该 provider 加 `android:directBootAware="true"` —— 属跨范围改动，先问。）
+
 
 ---
 

@@ -202,3 +202,87 @@ app 内：Root 会话区"软重启（保留 root）"按钮 + "越狱后自动软
 
 ## ⚠️ 环境：主机现在挂着**两个** adb 设备
 → 全文见 `ARCHIVE-MEMORY.md`（内容未删）。
+
+---
+
+# 从 MEMORY.md 移来的"旁支"细节（2026-10-08 压缩时迁入；不在交付路径，勿主动展开）
+
+## W3（app 域）：`seccomp.mode` 清 0
+- **非零值是死路**：arm B（`0x100000000`）那发 `rb_erase+0x140` 报
+  `Unable to handle kernel WRITE to read-only memory at virtual address 0000000100000000`
+  ⇒ **故障地址就是写的那个值** ⇒ `value` 在 erase 重链接里**当指针用**。W1 安全是因为 `value=base+0x100` 指向我们自己喷洒的页。
+  ⇒ "低 4 字节为 0 的非零值"思路作废（不是不落地，是把内核写崩）。
+- **零写也不落 nominal**：arm A（nominal `child+0x8e8`）与 arm C（`AIM_DELTA=+8`）**两边都 witness HIT、两边 `lead_seccomp=2`** ⇒ "瞄偏 8 字节"被否。
+- **领先假设**：`seccomp.mode`/`TIF_SECCOMP` 都是 **per-task**，`fork()` 复制父线程 ⇒ payload 写 `child_task`、beacon 量 leader、而真正 fork+exec root shell 的是**执行者线程** ⇒ "**写对地址、写错 task**"。
+- **绕开而非撞**：AOSP `SetUpSeccompFilter()` 在 `!gIsSecurityEnforced` 时**不装过滤器**，且该值**只在 zygote 启动时采样一次** ⇒ 趁 `enforce==0` 重启 zygote（软重启）⇒ W3 从关键路径消失。
+  `prctl(PR_SET_SECCOMP, SECCOMP_MODE_DISABLED)` 在 5.15 返回 **EINVAL** ⇒ 用户态不可撤销。
+- 仪器：`GHOSTLOCK_FAKE_SECCOMP=1`（让 shell 流程**真的执行 W3**）、`W3_MODE_ONLY`、`W3_AIM_DELTA`；**失败不 panic ⇒ 可廉价迭代**。
+- 偏移：内核只认 `task->seccomp@0x860`、`filter@0x868`、`TIF_SECCOMP = [task+0x00] bit 11`（`copy_seccomp` 反汇编自证）。
+  树里还有 `0x900 / 0x9C8 / 0x8E8` 三个值（`offsets.h` / `target.h:116` / `runtime_struct_offsets.h:76`）⇒ **兜底/换 profile 会静默瞄偏**。
+
+## settle 闸门（`util.c:681-691`）
+判据 = "第一个可读来源胜出"（先 PSI）⇒ enforcing 下 PSI 被挡 ⇒ 静默退化成 `vmstat-pages/s<=80`（基本达不到）
+⇒ 多数是 **cap(20 s) 硬发**。真达标 ⇒ W1 6/7；cap 硬发 27/57。
+
+## permissive 是受支持的正常状态（Steve 2026-10-06 明确纠正）
+**不要**把 `enforce=0` 当紧急状态、**不要**为它自动重启（`PERMISSIVE_REBOOT=1` 可开）。
+真正危险 = `selinux_state.initialized` 的 **bit0=0** ⇒ 每次 SID 查找失败 ⇒ 新 inode 落盘无 security xattr
+⇒ 永久 `u:object_r:unlabeled:s0`（这个真会损坏数据，且**与 permissive 无关**）⇒ 已有 parity 闸门挡住。
+
+## root 残留 = 结果，不是垃圾（2026-10-08 13:20 实测教训）
+`afu-shot.sh` 的残留守护发现一个 **root 持有**的 `gl223` 杀不掉 ⇒ 就 `adb reboot`；
+而那个进程**正是 root 通道持有者** ⇒ 重启改 `boot_id` ⇒ `su` 随旧 boot 死掉，设备回来是 **rootless**。Steve 当场看见。
+现规则：**root 残留 ⇒ 报告 + 拒绝测量（exit 8）、绝不重启**（`FORCE=1` 才在它之上测）；非 root 残留 ⇒ `pkill`，杀不掉则默认拒绝（`ALLOW_REBOOT=1` 才允许旧行为）。
+**通则：「拒绝一次测量」的代价远小于「毁掉交付物」。**
+
+## 构建 / 环境坑
+- **aapt2 的 XML 注释里禁止出现 `--`**（写了会 `FAILED` 报"注释中不允许出现字符串 --"）。
+- `GradleWrapperMain ClassNotFoundException` 的真因：profile 里 `CLASSPATH` 指向带空格的 Windows 路径，而 PATH 上的 `java` 是 JDK 8。绕开 `gradlew`：
+  ```bash
+  unset CLASSPATH; JAVA_HOME="C:/Program Files/Java/jdk-21.0.11" \
+  "$JAVA_HOME/bin/java.exe" -classpath gradle/wrapper/gradle-wrapper.jar \
+    org.gradle.wrapper.GradleWrapperMain assembleDebug --console=plain
+  ```
+---
+
+## 权威结构布局（从 `MEMORY.md` 迁入；设备自己的 BTF，仪器 `work/fw/btf_dump.py`）
+前一位研究者的 `btf_selinux.py` 把 `struct btf_member` 的 `type` 与 `offset` 两个 u32 **读反了**，所以它打印的每个 offset 都是 type id（"usage off=0x0005 / uid off=0x0010" 是噪声）。修好后的权威布局：
+```
+struct cred size=0xb0: usage@0x00 uid@0x04 gid@0x08 suid@0x0C sgid@0x10 euid@0x14 egid@0x18
+                       fsuid@0x1C fsgid@0x20 securebits@0x24 caps@0x28/0x30/0x38/0x40/0x48
+                       jit_keyring@0x50 keyring*@0x58-0x70  security@0x78  user@0x80 user_ns@0x88
+                       ucounts@0x90 group_info@0x98
+struct task_struct size=0x1200: thread_info@0x000 atomic_flags@0x598 pid@0x5D8
+                       real_cred@0x790 cred@0x798 comm@0x7A8 seccomp@0x860
+                       pi_lock@0x884 pi_waiters@0x898 pi_top_task@0x8A8 pi_blocked_on@0x8B0
+```
+与 `kernels/5.15.144-…-ab151/offsets.h` **逐项吻合**（profile 可信、运行时用 profile；日志里的 `+0x798` 即证据）。
+
+## W3 的旋钮与判据（从 `MEMORY.md` 迁入）
+`W3_MODE_VALUE`（非零 ⇒ 无条件臂；实测死路：崩 `rb_erase+0x140`，因为 value 在 relink 里被当指针）；
+`W3_MODE_ONLY=1`（跳过 `thread_info.flags` 那笔，更安全）；`W3_AIM_DELTA=±N`（平移两个目标，用测量定方向）；
+`FAKE_SECCOMP=1`（"a W3 testbed for flows that have no filter" —— 因为 **AFU/shell 流永不跑 W3**，`process_has_seccomp()` 读到自己的 `Seccomp: 0` 就 skip）。
+W3 的判据：`verify_child_seccomp_beacon()` / `verify_seccomp_probe_stage()` → 成功文案 `child seccomp fully bypassed (forked workers run filter-free)`。
+W3 的两笔目标（本机 `tcp_route_selected()==1` ⇒ 探测被跳过 ⇒ `leaf_to_target8=0` ⇒ 名义值）：`flags=task+0x00`、`mode=task+0x860`；
+而零写实测落 `target-8` ⇒ **正确补偿 = `AIM_DELTA=+8`**（`afu-1009_160512` 的 `-8` 验算：`task=flags+8` ⇒ `task+0x860` 比 `-8` 的目标远 8 字节）。
+
+## 崩溃签名全表 + 符号地址（从 `MEMORY.md` 迁入）
+| pc | 指令 | 语义 / 类别 |
+|---|---|---|
+| `+0x4b8` | `ldr x8,[x0,#0x38]`，`x0`=`[x27+0x10]`=`lock->waiters.rb_leftmost` | `rt_mutex_top_waiter()` 的 BUG_ON ⇒ **页不是我们的**（实测 62/62 是用户 VA、低 12 位恒 `0xff0`）= 回收/接头 miss |
+| `+0x14ac` | `brk #0x800`（冷段） | ★ **与 `+0x4b8` 同一处**（`+0x4c8 b +0x14ac`）：`ldr` 取不到报 `+0x4b8`，取到但 `w->lock!=lock` 报 `+0x14ac` |
+| `+0x1b0` | `ldar w8,[x27]`，`x27==0`（33/34） | **stamp 没送到** |
+| `+0xe88`/`+0x13fc` | `brk #0x800` | `refcount_inc()` 打在 0 = 伪造对象没活过 PI 链 |
+`waiter`：`task`@0x30 / `lock`@0x38 / `wake_state`@0x40 / `ww_ctx`@0x48。
+**符号**：`rt_mutex_adjust_prio_chain`=`ffffffc0097376bc`（长 `0x14c0`）；`rb_erase`=`ffffffc008a45748`；`init_cred`=`ffffffc00ab7cab8`；`init_task`=`ffffffc00abc26c0`；`selinux_state`=`ffffffc00ad240f8`。工具 `work/crash-parse.py`。
+
+### round126 交付链 `trim` A/B 的几何/对照细节（从 MEMORY.md 迁来，正文仍是最新口径）
+- app 路 A/B 原始 8 个数：`def`×2（trim ON）开火 **288 MB**（procs 389）/ **281 MB**（procs 447）→ **PANIC `+0x4b8`**；
+  `notrim`×2（OFF）**23.4 MB**（procs 603）/ **18.4 MB**（procs 503）→ **PANIC `+0x4b8`**。每发 `trim_match=1`（臂从 app 日志回读核实）。
+- 与成功发逐段对比：W1 之前同构（同 target / `slide=pselect` / `restamp=50000` / `off=96`），差异只在几何 ——
+  成功 `zone_free=15956 / mm_struct=256/16/256 / alloc_pages_per_s=29`；失败 `70403 / 208/13/193 / 48`。
+- 唯一成功在"**开火 ~64 MB**"；trim 把开火内存推到两个极端（ON⇒~285 MB、OFF⇒~18 MB）⇒ **交付链从未落在 ~64 MB**。
+- **adb 路对照**（同 `gl225`、同配置，只改"开火前是否 `am kill-all`"）：`walk_won`=1/1/2/0，全部 PANIC ⇒
+  ① `am kill-all` 的效应是**秒级瞬态**（打完 30–60 s 衰减回 13–22 MB），只有交付链"exec 前 800 ms"吃到那 ~285 MB；
+  ② 同配置同二进制下 adb 路深水 `walk_won` 可 1/2、app 路为 0 ⇒ **两路仍有系统差异，不只是内存深度**（n=4，仅登记，不下结论）。
+
