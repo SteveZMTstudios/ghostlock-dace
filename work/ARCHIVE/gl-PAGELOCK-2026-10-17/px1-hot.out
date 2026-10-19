@@ -1,0 +1,51 @@
+[13:01:19] == install (this build must be the 20:45 one) ==
+Performing Streamed Install
+Success
+2026-10-19 13:01:34.890999897 +0800
+[13:01:26] == clean boot ==
+[13:01:28] old boot=12b7b500-31db-47b7-93bd-f26dc43039bb
+[13:02:33] booted 653b6e0a-36f6-48de-8a84-ef00dac06174 (80s)
+[13:02:33] == sitting idle 30s after boot (Steve's hypothesis) ==
+81.06 76.79
+[13:03:05] == unlock (no PIN) ==
+[13:03:07] AFU:     Unlock time: +38s734ms ago
+enforce=1
+[13:03:09] == transport ==
+ 4733 shell        shizuku_server
+[13:03:26] == fire (ovr=[]) ==
+error: closed
+adb.exe: device 'C101X36101815' not found
+adb.exe: device 'C101X36101815' not found
+adb.exe: device 'C101X36101815' not found
+adb.exe: device 'C101X36101815' not found
+adb.exe: device 'C101X36101815' not found
+[13:07:24] RESULT=PANIC_REBOOT after 115s id=[]
+enforce=1 magiskd=0
+=== native: 1041 lines ===
+[+] [settle] firing: cpu-kwork-ji/s=12 (best=10, floor=0) after 170000ms, 34 samples
+[*] W1: SELinux attempt 1/5
+[*] === W1: SELinux === target=0xffffff8002d240f8 mode=1 leaf=0
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=2 leaked_current=ffffff8044bab600
+[*] owner diag: pool=[ffffff80651a8000 ffffff80304c6c00 ffffff80651ada00 ffffff80651a9200 ffffff80651ab600 ffffff804209b600 ffffff8044bab600 0000000000000000]
+[*] owner diag: picked task=ffffff80651a8000 task2=ffffff80304c6c00 payload_base=ffffff805fb6c000 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=4 leaked_current=ffffff8044bab600
+[*] owner diag: pool=[ffffff80651a8000 ffffff80304c6c00 ffffff80651ada00 ffffff80651a9200 ffffff80651ab600 ffffff804209b600 ffffff8044bab600 0000000000000000]
+[*] owner diag: picked task=ffffff80651ada00 task2=ffffff80651a9200 payload_base=ffffff8029754000 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff8029754000 unverified
+[*] mcast route won seq=1 walk#1 lock=ffffff8029754e80
+[*] W1: SELinux attempt 2/5
+[*] === W1: SELinux === target=0xffffff8002d240f8 mode=1 leaf=0
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=6 leaked_current=ffffff8044bab600
+[*] owner diag: pool=[ffffff80651a8000 ffffff80304c6c00 ffffff80651ada00 ffffff80651a9200 ffffff80651ab600 ffffff804209b600 ffffff8044bab600 0000000000000000]
+[*] owner diag: picked task=ffffff80651ab600 task2=ffffff804209b600 payload_base=ffffff806642c000 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=8 leaked_current=ffffff8044bab600
+[*] owner diag: pool=[ffffff80651a8000 ffffff80304c6c00 ffffff80651ada00 ffffff80651a9200 ffffff80651ab600 ffffff804209b600 ffffff8044bab600 0000000000000000]
+[*] owner diag: picked task=ffffff8044bab600 task2=ffffff80651a8000 payload_base=ffffff800291c000 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff800291c000 unverified
+=== tail ===
+[*] mcast shape=A tri=0 pc=ffffff8002d240f0 right=ffffff800291c100 left=0000000000000000 lock=ffffff800291ce80 task=ffffff800291d280
+[-] mcast stamp=EXACT (upstream: 2 qwords only, no triple/fill/lock_slots) task@+90=ffffff8002bc26c0 lock@+98=ffffff800291ce80
+[*] mcast route seq=1 walk#2 lock=ffffff800291ce80 prev_ret=0 prev_errno=0 calls=0 success=0 restamps=0 self=16117 cpu=0
+[-] STAMP VERDICT NOW: setsockopt ret=-1 errno=99 opt_len=264 (EINVAL=22 => nothing copied; EADDRNOTAVAIL=99 => copied then rejected; 0 => accepted) off=96
+[*]   [ckpt] t+100ms enforce=1
+[*] consumer thread tid=16119 cpu=1 (target=1 preferred=1)

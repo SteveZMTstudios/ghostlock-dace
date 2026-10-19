@@ -1,0 +1,65 @@
+[00:55:54] == install (this build must be the 20:45 one) ==
+Performing Streamed Install
+Success
+2026-10-19 00:56:10.419999941 +0800
+[00:56:06] == clean boot ==
+[00:56:09] old boot=6727c9ff-f482-4a4b-8949-8c5eb647e961
+[00:57:15] booted 58904a39-d445-4e7f-8ffa-3920f6b26689 (70s)
+[00:57:16] == sitting idle 45s after boot (Steve's hypothesis) ==
+100.99 97.26
+[00:58:03] == unlock (no PIN) ==
+[00:58:06] AFU:     Unlock time: +58s503ms ago
+enforce=1
+[00:58:08] == transport ==
+ 4926 shell        shizuku_server
+[00:58:30] == fire (ovr=[]) ==
+[01:01:29] RESULT=TERMINAL after 75s id=[]
+enforce=1 magiskd=0
+=== native: 1276 lines ===
+[-] task override: fake_task=ffffff80477a6c00 fake_task2=ffffff805a943600 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=6 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff80477a6c00 task2=ffffff805a943600 payload_base=ffffff804a55f180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[-] task override: fake_task=ffffff8039382400 fake_task2=ffffff80477a5a00 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=8 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff8039382400 task2=ffffff80477a5a00 payload_base=ffffff801ea9f180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[-] task override: fake_task=ffffff80477a3600 fake_task2=ffffff8055254800 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=10 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff80477a3600 task2=ffffff8055254800 payload_base=ffffff80334eb180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[-] task override: fake_task=ffffff80477a2400 fake_task2=ffffff80477a6c00 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=12 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff80477a2400 task2=ffffff80477a6c00 payload_base=ffffff8007fc3180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[-] task override: fake_task=ffffff805a943600 fake_task2=ffffff8039382400 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=14 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff805a943600 task2=ffffff8039382400 payload_base=ffffff802e2e7180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[-] task override: fake_task=ffffff80477a5a00 fake_task2=ffffff80477a3600 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=16 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff80477a5a00 ffffff80477a3600 ffffff8055254800 ffffff80477a2400 ffffff80477a6c00 ffffff805a943600 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff80477a5a00 task2=ffffff80477a3600 payload_base=ffffff8017557180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff8017558000 unverified
+[*] W1: SELinux attempt 4/5
+[*] === W1: SELinux === target=0xffffff8002d240f8 mode=1 leaf=0
+[-] task override: fake_task=ffffff804de7ec00 fake_task2=ffffff804de7da00 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=2 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff804de7ec00 ffffff804de7da00 ffffff804de78000 ffffff804de7b600 ffffff804de7c800 ffffff804de7a400 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff804de7ec00 task2=ffffff804de7da00 payload_base=ffffff8044853180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff8044854000 unverified
+[*] W1: SELinux attempt 5/5
+[*] === W1: SELinux === target=0xffffff8002d240f8 mode=1 leaf=0
+[-] task override: fake_task=ffffff804de78000 fake_task2=ffffff804de7b600 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=4 leaked_current=ffffff8039382400
+[*] owner diag: pool=[ffffff804de7ec00 ffffff804de7da00 ffffff804de78000 ffffff804de7b600 ffffff804de7c800 ffffff804de7a400 ffffff8039382400 0000000000000000]
+[*] owner diag: picked task=ffffff804de78000 task2=ffffff804de7b600 payload_base=ffffff806937b180 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff806937c000 unverified
+[-] Write 1 failed
+=== tail ===
+[*] owner holding f_pi_target, chained on f_pi_chain ret=0 errno=0 cpu=0
+[*]   [ckpt] route_done step=0 err=0 calls=1 success=1
+[*] mcast ghost disarm ret=-1 errno=35
+[*] [T+51636ms]   PI route done
+[-]   self uid=2000 euid=2000 (post-route)
+[-] Write 1 failed
