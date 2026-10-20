@@ -146,6 +146,43 @@ echo "enforce=$(adb $SER shell cat /sys/fs/selinux/enforce 2>/dev/null|tr -d '\r
 
 adb $SER shell "cat $LOG 2>/dev/null" | tr -d '\r' > "$W/rn-$TAG.log"
 adb $SER shell 'logcat -d -s GhostLock 2>/dev/null' | tr -d '\r' > "$W/rn-$TAG-app.log"
+
+# CRASH-SURVIVABLE LOG (added 2026-10-20 09:10).
+#
+# The stdout PIPE above loses its tail to the panic, and /sys/fs/pstore is
+# unreadable once SELinux is enforcing again:
+#   avc: denied { read } for name="/" dev="pstore" scontext=u:r:shell:s0
+#        tcontext=u:object_r:pstorefs:s0 tclass=dir permissive=0
+# so after a panic we have been left with a log that simply stops, and "it died
+# here" was indistinguishable from "the reader lost it here".  /dev/kmsg is
+# likewise root-only, and dropbox (which the system's own dropbox_file_copy
+# populates from /sys/fs/pstore/console-ramoops-0) is dropbox_data_file, also
+# denied to shell.
+#
+# The payload now also writes every line from inside its own process into
+# $HOME/.ghostlock_survive.log with a plain write(), which lands in the page
+# cache and survives the panic.  Pull it unconditionally: on a clean run it is
+# identical to the pipe log, and on a panic run its tail is the only record of
+# where the walk got to.
+SURV=/data/local/tmp/.ghostlock_survive.log
+adb $SER shell "cat $SURV 2>/dev/null" | tr -d '\r' > "$W/rn-$TAG-surv.log"
+echo "== survive log: $(wc -l < "$W/rn-$TAG-surv.log") lines (pipe log: $(wc -l < "$W/rn-$TAG.log")) =="
+if [ -s "$W/rn-$TAG-surv.log" ]; then
+  echo "-- survive tail (last 15) --"
+  tail -15 "$W/rn-$TAG-surv.log"
+fi
+adb $SER shell 'tail -c 2500 /sys/fs/pstore/dmesg-ramoops-0 2>/dev/null' | tr -d '\r' \
+  > "$W/rn-$TAG-pstore.log"
+if [ -s "$W/rn-$TAG-pstore.log" ]; then
+  echo "== pstore readable this time ($(wc -l < "$W/rn-$TAG-pstore.log") lines) =="
+  grep -aE "Unable to handle|Internal error|pc : |Code:|CPU: |PID: |Comm:|x0 :|x27:|rt_mutex|Call trace" \
+    "$W/rn-$TAG-pstore.log" | head -20
+else
+  echo "== pstore unreadable (expected while enforcing; use the survive log) =="
+fi
+echo "== AVC that blocked it =="
+adb $SER shell "logcat -b all -d 2>/dev/null | grep -a 'avc: denied' | grep -aE 'pstore|dropbox|kmsg' | tail -3" | tr -d '\r'
+
 echo "=== native: $(wc -l < "$W/rn-$TAG.log") lines ==="
 grep -aE "mode=|W1:|W2|W3|route won|write LANDED|Write [12] failed|routed=|doors open|beacon|uid probe|settle\] firing|owner diag|lock override|task override" "$W/rn-$TAG.log" | tail -40
 echo "=== tail ==="
