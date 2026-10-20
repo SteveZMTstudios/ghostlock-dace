@@ -81,7 +81,44 @@ restamp 循环原先在 walk 飞行中继续 `setsockopt`，而 `ip_setsockopt` 
   验收（指纹 + 尺寸）→ 发。`PATCHES/README.md` 记每条补丁的实测来源。
   核验 provenance 未被动：`sha256sum -c SHA256SUMS.txt`（21 项全 OK）。
 
-## 2026-10-19 决定性发现：`GHOSTLOCK_CORE=3` 是 reclaim 能否命中的开关
+## 2026-10-20 头号纠错：唯一那次 live root **不是 gl226**，它开了 LOCK_MM
+
+**`hot.sh` 与我此前多轮的笔记都写「gl226 是唯一有 live Magisk 记录的二进制」——这是错的。**
+
+证据：`logs/rn-base1-app.log`（2026-10-13 21:20，实测拿到 `u:r:magisk:s0`）里有两行
+**gl226 树里根本不存在**的输出（`grep -c "lock_mm\|LOCK_MM"` = 0）：
+
+    [-] lock override: fake_lock=ffffff8049fb4330 (= leaked mm + 0x330)
+    [-] task override: fake_task=ffffff805e310000 ... (real owner-pool tasks)
+
+其余可观测项与 gl226 **逐行相同**（`route=multicast`、`mcast_off=96`、
+`waiter=base+0x1180`、`value=base+0x100`、`target=ffffff8002d240f8`、
+`consumer cpu=2`、`main cpu=0`）。⇒ **成功与失败之间被证实的唯一配置差异是
+「锁与 task 从哪来」**：
+
+| | live root（成功） | gl226 基线（c8/c9/c10全败） |
+|---|---|---|
+| `fake_lock` | `leaked_mm + 0x330`（地址已知，**不抢**） | `page + 0xE80`（**必须从 page allocator 赢**） |
+| `fake_task` | 真实 owner-pool task | `page + 0x1280` |
+
+⇒ **live root 能成，是因为它把「必须 reclaim 抢到那一页」这个前提去掉了。**
+我一直在复现的 gl226 基线恰好把那个前提装了回去 ⇒ 每发都在 round150 的
+「~20% reclaim墙」上撞（round151/152 已定性为 reclaim miss）。
+
+**⇒ 已落地 `work/PATCHES/0003-lock-mm-from-leaked-mm-struct.patch`（只改 `util.c`），
+`work/build_payload.sh` 是唯一构建入口，产物 gl231（2485904 字节，
+指纹 170/170 零缺失，1727 个函数逐字节相同）。**
+
+### 同时撤回的错误根因（别再走这条）
+我曾从 c9 的 `ldr x8,[x0,#0x38]` / `x27=page+0xE80` / `x0=用户AT_*指针` 推出
+「模板把用户地址写进了 `lock+0x10`，应改成 0」。**归因错了。**
+`0xE80 = 3*0x400+0x280` = 16 KiB order-2 slab 里**第 4 个 mm_struct** 的
+`saved_auxv` 区（`0x168..0x2d8`）⇒ **模板是对的，是那一页没被抢回来。**
+（机制侧结论仍成立：`rt_mutex_adjust_prio_chain` 对锁只读 `lock+0x10`共 11 处，
+`lock+0x08` 一次不读；`lock+0x10 == 0`（rb_leftmost）正是
+`rt_mutex_top_waiter()` 的成功条件 —— 由 `lock_mm_addr()` 的注释独立佐证。）
+
+## 2026-10-19：`GHOSTLOCK_CORE=3` / main 必须是 3（已由补丁 0001 解决，勿再当墙）
 
 **这是本设备唯一一次成功 root 的命令行里我从未传过的键。**
 
@@ -93,6 +130,9 @@ restamp 循环原先在 walk 飞行中继续 `setsockopt`，而 `ip_setsockopt` 
 被 free 的 order-2 slab block 停在**执行 free 的那个 CPU 的 per-CPU page list**；
 要弹回它的 skb frag 分配发生在**调用 `sendmsg()` 的 CPU**，即 main 线程。
 main 绑 CPU 3 ⇒ 同一个 PCP ⇒ block 交接成功；main 在 CPU 0 ⇒ 不是，block 先被别的东西拿走。
+⇒ 仍是有用的机制，但**已不是当前的墙**：补丁 0001 让 payload 自主选到 main=3
+（c10 实测 `cpu pair: main=3 consumer=0`，`remapping` 行消失）。
+当前墙是「锁必须从 page allocator 赢回来」，已由 0003（LOCK_MM）去掉。
 
 **失败签名**（main=0 时每一发都是）：
 `fake_lock = page + 0xE80`，16 KiB order-2 slab 装 16 个 0x400 的 mm_struct

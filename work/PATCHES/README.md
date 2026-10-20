@@ -114,3 +114,46 @@ early-out、一次突发都不跑，于是 main 被静默降到 0，配上 consu
   `select_route_slot +204`(0003)、`ensure_active_cpus +212`(0001)、
   `prepare_kernel_page +192`(0002)、`run_exploit +700`(三者内联)、`main +24`，
   外加已知工具链项 `__futex_wake_ex ±12` 互换、`uid_beacon -140`
+
+### 实测（shot c11，2026-10-20 09:45）：W1 与 W2 都首次落地，但 override 挂错了函数
+
+**好的一面** —— 这是本项目第一次在 payload 路线上看到写真的落地：
+
+    [*] mcast route won seq=1 walk#1 lock=ffffff804209ce80
+    [+]   [ckpt] enforce=0 -- write LANDED before the join      <- W1
+    [-] W2 mode=2 (2 = value is live init_cred)
+    [+]   [ckpt] enforce=0 -- write LANDED before the join      <- W2
+
+`enforce=0` 读自 `/sys/fs/selinux/enforce`，是硬判据。此前每一发都在 walk 里就崩了。
+
+**坏的一面** —— `lock override` 一行都没打：
+
+    grep -c "lock override" rn-c11.log  ->  0
+    grep -c "route slot="  rn-c11.log    ->  0
+    grep -c "task override" rn-c11.log  ->  4     <- 只有这个生效
+
+**根因（纯调用图，与设备和页模板无关）**：`select_route_slot()` 在本树里
+**只有一个调用点**，且是 **slot 1**（`main.c:949`）。**slot 0 从不经过它**——
+slot 0 的 `fake_lock` 是 `prepare_skb_payload()`（`util.c:1475`）直接算的
+`payload_base + LOCK_OFF`。所以把 override 挂在 `select_route_slot()` 上，
+对 slot 0 是**死代码**。
+
+**⇒ 纪律：改任何 override / 旋钮之前，先 `grep -rn "<函数名>" src/core/`
+数清调用点，不要凭函数名想当然它在哪条路径上。**
+
+修法（本补丁已改）：override 移到 `prepare_skb_payload()` 里
+`fake_lock = payload_base + LOCK_OFF` 那一行；`select_route_slot()` 改为
+`if (slot) { ...LOCK2_OFF... }`，只服务 slot 1。
+
+### 记账：一处 0xE80 不自洽（尚未修）
+
+页模板把 lock 写在**页内偏移** `S_LOCK = LOCK_OFF = 0xE80`，
+而同一函数里 `payload_base = base + SKB_DATA_DELTA = base - 0xE80`
+⇒ `S_LOCKP = payload_base + LOCK_OFF = base`。**同一页内，lock 的字节位置
+（+0xE80）与其自称的地址（+0x0）相差 0xE80。**
+
+这与实测吻合：c9/c11 崩溃时 `x27` 恒为 `base + 0xE80` —— 内核确实走到了
+`+0xE80`，那正是模板真的写 lock 的地方，而自称的 `base` 从未被用上。
+
+0003 把 slot 0 的锁搬到 mm_struct 后，slot 0 不再触碰页内 lock，此不自洽暂时无害；
+**但 slot 1 仍用页内锁，所以这条要记账，不能忘。**

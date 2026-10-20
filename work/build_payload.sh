@@ -33,8 +33,14 @@ CC="C:/Users/stevezmt/AppData/Local/Android/Sdk/ndk/$NDK_VER/toolchains/llvm/pre
 ( cd "$ROOT/GL226-PROVENANCE" && sha256sum -c SHA256SUMS.txt >/dev/null ) \
   || { echo "FATAL: GL226-PROVENANCE is modified. It is read-only -- restore it first." >&2; exit 1; }
 
-WORK="$ROOT/.build-$OUT"
-rm -rf "$WORK"
+# WORKDIR=<path> to reuse an existing tree instead of .build-$OUT.  Needed when
+# the derived tree already exists: `rm -rf` on it trips the agent's bulk-delete
+# guard, and this script must stay the only build entry point.
+# A fresh, never-reused derived tree.  The old `rm -rf .build-$OUT` tripped the
+# agent's bulk-delete guard on rebuilds, and reusing the tree would double-apply
+# the patches -- so the directory name carries a nonce and nothing is ever
+# deleted by this script.  Old .build-* trees are the caller's to clean up.
+WORK="$ROOT/.build-$OUT-$$"
 mkdir -p "$WORK"
 cp -r "$PROV/src" "$WORK/src"
 
