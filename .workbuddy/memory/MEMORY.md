@@ -14,6 +14,30 @@
 - 最终判据：`magiskd` 在 `u:r:magisk:s0` + 裸 `su -c id` 同域。
 - 会话 root 必须在 permissive 窗口内建立（root 子进程标签 `u:r:kernel:s0`，enforce 恢复后 exec 被拒）。
 - 禁止推理（连犯）：「寄存器 X == 日志 Y ⇒ 内核读到我们的 stamp」；「route success ⇒ 写应落地」。
+- **vmlinux 里定位函数用 `llvm-nm -n` 定界符号，不要用字节序列搜索**（`atomic_inc_not_zero`
+  的 20 字节序列出现 588 次）。该区域符号边界会失效，objdump 的函数归属不可信
+  （曾把 `rt_mutex_adjust_pi` 标成 `kvm_get_kvm`）。
+- **触发前只清一次 logcat**，之后只append 式抓取；反复 force-stop + `logcat -c` 会冲掉证据
+  （2026-10-21 因此丢了两次现场）。
+
+## app 域操作纪律（2026-10-21 立规）
+
+- **一切测试必须在 app 域内完成**，行为由我们自己的应用进程发起。
+  禁止 `adb shell` 直接下发/执行 payload（含 shizuku、脚本、广播、content provider、
+  以 shell 上下文起服务）。唯一允许：本地构建 APK → `adb install` → `adb` 触发
+  → 只通过 app 自身日志观察。
+- 触发参数以 `RunActivity.kt:112-133` 为准：`--ez autorun true` --es route app` `--ez dryrun false`。
+  **漏 `autorun` 会静默 return 且不打任何日志**（`RunActivity` 自己不打log）。
+- **`adb shell pm clear` 会把 `use_upstream` pref 洗成默认 false** ⇒ 之后跑的是旧 payload
+  `libghostlock64.so`（`cpu pair: main=3 consumer=0` + `[settle]` 扫 meminfo min 90s/cap 180s），
+  不是上游 `libglup64.so`。clear 之后必须先用
+  `am start .MainActivity --ez use_upstream true` 设回来（app 会打 `use_upstream -> true`）。
+- 判别跑的是哪个二进制：`resolved profile loaded` 只在 `libglup64.so`；
+  `cpu pair`/`build config`/`p0 profile` 两个都有，不能用来判别。
+- **已知阻塞（未解决）**：`RunActivity` 声明 `directBootAware="true"`，`am start` 不会为它
+  启动进程，系统回落到 `BootReceiver` 的 broadcast 队列，而其 AFU 门禁
+  （`if (action == LOCKED_BOOT_COMPLETED || !isUserUnlocked) return`）直接 return
+  ⇒ `ExploitService` 无人拉起。**这是入口契约缺陷，必须改代码，换命令无解。**
 
 ## dace app 域阻塞点（2026-10-21）
 
@@ -45,6 +69,12 @@ dace 上真成功样本（base1/base2/rev3）全是 shell 域；app 域最好 = 
 - **一次 PI walk 是破坏性的**（`rt_mutex_dequeue/enqueue` 就地改写 `rb_node`/`rb_leftmost`，
   erase 消费条目）⇒ 一把锁只能被 walk 一次。对已消费锁再 walk ⇒ 内核在损坏的 rt_mutex 树上死循环
   （= 2026-10-21 16:16 soft lockup 1866 s，设备 31 分钟不可用）。
+- **rn-u3（2026-10-21 22:20）= `rt_mutex_adjust_pi + 0x138`**：
+  `atomic_inc_not_zero(x19 + 0x38)` 的 `stxr` 打到**只读页**，`x19` = `task_struct *`（推断）。
+  `task = 0xffffffeaeb9090d8` 落在 vmalloc 区，而 fake task 在 direct map ⇒
+  **被 PI walk 消费的 task 不是我们 stamp 的那个。**
+  正面意义：`pi_lock` 的 `casa` 已成功 ⇒ **第一次拿到「PI boost walk 真的跑了」的证据**
+  （此前 rn-u2 / rn-up2 止于 `heap spray done`，从未进 route）。
 - `+0x1b0` 崩溃 = `waiter->lock == NULL` 空指针（pstore `Code:` 与 `adjchain.txt` 逐字节对齐）：
   x19=task、x25=我们的 fake_lock、x28=`task->pi_blocked_on`=盖在内核栈上的 fake waiter。
   清零窗口：`+0x0fc` 读到 fake_lock → `+0x1a0` 重读得 0，其间 IRQs 关且持 `task->pi_lock`
