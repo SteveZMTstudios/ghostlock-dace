@@ -1,0 +1,16 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -5526,7 +5526,12 @@
+      * Wear app at BFU: crash at 423 s uptime, comm "gl", pc exactly +0xfa8.
+      * Building it here also covers the skip-W1 path (GHOSTLOCK_SKIP_W1, or a
+      * boot that is already permissive), where no earlier stage ran at all. */
+-    gl_build_owner_pool();
++    /* 0016: do NOT build the owner pool in the app domain.  The pool is
++     * leaked with perf_event_open sampling, and in the app domain that path
++     * is what kills the run: measured 2026-10-21 (u5, u9) the payload died
++     * inside this pool build, right after W1 had already landed.  The pool is
++     * not needed either -- with init_task as the owner the route won every
++     * time (u4: walk#1..#10 all won).  Upstream has no owner pool at all. */
+     if (g_owner_count >= 2) {
+       /* Clear any earlier explicit override: set_route_owners() wins over the
+        * pool for the REST OF THE RUN (util.c: `if (g_route_owner[0])` comes

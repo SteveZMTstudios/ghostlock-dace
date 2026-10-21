@@ -1,0 +1,18 @@
+--- a/src/core/fops.c
++++ b/src/core/fops.c
+@@ -525,7 +525,14 @@
+  *
+  * GHOSTLOCK_MCAST_RESTAMP=0 restores the old single-stamp + fixed-spin
+  * behaviour, for A/B only.  Any other value is the round count. */
+-#define MCAST_RESTAMP_SPIN 2000L
++/* 0028: 2000 -> 0.  Every yield in the re-stamp loop is a USER-SPACE gap in
++ * which the walk can land while the stamped slot is not being rewritten.
++ * u26 (gl256, with the fsynced log) put the panic exactly there: the log ends
++ * at "consumer FIRE seq=1 ..." -- the crash is INSIDE the PI walk, the
++ * +0x1b0 family, i.e. the walk read waiter->lock == 0.  With no yield at all
++ * the thread is either inside the stamping setsockopt or in the kernel, so
++ * there is no user-space window left to be caught in. */
++#define MCAST_RESTAMP_SPIN 0L
+ #define MCAST_RESTAMP_ROUNDS_DEFAULT 50000L
+ #define MCAST_RESTAMP_ROUNDS_MAX 4000000L
+ static long mcast_restamp_rounds(void) {

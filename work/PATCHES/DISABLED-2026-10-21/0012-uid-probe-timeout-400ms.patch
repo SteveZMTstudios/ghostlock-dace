@@ -1,0 +1,6 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -4198,2 +4198,2 @@
+   if (pipe_read_bounded(stage->pipes->uid_r, &child_uid, sizeof(child_uid),
+-                        3000) != (int)sizeof(child_uid)) {
++                        400) != (int)sizeof(child_uid)) {

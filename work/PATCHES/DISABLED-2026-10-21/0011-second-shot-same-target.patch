@@ -1,0 +1,14 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -919,6 +919,10 @@
+       if (strcmp(sec, "cred") == 0 && g_child_task)
+         t2 = g_child_task + TASK_CRED_OFF;
+       else if (strcmp(sec, "realcred") == 0 && g_child_task)
+-        t2 = g_child_task + TASK_REAL_CRED_OFF;
++        t2 = target; /* 0011: SAME target.  This port's store is conditional
++                       * (*(target+8)!=node), so the first shot is diverted to
++                       * target+8 and only a second shot at the SAME target
++                       * lands on target.  Writing real_cred instead left
++                       * task->cred unwritten and the cred pair never closed. */
+       else
+         t2 = (uintptr_t)strtoull(sec, NULL, 16);

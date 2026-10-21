@@ -1,0 +1,5 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -1698,1 +1698,1 @@
+-#define GL_OWNER_LEAKS 4
++#define GL_OWNER_LEAKS 2

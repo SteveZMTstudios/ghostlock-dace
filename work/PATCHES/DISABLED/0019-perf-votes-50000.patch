@@ -1,0 +1,15 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -1831,7 +1831,11 @@
+     return 0;
+   }
+   ioctl(fd, PERF_EVENT_IOC_ENABLE, 0);
+-  for (volatile int i = 0; i < 500000; i++) syscall(__NR_getpid);
++  /* 0019: 500000 -> 50000 getpid votes.  The app domain dies inside this
++ * sampling path (measured 2026-10-21, u5/u9: the payload panicked inside the
++ * owner-pool leak, right after W1 had landed).  10x fewer votes keeps the
++ * modal-register sampling but shortens the kernel path by 10x. */
++  for (volatile int i = 0; i < 50000; i++) syscall(__NR_getpid);
+   ioctl(fd, PERF_EVENT_IOC_DISABLE, 0);
+   struct perf_event_mmap_page *hdr = buf;
+   uint64_t head = hdr->data_head;

@@ -1,0 +1,44 @@
+--- a/src/core/util.c
++++ b/src/core/util.c
+@@ -459,35 +459,12 @@
+   fake_lock = page_base + (slot ? LOCK2_OFF : LOCK_OFF);
+   fake_w0   = page_base + (slot ? W02_OFF : W0_OFF);
+   fake_task = page_base + (slot ? FAKE_TASK2_OFF : FAKE_TASK_OFF);
+-  /* SLOT 1 ONLY.  Slot 0's mm-lock override lives in prepare_skb_payload(),
+-   * which is where slot 0 actually computes fake_lock (measured c11: putting it
+-   * here meant it never ran at all).
+-   *
+-   * Measured 2026-10-20, shot r4 (gl233): slot 1 still walked the PAGE's own
+-   * LOCK2_OFF lock and died in rb_insert_color+0x48 = `ldr x10, [x8, #0x8]`
+-   * (parent->rb_right) out of rt_mutex_adjust_prio_chain+0x664 -- a garbage
+-   * parent, i.e. the page was not ours.  And the ONE recorded live root never
+-   * used slot 1 at all: logs/rn-base1-app.log has three `lock override` lines,
+-   * all slot 0 (all ending 0x330), and no `route slot=1` anywhere.
+-   * => slot 1 takes the PREVIOUS prepare's mm lock: two distinct known-address
+-   * locks, and the walk never touches the page. */
+-  if (slot) {
+-    uintptr_t lk2 = lock_mm_addr2();
+-    if (lk2) {
+-      fake_lock = lk2;
+-      fake_w0   = page_base + W02_OFF;
+-      fake_task = g_lock_mm_task[1] ? g_lock_mm_task[1] : fake_task2;
+-      pr_warning("lock override(slot1): fake_lock=%016zx (= prev leaked mm + 0x330)\n",
+-                 (size_t)fake_lock);
+-    } else {
+-      /* No previous mm (first prepare of the run): keep the page's own lock,
+-       * which is exactly the r4 failure mode -- so say so loudly. */
+-      fake_lock = page_base + LOCK2_OFF;
+-      fake_w0   = page_base + W02_OFF;
+-      fake_task = page_base + FAKE_TASK2_OFF;
+-      pr_warning("lock override(slot1): NO previous mm -- keeping page + LOCK2_OFF\n");
+-    }
+-  }
++  /* 0034: slot 1 keeps the page's own LOCK2_OFF -- the line three above already
++   * set `fake_lock = page_base + (slot ? LOCK2_OFF : LOCK_OFF)`.  The override
++   * block that used to sit here pointed it at `prev_mm + 0x330`; see 0034 in
++   * prepare_skb_payload() for why an external mm_struct is the wrong place to
++   * keep a lock.  Both slots are now inside the order-2 block we drew, which is
++   * also what the witness gate actually inspects. */
+   pr_info("route slot=%d lock=%016zx w0=%016zx task=%016zx\n", slot,
+           (size_t)fake_lock, (size_t)fake_w0, (size_t)fake_task);
+ }

@@ -1,0 +1,50 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -554,11 +554,18 @@
+  * (no worker yet, worker wedged, or kpageflags unreadable -- never treat this
+  * as either answer). */
+ static int witness_check(uintptr_t base, const char *tag) {
+-  if (!g_wit) return 0;
++  /* 0033: -1 = UNKNOWN (no verdict), 0 = MISS, 1 = HIT.  Every "unverified"
++   * path used to return 0, which is indistinguishable from a positive MISS --
++   * and the gate's `wv < 0` test could therefore never fire at all, so a
++   * MISS(buddy) page was ignited anyway.  u35: walk#11's page was MISS(buddy),
++   * fake_lock->waiters.rb_leftmost was buddy garbage, and the walk died at
++   * rt_mutex_adjust_prio_chain+0x1364 -> kernel BUG at
++   * rtmutex_common.h:118 (BUG_ON(rb_leftmost->lock != lock)). */
++  if (!g_wit) return -1;
+   if (!g_wit->worker_pid) {
+     pr_info("witness[%s]: no worker yet (child not rooted) -- page %016zx "
+             "unverified\n", tag, (size_t)base);
+-    return 0;
++    return -1;
+   }
+   g_wit->base = base;
+   g_wit->ok = 0;
+@@ -572,12 +579,12 @@
+   if (g_wit->ack != want) {
+     pr_warning("witness[%s]: no answer within 600ms (worker busy/dead) -- "
+                "page %016zx unverified\n", tag, (size_t)base);
+-    return 0;
++    return -1;
+   }
+   if (!g_wit->ok) {
+     pr_warning("witness[%s]: kpageflags read failed errno=%d -- page %016zx "
+                "unverified\n", tag, g_wit->err, (size_t)base);
+-    return 0;
++    return -1;
+   }
+   unsigned long long f = g_wit->flags[4];   /* d == 0 */
+   int slab = (int)((f >> 7) & 1), buddy = (int)((f >> 10) & 1);
+@@ -838,7 +845,10 @@
+       const char *e = getenv("GHOSTLOCK_WITNESS_GATE");
+       if (e && *e && strcmp(e, "0") == 0) gate = 0;
+     }
+-    if (wv < 0 && gate) {
++    /* 0033: wv==0 is the ONLY positive MISS.  wv==-1 is "no verdict yet"
++     * (W1 fires before the child is rooted, so /proc/kpageflags is unreadable)
++     * and must still ignite -- refusing it is what made W1 unlandable. */
++    if (wv == 0 && gate) {
+       pr_warning("witness[%s]: page %016zx is NOT ours -- REFUSING to ignite on "
+                  "it (retry_write_stage will respray)\n", desc, (size_t)page_base);
+       clear_pselect_write();

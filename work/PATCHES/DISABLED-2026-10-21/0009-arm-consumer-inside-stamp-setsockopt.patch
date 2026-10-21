@@ -1,0 +1,56 @@
+--- a/src/core/fops.c	2026-10-20 21:31:46.745977100 +0800
++++ b/src/core/fops.c	2026-10-20 21:31:44.517815800 +0800
+@@ -735,6 +735,45 @@
+     atomic_store(&route_stamp_ret, ret);
+     atomic_store(&route_stamp_errno, prev_errno);
+ 
++    /* ===== 0009: publish go BEFORE one more idempotent setsockopt =========
++     * Measured 2026-10-20 (gl241 t2/t3, both rt_mutex_adjust_prio_chain+0x1b0,
++     * x27 = 0 = waiter->lock == NULL): the +0x0fc check reads waiter->lock and
++     * finds OUR fake_lock, then +0x1a0 -- about a hundred instructions later,
++     * IRQs off and task->pi_lock held the whole time -- reads 0.  The only
++     * thread that can write that word is this one (the stamp lives in THIS
++     * thread's dead futex frame), and this thread's own stamping setsockopt
++     * writes fake_lock there, so the zero came from some OTHER kernel path on
++     * this thread: the tick preempting the yield-spin, or any deep syscall.
++     * MCAST_RESTAMP cannot cover it: the two reads are ~100-300 ns apart, i.e.
++     * the clobber happens DURING the walk, not between re-stamp rounds.
++     *
++     * The one interval in which the stamped slot is provably untouched is
++     * INSIDE the stamping setsockopt itself: copy_from_user() writes fake_lock
++     * into waiter+0x38, every frame ip_setsockopt() and its callees build lies
++     * BELOW the 264-byte group_source_req local (the stamp IS that local), and
++     * upstream's own note says the call "does not touch that slot again on the
++     * way out".  So arm the consumer while this thread is inside that syscall:
++     * go is published first, then one more identical setsockopt re-writes the
++     * same 264 bytes.  A walk that fires any time between the go publication
++     * and the end of the re-stamp loop therefore either lands inside a
++     * stamping syscall (slot = fake_lock, nothing else writes it) or, at worst,
++     * in the userspace gap where the slot still holds fake_lock from the
++     * previous round -- never the zeroed value a preemption leaves behind,
++     * because the very next syscall rewrites it.
++     *
++     * The first setsockopt above already established the stamp, so a consumer
++     * that fires before this re-stamp's copy_from_user completes still reads
++     * fake_lock (the same 264 bytes, same slot) -- the ordering is strictly
++     * safer than publishing go after a setsockopt returned. */
++    atomic_store(&punch_consume_go, i);
++    errno = 0;
++    ret = setsockopt(fd, IPPROTO_IP, MCAST_BLOCK_SOURCE, stamp,
++                     (socklen_t)sizeof(stamp));
++    prev_ret = ret;
++    prev_errno = errno;
++    atomic_store(&route_stamp_ret, ret);
++    atomic_store(&route_stamp_errno, prev_errno);
++
+     /* ===== pure user space from here until the consumer's walk =========
+      * ... except for the re-stamps below, which WRITE this same frame and
+      * nothing else (see the MCAST_RESTAMP note above the route).  A bare
+@@ -745,7 +784,6 @@
+      * chain's own 0xa0 frame covers depth [0x420,0x4c0], which contains
+      * waiter+0x38 at 0x4b0, so the stamp is *always* clobbered in that mode --
+      * it can never show anything.) */
+-    atomic_store(&punch_consume_go, i);
+     long rounds = mcast_restamp_rounds();
+     if (rounds <= 0) {
+       for (long spin = 0; spin < MCAST_POST_SETSOCKOPT_HOLD; spin++)

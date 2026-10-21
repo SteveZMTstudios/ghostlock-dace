@@ -1,0 +1,61 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -4179,6 +4179,38 @@
+   return 0;
+ }
+ 
++/* 0014: W2's independent witness -- the beacon file the CHILD writes itself.
++ * The pipe probe cannot report a landed cred swap: the child stops
++ * servicing the pipe the moment it is rooted.  The child's own
++ * /proc/self/status sample keeps working, so read the beacon instead.
++ * lead_ok==0 means the leader's status is no longer readable from the
++ * beacon thread's uid -- i.e. the leader's cred was replaced by init_cred. */
++static int verify_w2_beacon(void) {
++  const char *path = beacon_path();
++  if (!path) return 0;
++  int l_ok = -1, l_uid = -1;
++  for (int i = 0; i < 20; i++) {
++    FILE *f = fopen(path, "re");
++    if (f) {
++      char raw[400];
++      if (fgets(raw, sizeof raw, f)) {
++        char *p;
++        if ((p = strstr(raw, "lead_ok="))) l_ok = atoi(p + 8);
++        if ((p = strstr(raw, "lead_uid="))) l_uid = atoi(p + 9);
++      }
++      fclose(f);
++    }
++    if (l_ok == 0 || l_uid == 0) {
++      pr_success("W2 witness: beacon lead_uid=%d (lead_ok=%d) -- cred swap landed\n",
++                 l_uid, l_ok);
++      return 1;
++    }
++    usleep(50000);
++  }
++  pr_warning("W2 beacon: no landing seen (lead_ok=%d lead_uid=%d)\n", l_ok, l_uid);
++  return 0;
++}
++
+ static int verify_w2_stage(void *context) {
+   struct w2_stage_context *stage = context;
+   /* The child stops servicing this pipe the moment it is rooted, and it may
+@@ -4186,8 +4218,10 @@
+    * the parent-side caps read (see verify_cred_swap_stage) instead of returning
+    * 0, which used to make retry_write_stage rewrite the same target up to
+    * GHOSTLOCK_MAX_ATTEMPTS times. */
+-  if (write(stage->pipes->cmd_w, "C", 1) != 1)
++  if (write(stage->pipes->cmd_w, "C", 1) != 1) {
++    if (verify_w2_beacon()) return 1;
+     return verify_cred_swap_stage(NULL);
++  }
+ 
+   uint32_t child_uid = 9999;
+   if (pipe_read_bounded(stage->pipes->uid_r, &child_uid, sizeof(child_uid),
+@@ -4195,6 +4229,7 @@
+     pr_warning("W2 uid probe: no answer within 3s (expected whenever the child "
+                "already went into the payload) -- using the parent-side CapEff "
+                "read instead of declaring failure\n");
++    if (verify_w2_beacon()) return 1;
+     return verify_cred_swap_stage(NULL);
+   }
+   pr_info("child uid = %u (0x%08x) %s\n", child_uid, child_uid,
