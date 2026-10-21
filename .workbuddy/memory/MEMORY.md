@@ -110,3 +110,20 @@ dace 上真成功样本（base1/base2/rev3）全是 shell 域；app 域最好 = 
 - 卡在开机第二屏与 exploit 无关（PAL 音频 HAL `loadHwModule() error -19`），`adb reboot` 约 40 s 恢复。
 - 记录 pstore 前必须核时间戳（可能是上一发残留现场）。
 - 不得破坏硬件：不往 `/data` `/cache` 外写、不改 bootloader/内核、SELinux 标签坏了立刻修。
+
+## 单一二进制铁律（2026-10-22 立规，Steve 连批三次）
+
+**shell 域与 app 域的唯一差别是 seccomp。因此只能有一个 runner，只有 app 域走 W3。**
+
+- 禁止按域切换二进制（曾经的 `use_upstream` + `libglup64.so` 就是这条的反面教材）：
+  它让 app 域与 shell 域的结果**无法比较**，且把我已验证过的 shell 成功路径
+  悄悄换成了 `libglup64.so`——该二进制在 dace 上从未成功过一次。
+- "shell 域以前能成功、现在死在 W1" 的真相：**不是逻辑被改坏，是二进制被换掉。**
+  判据：成功样本 base1/base2/rev3 的指纹是
+  `[*] cpu pair: main=0 consumer=N` + `[*] [settle] ... cpu-kwork-ji/s` +
+  `startup context ... attr=u:r:shell:s0 Seccomp=0`，且**没有** `resolved profile loaded`。
+  `resolved profile loaded` 只属于 `libglup64.so`。
+- 已在 2026-10-22 删除：`libglup64.so`（两个 ABI）、`assets/ghostlock/glk1/dace.bin`、
+  `Jailbreak.UPSTREAM_RUNNER/useUpstream/ensureUpstreamProfile`、
+  `MainActivity` 的 `--ez use_upstream`、`ExploitService` 的上游分支与状态轮询分支。
+- 域差异若要处理，只能在 payload 内部按 `Seccomp==0` 跳过 W3，不得在 APK 层分叉。
