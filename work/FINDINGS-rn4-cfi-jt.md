@@ -158,3 +158,44 @@ payload 的 compact stamp 写的是：
 
 这一步核对需要崩溃时刻的 `x0`（`rt_mutex_adjust_pi` 的入参）与调用者栈帧，
 即寄存器组 / `Call trace`。仍受第 6 节的阻塞限制。
+
+## 8. `task + 0x38` 是 refcount_t（不是普通字段）
+
+`rt_mutex_adjust_pi` 的 out-of-line 原子体 @ `0xffffffc009739880`：
+
+```
+9880  bti j
+9884  prfm pstl1strm, [x8]
+9888  ldxr  w9,  [x8]
+988c  add   w10, w9, #0x1
+9890  stxr  w11, w10, [x8]
+9894  cbnz  w11, 9888            ; LL/SC retry
+9898  cbnz  w9,  <成功路径>
+989c  mov   w10, #-0x40000000    ; = 0xC0000000 REFCOUNT_SATURATED
+98a0  adrp  x9,  <static_key>
+98a4  str   w10, [x8]            ; 把计数写成 SATURATED
+98a8  ldrb  w8,  [x9, #0x247]
+98ac  tbnz  w8, #0, <already-warned>
+98b0  adrp  x0,  <warn msg>
+98c0  bl    __warn_printk
+98c4  brk   #0x800               ; WARN
+```
+
+`str #-0x40000000` + `__warn_printk` + `brk #0x800` 是
+`refcount_warn_saturate(r, REFCOUNT_ADD_NOT_ZERO_ON_ZERO)` 的唯一形态。
+⇒ 语义确定为 **`refcount_inc_not_zero(&task-><字段@0x38>)`**。
+
+**结论：这台机器的 `task_struct` 在 `+0x38` 处有一个 `refcount_t`（引用计数）。**
+原版 5.15 的该字段在 `+0x20`，偏移后移 0x18，与 `pi_lock=+0x884`、
+`pi_blocked_on=+0x8b0`、`prio=+0x7c`、`deadline=+0x358` 的实测值同源于一份带
+vendor 字段的头部布局。
+
+### 对 exploit 的直接含义（下次发射前必须核对）
+
+1. **fake task 的 `+0x38` 必须是非零的合法 refcount。** 若 stamp 把这块 memset 成 0，
+   `refcount_inc_not_zero` 会走 SATURATED + WARN 分支（`brk #0x800`），
+   在 `panic_on_warn` 下同样致命；引用计数也拿不到，链条直接断。
+2. 本次崩溃不是这条分支（那是 permission fault，不是 WARN），说明传进来的对象
+   `+0x38` 落在只读页 ⇒ **不是我们的 fake task，也不是任何 direct-map 对象**。
+3. 因此"fake task +0x38 的 refcount"与"task 指针来源"是两个独立缺陷，
+   需分别核对；前者可在 payload 源码里静态确认，不需要设备。
