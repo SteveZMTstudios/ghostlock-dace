@@ -105,3 +105,56 @@ LAST KMSG 中这些行已被截断（`br-rn4.zip` 实证：`pc :`/`lr :`/`Call t
 2. 允许安装一个**能读 pstore 的特权 helper**（行为仍由 app 进程发起）；
 3. 否则只能在无寄存器组的前提下，用"两发落点同低 16 位"这一约束去反推
    `x19` 的来源字段，靠推理收敛 —— 这与"禁止推理代替证据"的纪律冲突。
+
+## 7. 反汇编定案（本机完成，`llvm-objdump` NDK 27）
+
+`rt_mutex_adjust_pi` @ `0xffffffc00973965c`：
+
+```
+965c  paciasp
+9684  mov  x19, x0                ; x19 = task（唯一入参）
+968c  add  x20, x0, #0x884        ; &task->pi_lock
+96d8  casa w8, w2, [x20]          ; raw_spin_lock_irqsave(&task->pi_lock)
+96e8  ldr  x21, [x19, #0x8b0]     ; waiter = task->pi_blocked_on
+96ec  cbz  x21, <unlock+ret0>     ; 空则直接返回  ← 我们的 stamp 让它非空
+96f0  ldr  w8,  [x19, #0x7c]      ; task->prio
+9708  ldr  w11, [x21, #0x44]      ; waiter->prio
+9724  ldr  x8,  [x19, #0x358]     ; task->deadline
+9728  ldr  x9,  [x21, #0x48]      ; waiter->deadline
+971c/9730 b.ne 9764               ; rt_mutex_waiter_equal() 不成立
+9768  ldr  x21, [x21, #0x38]      ; waiter->lock   ← 注意：lock 在 +0x38
+9778-978c 递减 preempt_count、恢复 DAIF
+9790  add  x8, x19, #0x38         ; 原子操作地址 = task + 0x38
+      → b __ll_sc_atomic_inc_not_zero
+```
+
+`Code:` 中带括号的故障指令 `880b7d0a` 解码为 **`stxr w11, w10, [x8]`**，
+配套 `885f7d09` = `ldaxr w9,[x8]`、`1100052a` = `add w10,w9,#1`。
+⇒ 确实是 `atomic_inc_not_zero(task + 0x38)`，地址寄存器 `x8 = task + 0x38`。
+
+### 这句反汇编改变了对根因的描述
+
+`task` 是**入口参数**，不是 walk 中途算出来的。函数一进门就用它做三件事：
+`+0x884` 上锁、`+0x8b0` 读 `pi_blocked_on`、`+0x7c` / `+0x358` 读 prio/deadline。
+这三步全部成功，说明 `task` 在 `+0x884`（同页）是**可写的**、`+0x8b0` 读得通。
+
+⇒ 交给 `rt_mutex_adjust_pi()` 的那个 `task` 是一个**"伪装成 task 的既有对象"**：
+它首部（含 `+0x38`）落在只读页，而偏移到 `+0x884` 时落进了可写页。
+这不是"指针随机踩进 .rodata"，而是**调用方传错了对象**——
+传进来的东西是 `struct rt_mutex_waiter` 语义的对象，被当成了 `task_struct`。
+
+### 与 payload 的对应关系
+
+payload 的 compact stamp 写的是：
+`W0_OFF+0x30 = waiter_task`、`W0_OFF+0x38 = fake_lock`。
+
+而 `rt_mutex_adjust_pi` 读的是：
+`waiter->lock` 在 waiter 的 **+0x38**、`waiter->prio` 在 **+0x44**、`waiter->deadline` 在 **+0x48**。
+
+⇒ **`+0x38` 在我们的 stamp 里是 `fake_lock`，在 `rt_mutex_adjust_pi` 眼里是 `waiter->lock`；
+而它最后要 `atomic_inc_not_zero(task + 0x38)` 的对象是"task 的 +0x38"。
+两者对同一个偏移的语义完全不同。** 需要核对的正是：
+调用者从哪个字段取出了那个被当成 `task` 的值，以及它是否本应是 `waiter->task`（`+0x30`）。
+
+这一步核对需要崩溃时刻的 `x0`（`rt_mutex_adjust_pi` 的入参）与调用者栈帧，
+即寄存器组 / `Call trace`。仍受第 6 节的阻塞限制。
