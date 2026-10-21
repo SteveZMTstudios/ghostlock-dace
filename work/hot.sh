@@ -5,6 +5,11 @@ export MSYS_NO_PATHCONV=1
 SER="-s C101X36101815"
 PKG=io.github.ghostlock.dace
 OVR="$1"; TAG="${2:-hot}"
+# Execution domain for the payload.  "shizuku" (uid 2000, u:r:shell:s0) is the
+# only domain that ever produced a live root here; "app" is the app's OWN domain
+# and is the hard case, because that is what a real one-tap flow must use.
+ROUTE="${ROUTE:-shizuku}"
+case "$ROUTE" in shizuku|app) ;; *) echo "ROUTE must be shizuku|app (got '$ROUTE')" >&2; exit 2;; esac
 # GHOSTLOCK_CORE=3 IS LOAD-BEARING (measured 2026-10-19 21:00, shot c3b).
 #
 # It is in the RK of the one command line that produced a live root on this
@@ -80,6 +85,19 @@ while [ $n -lt 60 ]; do
 done
 [ "$B" = "$OLD" ] && { say "FATAL: never rebooted"; exit 1; }
 
+# The loop above can also simply RUN OUT (60 polls = 300 s) while the device is
+# still stuck: measured 2026-10-20 15:36-15:40, the watch sat on the boot
+# animation's second screen for ~15 min with sys.boot_completed empty, because
+# PAL could not load the `primary` audio HAL module (loadHwModule error -19)
+# and system_server waited on media.audio_policy forever.  Falling through here
+# would fire the exploit at a device with no framework at all.
+if [ "${C:-}" != "1" ]; then
+  say "FATAL: adb is back (boot_id changed to $B) but sys.boot_completed=${C:-<empty>} -- the device is NOT up."
+  say "       Stuck at the boot animation is a known state on this watch (PAL 'No audio mixer' retry loop)."
+  say "       Refusing to fire the exploit at a device with no framework."
+  exit 4
+fi
+
 if [ "$POSTBOOT_WAIT" -gt 0 ]; then
   say "== sitting idle ${POSTBOOT_WAIT}s after boot (Steve's hypothesis) =="
   sleep "$POSTBOOT_WAIT"
@@ -97,19 +115,29 @@ while [ $n -lt 10 ]; do
 done
 echo "enforce=$(adb $SER shell cat /sys/fs/selinux/enforce 2>/dev/null | tr -d '\r')"
 
-say "== transport =="
-# !!! GRANT SHELL FOR SHIZUKU !!!
-bash "$W/shizuku-start.sh" >/dev/null 2>&1; sleep 2
-adb $SER shell 'ps -A -o PID,USER,NAME 2>/dev/null|grep -i shizuku_server' | tr -d '\r'
+say "== transport (route=$ROUTE) =="
+if [ "$ROUTE" = shizuku ]; then
+  # !!! GRANT SHELL FOR SHIZUKU !!!
+  bash "$W/shizuku-start.sh" >/dev/null 2>&1; sleep 2
+  adb $SER shell 'ps -A -o PID,USER,NAME 2>/dev/null|grep -i shizuku_server' | tr -d '\r'
+else
+  echo "  (app domain: payload execs inside $PKG itself, no shizuku transport)"
+fi
+
+# Clear the kernel/framework ring buffer NOW: the payload PANICS the kernel, which
+# reboots the device, and logcat lives in RAM -- after a reboot the only thing
+# left is the new boot's window, which is exactly what we lost on shots a1/a2.
+# Must run before the reboot, i.e. while we still have the pre-panic device.
+adb $SER shell 'logcat -b all -c 2>/dev/null' >/dev/null 2>&1
 
 say "== fire (ovr=[$OVR]) =="
 adb $SER shell "am force-stop $PKG" >/dev/null 2>&1
 adb $SER shell "rm -f $LOG" >/dev/null 2>&1
 BOOT=$(adb $SER shell cat /proc/sys/kernel/random/boot_id | tr -d '\r')
 if [ -n "$OVR" ]; then
-  adb $SER shell "am start -n $PKG/.RunActivity --ez autorun true --es route shizuku --es runner_env '$OVR'" >/dev/null 2>&1
+  adb $SER shell "am start -n $PKG/.RunActivity --ez autorun true --es route $ROUTE --es runner_env '$OVR'" >/dev/null 2>&1
 else
-  adb $SER shell "am start -n $PKG/.RunActivity --ez autorun true --es route shizuku" >/dev/null 2>&1
+  adb $SER shell "am start -n $PKG/.RunActivity --ez autorun true --es route $ROUTE" >/dev/null 2>&1
 fi
 
 # DO NOT SLEEP THE SCREEN HERE (reverted 2026-10-19 21:20, shot c3c).
@@ -132,8 +160,27 @@ fi
 
 RES=timeout
 n=0
+# Stream the ring buffer to disk on EVERY poll.  The payload panics the kernel,
+# the device reboots, and logcat is RAM -- a single dump after the loop comes
+# back only from the NEW boot, which is why shots a1/a2 had empty app logs even
+# though the panic itself was captured.  Appending each poll keeps whatever was
+# printed before the panic.  (Cheap: one `logcat -d` per 5 s poll.)
+PRELOG="$W/rn-$TAG-pre.log"; : > "$PRELOG"
 while [ $n -lt 80 ]; do
   sleep 5; n=$((n+1))
+  adb $SER shell 'logcat -b all -d -v threadtime 2>/dev/null' | tr -d '\r' \
+    | grep -aiE "GhostLock|libghostlock|GL_|exploit|payload|avc:.*denied" >> "$PRELOG" 2>/dev/null
+  # ROUTE=app: the payload writes GHOSTLOCK_PAYLOAD_LOG into the app's OWN
+  # device-protected files dir (ExploitService.kt:544), which shell cannot open
+  # (EACCES) and /dev/socket/logdw is denied to the app domain outright
+  # (measured 2026-10-20 12:14: `run-as ... sh -c 'echo > /dev/socket/logdw'`
+  # -> "Permission denied"), so the logd mirror in patch 0006 cannot help.
+  # run-as CAN read it -- the app is debuggable.  Pull a growing copy every poll
+  # so the pre-panic content survives the reboot that destroys logcat.
+  if [ "$ROUTE" = app ]; then
+    adb $SER shell "run-as $PKG cat /data/user_de/0/$PKG/files/jailbreak/payload.log 2>/dev/null" \
+      | tr -d '\r' > "$W/rn-$TAG-pay.log"
+  fi
   ID=$(adb $SER shell 'su -c id 2>/dev/null' | tr -d '\r')
   if echo "$ID" | grep -q "u:r:magisk"; then RES=MAGISK; break; fi
   B2=$(adb $SER shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r')
@@ -145,7 +192,15 @@ say "RESULT=$RES after $((n*5))s id=[$ID]"
 echo "enforce=$(adb $SER shell cat /sys/fs/selinux/enforce 2>/dev/null|tr -d '\r') magiskd=$(adb $SER shell 'ps -A 2>/dev/null|grep -c magiskd'|tr -d '\r')"
 
 adb $SER shell "cat $LOG 2>/dev/null" | tr -d '\r' > "$W/rn-$TAG.log"
+# The app-domain branch (ROUTE=app) does NOT use /data/local/tmp for its
+# payload log -- ExploitService points GHOSTLOCK_PAYLOAD_LOG at the app's own
+# device-protected files dir, which shell cannot read.  So for that route the
+# evidence is the Kotlin-side logcat plus whatever the payload mirrored there.
 adb $SER shell 'logcat -d -s GhostLock 2>/dev/null' | tr -d '\r' > "$W/rn-$TAG-app.log"
+if [ "$ROUTE" = app ]; then
+  echo "== payload's OWN log (run-as, app files dir): $(wc -l < "$W/rn-$TAG-pay.log" 2>/dev/null || echo 0) lines"
+  tail -30 "$W/rn-$TAG-pay.log" 2>/dev/null
+fi
 
 # CRASH-SURVIVABLE LOG (added 2026-10-20 09:10).
 #
