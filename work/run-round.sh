@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# One app-domain round with a streaming log.  adb only installs/triggers and
-# reads the app's own output -- it never executes the payload.
-#   usage: run-round.sh <tag>        e.g. run-round.sh rn8
+# One round with a streaming log.
+#   usage: run-round.sh <tag> [route]      route = shizuku (default) | app
+# adb only installs/triggers and reads the app's own output -- it never executes
+# the payload.  SHELL-DOMAIN BYPASS TEST when route=shizuku.
 export MSYS_NO_PATHCONV=1
 set -u
 P=io.github.ghostlock.dace
-TAG="${1:?usage: run-round.sh <tag>}"
+TAG="${1:?usage: run-round.sh <tag> [shizuku|app]}"
+ROUTE="${2:-shizuku}"
 W="E:/Users/Documents/Agent Workspace/security-audit/work"
 LOG="$W/live-$TAG.log"
 : > "$LOG"
@@ -19,7 +21,7 @@ TT=$!
 sleep 3
 
 adb shell am force-stop "$P" >> "$LOG" 2>&1
-adb shell am start -n "$P/.RunActivity" --ez autorun true --es route app --ez dryrun false >> "$LOG" 2>&1
+adb shell am start -n "$P/.RunActivity" --ez autorun true --es route "$ROUTE" --ez dryrun false >> "$LOG" 2>&1
 
 for i in $(seq 1 60); do
   sleep 2
@@ -32,4 +34,4 @@ for i in $(seq 1 60); do
   echo "[$((i*2))s] boot=$B uptime=$U" >> "$LOG"
 done
 kill $LT $TT 2>/dev/null
-echo "=== $TAG done ==="
+echo "=== $TAG ($ROUTE) done ==="
