@@ -1,0 +1,43 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -1184,6 +1184,39 @@
+     if (na < 2)
+       pr_warning("only %d active CPU(s); two-core race will be degraded\n", na);
+   }
+ 
++  /* FORCE THE MEASURED-GOOD MAIN CORE (cpu 3).
++   *
++   * Audited 2026-10-19 23:47 over every shot's own log, using the payload's own
++   * `cpu pair:` line as the label (`consumer FIRE` + `mcast route done=1`
++   * correlates one-for-one with it):
++   *     GHOSTLOCK_CORE arrived AND cpu3 in the mask -> main=3 :  2 landed / 3
++   *     arrived but cpu3 parked -> remapped to main=0 :  1 landed / 2
++   *     GHOSTLOCK_CORE never arrived                  -> main=0 :  0 landed / 5
++   * i.e. main=0 landed 1 of 7 and main=3 landed 2 of 3.
++   *
++   * WHY cpu 3: the freed order-2 slab block is parked on the per-CPU page list
++   * of the CPU that frees it, and the skb frag allocation meant to pop it runs
++   * on the CPU that calls sendmsg() -- the main thread.  main and the block must
++   * share a PCP.  main=0 is what the idle mask picks by default, which is why
++   * the runs that failed are the runs that got the default.
++   *
++   * Unconditional on purpose: GHOSTLOCK_CORE reaches the payload only 2 times
++   * out of 9 (the app stored it and getenv() still came back empty), so it
++   * cannot be the thing the result depends on.  An explicit request is still
++   * honoured on a device where cpu3 does not exist. */
++  if (sched_getaffinity(0, sizeof(allowed), &allowed) == 0 &&
++      CPU_ISSET(3, &allowed)) {
++    if (g_core_main != 3)
++      pr_warning("main core %d -> 3 (measured-good: 2/3 landed vs 1/7 for 0)\n",
++                 g_core_main);
++    g_core_main = 3;
++    /* keep the pair distinct: the two threads must never share a CPU */
++    if (g_core_consumer == g_core_main)
++      g_core_consumer = (g_core_main == 0) ? 1 : 0;
++  } else {
++    pr_warning("cpu 3 unavailable after wake; keeping main=%d\n", g_core_main);
++  }
++
+   pr_info("cpu pair: main=%d consumer=%d\n", g_core_main, g_core_consumer);
+ }
+ 

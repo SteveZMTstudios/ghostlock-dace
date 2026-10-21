@@ -64,6 +64,8 @@ grep -q "lock override: fake_lock=%016zx (= %s + 0x330)" "$WORK/src/core/util.c"
   || { echo "   MISSING: patch 0003 (lock from leaked mm)" >&2; fail=1; }
 grep -q "task override: fake_task=%016zx" "$WORK/src/core/util.c" \
   || { echo "   MISSING: patch 0003 (task from owner pool)" >&2; fail=1; }
+grep -q "measured-good: 2/3 landed" "$WORK/src/core/main.c" \
+  || { echo "   MISSING: patch 0004 (force main core 3)" >&2; fail=1; }
 [ "$fail" = 0 ] || exit 1
 echo "   all present"
 
