@@ -85,6 +85,22 @@ while [ $n -lt 60 ]; do
 done
 [ "$B" = "$OLD" ] && { say "FATAL: never rebooted"; exit 1; }
 
+# POST-BOOT REINSTALL + VERIFY.
+#
+# Observed 2026-10-23 shot s8: the install above reported "Success", the clean
+# boot then left NO package record at all (`pm path` empty, `run-as` unknown
+# package, `am start` -> "Activity class does not exist"), and the fire step
+# below silently did nothing -- the whole shot was a no-op and we only found out
+# by checking the device afterwards.  A silent no-fire looks exactly like a
+# failed exploit, so make it impossible: re-install after the boot and abort
+# loudly if the package is still missing.
+APK="$W/GhostLockApp/app/build/outputs/apk/debug/app-debug.apk"
+adb $SER install -r "$APK" 2>&1 | tail -1
+if ! adb $SER shell pm path $PKG 2>/dev/null | tr -d '\r' | grep -q "^package:"; then
+  say "FATAL: $PKG missing after post-boot install -- aborting"; exit 4
+fi
+say "package present: $(adb $SER shell pm path $PKG | tr -d '\r')"
+
 # The loop above can also simply RUN OUT (60 polls = 300 s) while the device is
 # still stuck: measured 2026-10-20 15:36-15:40, the watch sat on the boot
 # animation's second screen for ~15 min with sys.boot_completed empty, because
