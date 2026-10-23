@@ -127,3 +127,9 @@ dace 上真成功样本（base1/base2/rev3）全是 shell 域；app 域最好 = 
   `Jailbreak.UPSTREAM_RUNNER/useUpstream/ensureUpstreamProfile`、
   `MainActivity` 的 `--ez use_upstream`、`ExploitService` 的上游分支与状态轮询分支。
 - 域差异若要处理，只能在 payload 内部按 `Seccomp==0` 跳过 W3，不得在 APK 层分叉。
+
+## 原则 0：取得任何进展必须在本地 git commit（2026-10-23 Steve 再次指出）
+
+每取得一次实质进展（新判据 / 新补丁 / 新的设备读数 / 新工具），**立刻**
+`git -C <workspace> add -A && git commit`。不要攒到最后，也不要用"还没收敛"当借口。
+判据：`git log --oneline -1` 的时间戳必须晚于最近一次设备开火或补丁生成。
