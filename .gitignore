@@ -61,3 +61,4 @@
 /work/upstr/*
 !/work/upstr/*.sh
 !/work/upstr/*.md
+!/work/upstr/*.log
