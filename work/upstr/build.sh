@@ -15,6 +15,11 @@ MAKE="${MAKE:-mingw32-make}"
   || { echo "FATAL: NDK $NDK 没有 API $API 的 clang wrapper" >&2; exit 1; }
 
 cd "$UP/src"
-NDK_ROOT="$NDK" "$MAKE" ghostlock API="$API"
+# 必须静态链接：dace 的**用户空间是 32 位**，盘上没有 /system/bin/linker64，
+# 动态链接的 aarch64 可执行文件会以 "No such file or directory" 失败（找不到解释器）。
+# 上游默认 LDFLAGS 是 `-fPIE -pie ... -static-libstdc++`，那仍然依赖 libc.so + linker64。
+LDFLAGS_OVERRIDE="-pthread -flto -static"
+rm -f "$UP/build/native/ghostlock"
+NDK_ROOT="$NDK" "$MAKE" ghostlock API="$API" LDFLAGS="$LDFLAGS_OVERRIDE"
 cp -f "$UP/build/native/ghostlock" "$ROOT/ghostlock-upstream"
 ls -l "$ROOT/ghostlock-upstream"
