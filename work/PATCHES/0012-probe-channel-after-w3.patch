@@ -1,0 +1,65 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -5880,7 +5880,13 @@ int run_exploit(int argc, char **argv) {
+     /* Chain succeeded: a root shell exists.  Restore SELinux RIGHT NOW, before
+      * anything else (handoff, W3, diagnostics) -- see the block comment on
+      * restore_selinux_through_root() for the 2026-10-02 hard-reset incident. */
+-    if (got_root) restore_selinux_through_root();
++    /* Patch 0012: do NOT restore the policy while W3 is still pending.
++     * In the app domain the child is not rooted yet at this point (its root
++     * payload is gated on seccomp being gone), and under enforcing a kernel-SID
++     * child cannot use the inherited fds nor bind its channel -- restoring here
++     * pre-empts the very window W3 needs.  The shell/runas flows have no
++     * seccomp, so their behaviour is unchanged. */
++    if (got_root && !process_has_seccomp()) restore_selinux_through_root();
+ 
+     /* PUBLISH ONLY WHAT WORKS.
+      *
+@@ -5890,7 +5896,7 @@ int run_exploit(int argc, char **argv) {
+      * gl_channel_probe for the AVC evidence: the shell domain is not granted
+      * sock_file write on shell_data_file, so this fails for a reason the tool
+      * can neither wait out nor repair from outside). */
+-    if (got_root) {
++    if (got_root && !process_has_seccomp()) {
+       /* Probe the FILE channel first: it is the shape that survives enforcing,
+        * and it answers in ~50 ms, whereas the socket probe below would wait out
+        * its whole timeout for a connect() the policy is going to refuse. */
+@@ -6077,6 +6083,38 @@ int run_exploit(int argc, char **argv) {
+   if (!seccomp_ok)
+     pr_warning("W3 seccomp bypass failed after 3 chain rounds; ksud late-load will likely stay blocked\n");
+ 
++  /* DEFERRED CHANNEL PROBE (patch 0012).
++   *
++   * The probe used to run right after W2 -- before W3 -- and in the app domain
++   * that is a guaranteed failure by construction: the child's root payload only
++   * starts once seccomp is gone (patch 0011), so at probe time nothing has
++   * bound glroot.sock yet, the probe waits out its timeout and the su shim that
++   * WOULD have worked is withdrawn.  Measured 2026-10-23 run a48:
++   *   NO root channel reachable (file channel rc=5, socket unreachable)
++   *   ... withdraw ... then "W3 mode-only: TIF_SECCOMP write skipped"
++   * i.e. the verdict was printed before the stage that makes it possible.
++   *
++   * So in the app domain the probe runs HERE, after W3 reported success, with a
++   * longer socket budget: the child has to finish child_root_payload() (magisk
++   * prep, then bind) and that is seconds, not microseconds. */
++  if (ever_rooted && seccomp_ok) {
++    int rc2 = -1;
++    for (int i = 0; i < 12; i++) {
++      rc2 = gl_file_client(g_home_dir, "id -u", 0);
++      if (rc2 == 0) break;
++      if (gl_channel_probe(g_sock_path, 5000) == 0) break;
++      usleep(500000);
++    }
++    if (rc2 == 0)
++      pr_success("root channel USABLE via the file channel (%s/.glreq -> .glout)\n",
++                 g_home_dir);
++    else if (gl_channel_probe(g_sock_path, 5000) == 0)
++      pr_success("root channel USABLE via %s (permissive window)\n", g_sock_path);
++    else
++      pr_warning("NO root channel reachable AFTER W3 (file channel rc=%d, socket "
++                 "unreachable); artefacts LEFT IN PLACE for inspection\n", rc2);
++  }
++
+   /* Pre-dispatch settle -- upstream dev: handoff.pre_dispatch_settle_ms = 2000.
+    * "Too short may dispatch before privilege/SELinux state settles"; upstream's
+    * own comment records that dispatching immediately made init exit during

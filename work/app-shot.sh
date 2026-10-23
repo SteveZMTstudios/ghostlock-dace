@@ -62,9 +62,18 @@ echo "uptime=$U enforce=$E runner_env=${ENV:-<none>}"
 # --- fire with the capture already running ----------------------------------
 adb logcat -c
 : > "$LOG"
+# RUNNER_ENV: ';'-separated K=V overrides merged ON TOP of the recipe
+# (Jailbreak.runnerEnv: recipe -> derived -> overrides).  RunActivity stores it
+# in prefs, so this is the only way to A/B a knob without rebuilding the app.
+RE_EXTRA=""
+if [ -n "${RUNNER_ENV:-}" ]; then
+  # single quotes so the DEVICE shell does not split on ';'
+  RE_EXTRA="--es runner_env '$RUNNER_ENV'"
+  echo "runner_env override: $RUNNER_ENV"
+fi
 ( sleep 5; adb shell "am force-stop $P"; \
-  adb shell "am start -n $P/.RunActivity --ez autorun true --es route app --ez dryrun false" >/dev/null 2>&1 ) &
-timeout 460 adb logcat -v time >> "$LOG" 2>&1
+  adb shell "am start -n $P/.RunActivity --ez autorun true --es route app --ez dryrun false $RE_EXTRA" >/dev/null 2>&1 ) &
+timeout "${CAPTURE_SECS:-460}" adb logcat -v time >> "$LOG" 2>&1
 echo "capture ended (lines=$(wc -l < "$LOG"))"
 
 # --- depth summary ----------------------------------------------------------
