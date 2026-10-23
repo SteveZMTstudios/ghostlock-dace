@@ -92,3 +92,35 @@ walk 落在有效期外  → 读到 tick/深调用留下的 0 或垃圾 → +0x1
    路由结束后打印。这个数决定 restamp 窗口该多长，也直接把"秒级延迟"钉成数字。
 
 **不要再做**：换 CPU 对、调 attempts、调 settle —— 它们都改不了"stamp 只能活到下一次内核进入"。
+
+---
+
+## 6. 结案（2026-10-24 03:2x）：`waiter->lock=0` 是 **restamp 自己写出来的**
+
+instrument（补丁 0017）把两个时刻量出来了：`go→ack` 与 `go→done`（纯用户态 `cntvct_el0`）。
+
+```
+r1  go_ack_us=4    restamps=1   Write 1 complete
+r2  go_ack_us=20   restamps=5   Write 1 complete
+r3  restamps=0 (GHOSTLOCK_MCAST_RESTAMP=0)      Write 1 complete
+```
+
+**消费者从 go 到 ack 只要 4–20 µs** —— 根本不是之前以为的"秒级/毫秒级"。
+而那 50000 轮 restamp 是**在 ack 之后继续**跑的（旧循环只认 `consumer_done_seq`），
+也就是**整个 PI walk 期间那条线程还在不停 `setsockopt()` 重写同一段栈**。
+每次 `setsockopt` 都是一次内核进入、把 264 字节分几步写回，中间存在
+`waiter->lock` 为 0 的瞬间 —— 这正是 `+0x1b0 / x27=0` 的来源。
+
+**修法（补丁 0018）**：看到 `consumer_release_ack == seq` 就**立刻 break**，停止 restamp。
+stamp 在 walk 期间不再被任何人写，只剩 tick 这一个潜在写者，而 walk 只有 µs 级。
+
+**实测（gl273 = 0001–0018，shell 域，`--w1-only`，三发）**：
+
+| 发 | restamp | go→ack | restamps | 结果 |
+|---|---|---|---|---|
+| r1 | 默认 | **4 µs** | 1 | `Write 1 complete` |
+| r2 | 默认 | **20 µs** | 5 | `Write 1 complete` |
+| r3 | **0**（完全不 restamp） | — | 0 | `Write 1 complete` |
+
+⇒ 三发全中、零崩溃。restamp 从"续命必需品"降级为"可有可无"：
+ack 之前的几微秒里它最多写 1–5 次，ack 之后一次都不写。
