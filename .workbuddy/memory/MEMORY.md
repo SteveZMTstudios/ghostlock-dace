@@ -179,3 +179,12 @@ dace 上真成功样本（base1/base2/rev3）全是 shell 域；app 域最好 = 
 - **判据（实测有健康基线）**：`cat /proc/self/attr/current`（好=`u:r:shell:s0`，坏=`Invalid argument`）、
   `setprop debug.xxx 1`（好=rc0，坏=rc1）。**`service.adb.tcp.port`/`persist.*`/`ctl.start`
   健康态也失败，不能当判据**；`checkreqprot` 前后都是 0，也不能当判据。
+
+## 手机（RMX6688）日志 = 上游形状基线（2026-10-23 重读，PHONE-upstream-reference-2026-10-13.log）
+
+- `attr=u:r:untrusted_app:s0` + `Seccomp=2`，**`perf task: … (66/256 votes)` 成功** ⇒ app 域不需要 shizuku。
+- `main=pselect`；W1 attempt 4/8 才 permissive；W2 attempt 1/10 → `child uid = 0` / `child is root!`。
+- **`W2b` 出现 0 次，`init_cred` 只出现 1 次（地址）** ⇒ collateral/第二跳/W2b 全是本 fork 的 mcast 产物。
+- W3 两笔 `TIF_SECCOMP` 与 `seccomp mode` 均 leaf=1 且都落 ⇒ "只能 MODE_ONLY" 同样是 mcast 产物。
+- 手表与手机的三处差异：pselect vs mcast；app 域 perf 可用 vs 被拒(SELinux perf_event + seccomp)；
+  W2 一次中 vs 需第二跳+W2b。
