@@ -70,3 +70,36 @@ cred pair never closed (cred=0 real=10096) -- refusing to commit credentials
 3. 若 0020 不行，third owner 候选只有"本进程新建且**当前阻塞在我们那把锁上**"的线程——
    这需要先弄清 `waiter_task` 被 stamp 进 waiter 后，walk 对它做了什么（读 `util.c:1700-1760`
    与 `set_route_owners` 的完整语义）。
+
+---
+
+## 五、04:5x 两个新事实（都会影响所有后续判断）
+
+### 1. survivable log 是**追加**的，必须按最后一次 `exploit start` 切段
+
+我先前拿 `grep '=== W'` 读全文件，把**上一发**的 `route owners slot0=init_task` 当成本发的结果，
+差点得出"补丁 0021 没生效"的错误结论。实际最后一发（app276）只走到 W1 就崩了。
+
+**纪律**：读 payload 日志一律
+`L=$(grep -an 'exploit start' <log> | tail -1 | cut -d: -f1); tail -n +$L <log>`
+
+### 2. W1 的 owner 是谁，取决于 **perf leak 能不能做**，而 leak 又取决于当时是不是 permissive
+
+```
+enforce=1（刚开机 / phase A）  → perf_event_open 被 SELinux 拒 → g_leaked_current=0
+                              → W1 的 slot0 回退 init_task
+                              → init_task 是"一次性"owner：再走一次就撞陈旧 waiter
+enforce=0（W1 已落地 / phase B）→ leak 成功（`perf task: … 888/1024 votes`）→ 每发都有新 owner
+```
+
+这解释了两件一直看着矛盾的事：
+- 为什么 app 两阶段流里 phase B 的 W2/W2b/W3 都能落（那时已经 permissive，leak 可用）；
+- 为什么单发全链（shell 域）时好时坏：W1 在 enforcing 下只能用 init_task，
+  **第一次通常能落，一旦要重试，第二次走的就是被自己污染过的 init_task ⇒ `+0x1b0` 对齐错**。
+
+### 3. 因此 next-action 变了
+
+不是先调 W2 的 owner（0021 仍待验证），而是：
+**W1 在 enforcing 下的 owner 只有 init_task，所以 W1 必须"一次成功或干净退出"**。
+`GHOSTLOCK_INIT_TASK_ONCE=1` 正是把这个"第二次必崩"变成"第二次直接拒绝"的开关——
+先用它把崩溃换成可控失败，再谈提高 W1 一次成功率。
