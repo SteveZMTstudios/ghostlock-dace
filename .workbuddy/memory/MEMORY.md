@@ -133,3 +133,27 @@ dace 上真成功样本（base1/base2/rev3）全是 shell 域；app 域最好 = 
 每取得一次实质进展（新判据 / 新补丁 / 新的设备读数 / 新工具），**立刻**
 `git -C <workspace> add -A && git commit`。不要攒到最后，也不要用"还没收敛"当借口。
 判据：`git log --oneline -1` 的时间戳必须晚于最近一次设备开火或补丁生成。
+
+## 故障判据与取证介质（2026-10-23 定型，跨分支复用）
+
+- **`selinux_state` 布局（设备自身 vmlinux 反汇编，不许再猜）**：
+  `enforcing`@0x0、`checkreqprot`@0x1、`initialized`@0x2（**按 bit0 判**）。
+  地址 `0xffffffc00ad240f8`（KIMAGE_TEXT_BASE + 0x02D240F8）。
+- **permissive 不是故障**：出厂即 permissive 的机器一切正常；本机 s6/s7 也在 `enforce=0`
+  下拿到 `u:r:magisk:s0`（需 sid↔context + transition 全通）。permissive 下 AVC 用**数字 sid**
+  工作（`ssid=1188 … permissive=1`），坏的是**转换**。判据只有 `initialized` bit0。
+- **`initialized=0` 的签名**：`pid2(kthreadd)→"kernel"` 成功、其余全 `EINVAL`；
+  dmesg 里 `security_sid_to_context_core: called before initial load_policy on unknown SID N`。
+  后果链：property_service 的 `getpidcon()` 失败 ⇒ 属性写统一打回 ⇒ system_server FATAL ⇒
+  zygote 按设计退出 ⇒ init 写不进 `init.svc.*`/`sys.powerctl` ⇒ **reboot 变空操作**；
+  新 inode 无 security xattr（`ls -Z` = `?`，持久级损坏）。
+- **`checkreqprot` 是 W1 落地值的用户态见证字节**（偏移 1，无需 root、不建 inode）：
+  W1 的 child-node 值字节1 恒奇 ⇒ 落地后应读 1；读 0 说明落地值不是它或被谁清过。
+  **W1 之后 100 ms 内读它**，0 就停手，别再往下 W2/W3。
+- **闸门的真实缺陷**：偶数页闸门验的是"准备出来的页面"，store 是 PI walk 走到的节点执行的；
+  两者不一致时闸门全绿、内存照样偶数。缺的是**落地值校验**。
+- **pstore 一律 `cat /sys/fs/pstore/dmesg-ramoops-N`，不要先 `ls`**（目录读被拒不代表文件读不到）。
+- **dmesg / logcat 都是环形缓冲，按分钟回绕**（本次 183 条被冲成 47 条）。
+  取证必须 `adb logcat -v time > PC` 与 `adb shell dmesg -w >> PC` **并行流式**，
+  事后 `-d` 抓基本取不到故障窗口。
+- **不许 SIGTERM 驱动进程**（它同时是 logcat 搬运工和 restore agent 的宿主）。
