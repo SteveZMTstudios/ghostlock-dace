@@ -14,23 +14,28 @@
 !/.gitignore
 
 # --- project memory (small, and it is the authoritative record) -------------
-!/.workbuddy
-/.workbuddy/*
-!/.workbuddy/memory
+# !/.workbuddy
+# /.workbuddy/*
+# !/.workbuddy/memory
 
 # --- ultragoal task records -------------------------------------------------
 !/ultragoal
 
 # --- work/ scripts and notes only ------------------------------------------
-!/work
-/work/*
-!/work/*.sh
-!/work/*.py
-!/work/*.md
-!/work/recipe
-!/work/PATCHES
+# FUCK U A MORON
+# !/work
+# /work/*
+# !/work/*.sh
+# !/work/*.py
+# !/work/*.md
+# !/work/recipe
+# !/work/PATCHES
+# Which son of a bitch—acting like a total fucking moron—decided to filter these out? 
+# This is the core of the work; what the hell is the point of keeping anything if you strip this out?! 
+# Which goddamn AI model added this idiotic entry?!
 
 # --- the two tool scripts that matter (not the 1 GB under work/tools) -------
-!/work/tools
-/work/tools/*
-!/work/tools/*.sh
+# !/work/tools
+# /work/tools/*
+# !/work/tools/*.sh
+# AND EVEN THIS

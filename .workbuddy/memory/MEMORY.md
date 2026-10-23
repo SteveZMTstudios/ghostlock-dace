@@ -157,3 +157,25 @@ dace 上真成功样本（base1/base2/rev3）全是 shell 域；app 域最好 = 
   取证必须 `adb logcat -v time > PC` 与 `adb shell dmesg -w >> PC` **并行流式**，
   事后 `-d` 抓基本取不到故障窗口。
 - **不许 SIGTERM 驱动进程**（它同时是 logcat 搬运工和 restore agent 的宿主）。
+
+## ★ W1 的落地值是 `target-8`，不是 `base+0x100`（2026-10-23，字节算术结案）
+
+- mcast 臂落到 `*(target)` 的是节点的 `__rb_parent_color` = **`target - 8`**。
+  闸门（`prepare_good_kernel_page` 的 byte2 奇偶）验的是 pselect 臂的 `fake_right`，
+  **两者不是同一个数** ⇒ 闸门对 mcast 完全无效（日志里它按规矩拒了 8 个偶数页，
+  放行的三页 byte2=0x73/0x9b/0x93 全奇，但落地的根本不是那个值）。
+- `selinux_state = ffffff8002d240f8` ⇒ 落地字 `ffffff8002d240f0` ⇒ 字节 `f0 40 d2 02 80 ff ff ff`
+  ⇒ enforcing(bit0 of f0)=0、checkreqprot(40)=0、**initialized(d2)=0（d2 恒偶数）**、policycap 垃圾。
+  **三个可读字节全中**。⇒ 只要 W1 走 mcast，`initialized` **每次都被清零，概率 100%**。
+- 现场指纹：`/proc/2/attr/current` → `kernel` 成功，`/proc/1|1042|self` → `EINVAL`；
+  dmesg `security_sid_to_context_core: called before initial load_policy on unknown SID N`。
+- 后果链：property_service 的 `getpidcon()` 拿不到调用方域 ⇒ **所有属性写入统一拒绝**
+  （不是"拒绝"，是问不出是谁）⇒ system_server 亮度属性写失败 → FATAL → SIGKILL → zygote 按设计退出
+  → init 写不进 `init.svc.*`/`sys.powerctl` ⇒ **adb reboot 变空操作，只能长按电源键**。
+- 唯一修复：`restore_selinux_through_root()` 脚本里的 **`load_policy`**（在链的最后）。
+  跑得到 root 的发次被它修回（s6/s7）；跑不到的，必须在几十秒内 reboot（reboot 此时还有效）。
+- 保留性破坏：污染窗口内新建的 inode **落盘无 xattr**，重启后 enforcing 下连 `ls -Z`/`unlink`
+  都被拒（实测 `/data/local/tmp/z1`）⇒ 必须用 root 跑一次 `restorecon -R`。
+- **判据（实测有健康基线）**：`cat /proc/self/attr/current`（好=`u:r:shell:s0`，坏=`Invalid argument`）、
+  `setprop debug.xxx 1`（好=rc0，坏=rc1）。**`service.adb.tcp.port`/`persist.*`/`ctl.start`
+  健康态也失败，不能当判据**；`checkreqprot` 前后都是 0，也不能当判据。
