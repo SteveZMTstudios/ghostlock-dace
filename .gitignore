@@ -39,3 +39,21 @@
 # /work/tools/*
 # !/work/tools/*.sh
 # AND EVEN THIS
+
+# --- RESTORED 2026-10-23 23:2x -------------------------------------------------
+# The whitelist above had been commented out, so `/*` swallowed every NEW file
+# under work/ -- silently.  The active patch chain (PATCHES/0001..0015), the
+# per-run diagnosis directory and every payload binary were being skipped by
+# `git add -A` with no error, i.e. "principle 0" (commit on every step) was
+# passing while committing nothing.  Re-include the human-readable record and
+# the scripts; keep the multi-GB firmware/kernel out (those are reproducible
+# from the images, and the payload binary is reproducible from PATCHES via
+# work/build_payload.sh).
+!/work
+/work/*
+!/work/*.sh
+!/work/*.py
+!/work/*.md
+!/work/recipe
+!/work/PATCHES
+!/work/diag-2026-10-23

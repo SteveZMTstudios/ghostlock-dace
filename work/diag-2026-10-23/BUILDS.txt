@@ -1,0 +1,12 @@
+124c407a34707474e291bb96bc2a661d *gl269
+ab0f4b2f7316e0a985243849d57289cb *gl268
+a61d942a3a6f8fa1eae209a35a8f7bfd *gl263
+
+gl269 = PATCHES 0001..0015 (0015 = W1 target -4)   ← 当前安装/验证过的版本
+gl268 = 0001..0014                                 ← 上一版（W1 落点未修）
+gl263 = 0001..0011                                 ← 早前可信基线
+
+二进制不入库（可由 work/build_payload.sh <tag> 从 PATCHES 复现）；
+这里只留 md5 供对账。判据仍以逐函数尺寸 + 行为指纹为准，不用 sha256 当身份判据。
+run_exploit 帧闸门（必须复现）：llvm-objdump -d --disassemble-symbols=run_exploit <bin>
+  | grep -m2 'sub  sp, sp, #'    →  #0x2000 + #0x580 = 0x2580
