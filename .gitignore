@@ -58,3 +58,6 @@
 !/work/PATCHES
 !/work/diag-2026-10-23
 !/work/upstr
+/work/upstr/*
+!/work/upstr/*.sh
+!/work/upstr/*.md
