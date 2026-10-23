@@ -1,0 +1,60 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -1888,6 +1888,21 @@
+   return best;
+ }
+ 
++/* Port inventions, both upstream-absent (upstream's child only loops and answers
++ * getuid(); its backend writes cred ONCE and demands uid==0).
++ *
++ * GHOSTLOCK_CHILD_AUTOROOT=0: the 1 s tick calls child_root_payload() the moment
++ * gl_is_privileged() turns true, abandoning the command loop -- the parent's 'C'
++ * uid probe 3 s later then goes unanswered and verify_w2_stage() reports failure
++ * no matter what the swap did.
++ *
++ * GHOSTLOCK_REQUIRE_GID0=0 (P3, memory 2026-10-09 sec.24.4): the normalise block
++ * insists on gid==0, but every syscall that can set it (setresgid/setgroups and
++ * the setregid/setgid/setfsgid fallbacks) is trapped by the app-domain seccomp
++ * filter, so the demand can never be met there.  Upstream never normalises. */
++static int g_child_autoroot = 1;
++static int g_require_gid0 = 1;
++
+ struct child_pipes { int task_r, task_w, cmd_r, cmd_w, uid_r, uid_w; };
+ 
+ /* rooted exits kfree the static init_cred (w2 stores it with no
+@@ -3020,7 +3035,7 @@
+    * /data/local/tmp/su was a socket with no working shell behind it.
+    * We hold CAP_SETUID/CAP_SETGID, so setresuid()/setresgid() fix it with no
+    * further kernel write. */
+-  if (getuid() != 0 || getgid() != 0) {
++  if (getuid() != 0 || (g_require_gid0 && getgid() != 0)) {
+     /* setresgid is trapped by the app-domain seccomp filter (see the handler
+      * above); setresuid is allowed.  Install tolerance first, then normalise. */
+     gl_install_sigsys_tolerance();
+@@ -3445,7 +3460,7 @@
+       }
+     }
+   }
+-  if (gl_is_privileged()) child_root_payload();  /* never returns on success */
++  if (g_child_autoroot && gl_is_privileged()) child_root_payload();  /* never returns on success */
+   if (--g_oracle_ticks <= 0) _exit(99);
+   alarm(1);
+ }
+@@ -3467,6 +3482,17 @@
+     const char *e = getenv("GHOSTLOCK_CHILD_EXIT_SECS");
+     int secs = (e && *e) ? atoi(e) : 0;
+     g_tick_log = getenv("GHOSTLOCK_TICK_LOG") != NULL;
++    {
++      const char *ar = getenv("GHOSTLOCK_CHILD_AUTOROOT");
++      const char *rg = getenv("GHOSTLOCK_REQUIRE_GID0");
++      g_child_autoroot = !(ar && *ar && strcmp(ar, "0") == 0);
++      g_require_gid0   = !(rg && *rg && strcmp(rg, "0") == 0);
++      if (!g_child_autoroot)
++        pr_warning("child autoroot disabled: the child stays in the command loop "
++                   "so the parent's uid probe is answered\n");
++      if (!g_require_gid0)
++        pr_warning("gid requirement dropped (P3): uid==0 alone is accepted\n");
++    }
+     if (secs > 0 && secs <= 300) {
+       g_oracle_ticks = secs;
+       /* SA_RESTART matters: without it the sampling alarm interrupts the
