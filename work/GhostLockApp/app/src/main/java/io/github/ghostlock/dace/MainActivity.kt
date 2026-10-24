@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -90,6 +91,10 @@ class MainActivity : ComponentActivity() {
         refresh()
 
         setContent {
+            // Non-null while the run is BLOCKED on Shizuku being unusable.  Which
+            // status it holds decides both the wording and the button: install
+            // (hand off to the phone browser), start the server, or grant.
+            var shizukuGate by remember { mutableStateOf<ShizukuStatus?>(null) }
             WearMainScreen(
                 onRunNow = {
                     // The PRIMARY entry is the shell branch (Shizuku).
@@ -100,8 +105,19 @@ class MainActivity : ComponentActivity() {
                     // WRITE_SECURE_SETTINGS) is bypassed.  Measured on this unit
                     // the two branches run the same elf with an identical
                     // `build config` / `startup context` line.
-                    runViaShizuku(dryRun)
-                    openRunActivity()
+                    //
+                    // NEVER fail silently.  status() is false in three different
+                    // situations -- manager not installed, server not running,
+                    // permission not granted -- and each needs a different next
+                    // step, so gate the run and put the right dialog up.
+                    val st = ShizukuJailbreak.status(this)
+                    if (st == ShizukuStatus.READY) {
+                        runViaShizuku(dryRun)
+                        openRunActivity()
+                    } else {
+                        log("route=shizuku blocked: status=$st")
+                        shizukuGate = st
+                    }
                 },
                 onArmAndReboot = { armAndReboot() },
                 onDisarm = {
@@ -159,6 +175,32 @@ class MainActivity : ComponentActivity() {
                 shizukuLabel = shizukuLabel,
                 getBundleLabel = { bundlestr?.let { MagiskBundles.label(it) } ?: "默认" }
             )
+            shizukuGate?.let { st ->
+                ShizukuGateDialog(
+                    status = st,
+                    onDismiss = { shizukuGate = null },
+                    onPrimary = {
+                        when (st) {
+                            // No manager on the watch -> hand off to the phone's
+                            // browser, which is the only place the APK is useful.
+                            ShizukuStatus.NOT_INSTALLED ->
+                                ShizukuJailbreak.openDownloadPage(this)
+                            else -> ShizukuJailbreak.openManager(this)
+                        }
+                        shizukuGate = null
+                    },
+                    onRecheck = {
+                        val now = ShizukuJailbreak.status(this)
+                        if (now == ShizukuStatus.READY) {
+                            shizukuGate = null
+                            runViaShizuku(dryRun)
+                            openRunActivity()
+                        } else {
+                            shizukuGate = now
+                        }
+                    }
+                )
+            }
         }
 
         handleIntentExtras(intent?.extras)
@@ -972,4 +1014,90 @@ private fun PrefToggleChip(
         toggleControl = { Switch(checked = checked) },
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/**
+ * The gate in front of the jailbreak button.
+ *
+ * The button used to call ShizukuJailbreak.launch() unconditionally, and launch()
+ * returns false (silently, one log line) whenever Shizuku is not usable.  From
+ * the user's side that is a dead button: nothing happens, no reason is given, and
+ * there is no way forward.  This dialog replaces that with the one action that
+ * actually resolves each state.
+ *
+ * On Wear OS an ACTION_VIEW with no browser present is handed off to the paired
+ * phone, so "download Shizuku" opens the page in the PHONE's browser -- which is
+ * where an APK can actually be installed and where the wireless-debugging
+ * instructions are usable.
+ */
+@Composable
+private fun ShizukuGateDialog(
+    status: ShizukuStatus,
+    onDismiss: () -> Unit,
+    onPrimary: () -> Unit,
+    onRecheck: () -> Unit,
+) {
+    val title = when (status) {
+        ShizukuStatus.NOT_INSTALLED -> "Shizuku 未安装"
+        ShizukuStatus.NOT_RUNNING -> "Shizuku 未运行"
+        ShizukuStatus.PERMISSION_REQUIRED -> "Shizuku 需要授权"
+        ShizukuStatus.READY -> "Shizuku 就绪"
+    }
+    val body = when (status) {
+        ShizukuStatus.NOT_INSTALLED ->
+            "越狱走 Shizuku（shell 域），手表上装不了它。点「去下载」会在手机上打开下载页；" +
+                "装好后在手机 Shizuku 里用「无线调试」启动服务，再回来点重试。"
+        ShizukuStatus.NOT_RUNNING ->
+            "Shizuku 已安装但服务没在跑。点「打开 Shizuku」，在应用里启动服务" +
+                "（无线调试或 root），然后回来点重试。"
+        ShizukuStatus.PERMISSION_REQUIRED ->
+            "Shizuku 在跑，但本应用还没被授权。点「打开 Shizuku」，在弹出的授权框里允许，再回来点重试。"
+        ShizukuStatus.READY -> ""
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .background(Color.Black)
+                .padding(10.dp)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(
+                text = body,
+                modifier = Modifier.fillMaxWidth(),
+                fontSize = 12.sp,
+                color = Color(0xFFCCCCCC),
+            )
+            Chip(
+                onClick = onPrimary,
+                label = {
+                    Text(
+                        if (status == ShizukuStatus.NOT_INSTALLED) "去下载"
+                        else "打开 Shizuku",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                colors = ChipDefaults.chipColors(backgroundColor = Color(0xFF1976D2)),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Chip(
+                    onClick = onRecheck,
+                    label = { Text("重试", fontSize = 12.sp) },
+                    modifier = Modifier.weight(1f),
+                )
+                Chip(
+                    onClick = onDismiss,
+                    label = { Text("取消", fontSize = 12.sp) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
 }

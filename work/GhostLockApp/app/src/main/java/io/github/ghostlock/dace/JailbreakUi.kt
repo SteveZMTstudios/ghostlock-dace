@@ -91,10 +91,33 @@ data class JailbreakUiState(
 
 object JailbreakState {
     private const val TAG = "GhostLock"
-    private const val POLL_MS = 700L
+
+    /**
+     * Poll period.  Was 700 ms; measured on this unit, the main screen showed
+     * 95th-percentile frames of 2150 ms (dumpsys gfxinfo, 31 frames, 35% janky)
+     * because every tick that produced a different state re-composed the whole
+     * 400-line WearMainContent.  Nothing on this screen changes faster than a
+     * human can read, so 1500 ms is still responsive and halves the work.
+     */
+    private const val POLL_MS = 1500L
     private const val TAIL = 200
-    /** Ask the channel for a LIVE answer every N polls (~7 s at 700 ms). */
+    /** Ask the channel for a LIVE answer every N polls (~15 s at 1500 ms). */
     private const val LIVE_EVERY = 10L
+
+    /**
+     * payload.log cache.
+     *
+     * read() used to run logFile.readLines() on EVERY tick.  Once a run starts,
+     * that file grows to hundreds of KB, and readLines() allocates a String per
+     * line and then the StateFlow comparison walks all 200 tail lines again --
+     * every 700 ms, on a watch, next to a Compose tree that re-composes when the
+     * result differs.  Keyed on (path, size, mtime), which is exact here: this
+     * file is append-only, so identical size AND mtime means identical content.
+     */
+    private var logCachePath: String? = null
+    private var logCacheSize = -1L
+    private var logCacheMtime = -1L
+    private var logCacheLines: List<String> = emptyList()
 
     /**
      * Every token that means "the run has stopped".  "ready" (Shizuku path) and
@@ -171,8 +194,22 @@ object JailbreakState {
         }.getOrDefault(emptyMap())
 
         val logFile = runCatching { ExploitService.payloadLogFile(ctx) }.getOrNull()
+        // Cached: see logCache* above.  A miss costs one readLines(); a hit costs
+        // two stat() calls, which is what makes this run every 1.5 s affordable.
         val all = runCatching {
-            if (logFile != null && logFile.exists()) logFile.readLines() else emptyList()
+            if (logFile != null && logFile.exists()) {
+                val size = logFile.length()
+                val mtime = logFile.lastModified()
+                if (logFile.path != logCachePath || size != logCacheSize || mtime != logCacheMtime) {
+                    logCacheLines = logFile.readLines()
+                    logCachePath = logFile.path
+                    logCacheSize = size
+                    logCacheMtime = mtime
+                }
+                logCacheLines
+            } else {
+                emptyList()
+            }
         }.getOrDefault(emptyList())
 
         val stage = status["stage"] ?: Jailbreak.stage(ctx)

@@ -15,10 +15,18 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // Both ABIs: the app's own JNI shim is 32-bit-safe, and the 64-bit
-        // runner is packaged under BOTH abi dirs so it is always extracted.
+        // armeabi-v7a ONLY.
+        //
+        // This used to list both ABIs so the 64-bit runner "is always extracted"
+        // regardless of the device's primary ABI.  That premise is wrong for this
+        // unit: `getprop ro.product.cpu.abilist` is `armeabi-v7a,armeabi` -- there
+        // is no 64-bit userspace at all -- so PackageManager only ever extracts
+        // lib/armeabi-v7a/ and the 2.5 MB arm64 copy (plus its libmagica) is dead
+        // weight in every install.  The runner itself is a 64-bit static ELF, which
+        // is fine: it is exec()d by the kernel, not dlopen()d, and the kernel is
+        // arm64 even though the framework is 32-bit.
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += listOf("armeabi-v7a")
         }
     }
 
@@ -31,7 +39,14 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 is what removes the 26.5 MB of dex.  It is only enabled for
+            // release: the debug build stays unminified so a crash is readable
+            // and the run log keeps real class names.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Signed with the debug key on purpose -- this PoC never goes to
+            // Play, and an unsigned release APK cannot be installed at all.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -83,13 +98,10 @@ dependencies {
 
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.tooling.preview)
-  implementation(libs.androidx.compose.material3)
-  implementation("androidx.compose.material:material-icons-core")
   debugImplementation(libs.androidx.compose.ui.tooling)
 
   // Wear OS Compose
   implementation(libs.androidx.wear.compose.material)
-  implementation(libs.androidx.wear.compose.material3)
   implementation(libs.androidx.wear.compose.foundation)
 
   // Magica's capability trick: permissive -> uid 0, in memory only.

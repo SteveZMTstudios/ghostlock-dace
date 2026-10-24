@@ -82,6 +82,14 @@ object MagiskBundles {
         "io.github.huskydg.magisk",
     )
 
+    /**
+     * Anything at or below this versionCode is Magisk's stub placeholder, not a
+     * manager.  Real releases use <major><minor><patch> (30.7 -> 30700); the stub
+     * reports 1.  The gap is three orders of magnitude, so a threshold of 100 is
+     * safe for every fork in [MAGISK_PKGS] and cannot reject a real manager.
+     */
+    private const val STUB_MAX_VERSION_CODE = 100
+
     /** Short names for a 466px round screen; the full package goes to the log. */
     private val FRIENDLY = mapOf(
         "com.topjohnwu.magisk" to "Magisk",
@@ -98,17 +106,68 @@ object MagiskBundles {
     fun isAppSource(id: String) = id.startsWith(APP_PREFIX)
     fun appPkg(id: String) = id.removePrefix(APP_PREFIX)
 
-    /** The installed Magisk manager, or null. Needs <queries> on API 30+. */
+    /**
+     * The installed Magisk manager, or null. Needs <queries> on API 30+.
+     *
+     * MUST reject the STUB.  Magisk ships a 70 KB placeholder APK -- the one
+     * magiskd installs when the real manager is missing, and the same file
+     * boot_patch.sh embeds into the ramdisk as stub.xz -- and it uses the SAME
+     * package name as the real manager.  Package presence alone therefore cannot
+     * tell them apart, and accepting the stub is worse than finding nothing: the
+     * handoff would then believe it has "the Magisk already on the device" while
+     * that APK contains no magisk binary, no magiskpolicy and no magiskinit,
+     * only a download prompt.
+     *
+     * Measured on this unit 2026-10-25: the only magisk package installed is
+     * /data/app/.../com.topjohnwu.magisk-.../base.apk at 70013 bytes -- exactly
+     * the size of assets/magisk/30.7-armeabi-v7a/files/stub.apk -- reporting
+     * versionCode=1 / versionName=1.0.  A real Magisk 30.7 reports 30700.
+     */
     fun installedMagisk(ctx: Context): String? {
         for (p in MAGISK_PKGS) {
             try {
-                ctx.packageManager.getPackageInfo(p, 0)
+                val pi = ctx.packageManager.getPackageInfo(p, 0)
+                @Suppress("DEPRECATION")
+                val vc = pi.versionCode
+                if (vc <= STUB_MAX_VERSION_CODE) {
+                    Log.w(
+                        TAG,
+                        "ignoring Magisk stub: $p versionCode=$vc " +
+                            "(a real manager reports ~30700; the stub reports 1, " +
+                            "and it carries no magisk binary)"
+                    )
+                    continue
+                }
+                Log.i(TAG, "installed Magisk manager: $p versionCode=$vc")
                 return p
             } catch (_: Throwable) {
                 // not installed / not visible -- try the next name
             }
         }
         return null
+    }
+
+    /**
+     * Diagnostic view of every magisk package this app can see, with the verdict.
+     * Used by the self-check button so "why is it not using my Magisk" never has
+     * to be guessed again.
+     */
+    fun magiskReport(ctx: Context): String {
+        val sb = StringBuilder()
+        for (p in MAGISK_PKGS) {
+            sb.append(p).append(": ")
+            try {
+                val pi = ctx.packageManager.getPackageInfo(p, 0)
+                @Suppress("DEPRECATION")
+                val vc = pi.versionCode
+                sb.append("versionCode=").append(vc)
+                    .append(if (vc <= STUB_MAX_VERSION_CODE) " STUB(rejected)" else " OK")
+            } catch (_: Throwable) {
+                sb.append("not installed")
+            }
+            sb.append('\n')
+        }
+        return sb.toString().trimEnd()
     }
 
     /** Bundles already unpacked on the device. */

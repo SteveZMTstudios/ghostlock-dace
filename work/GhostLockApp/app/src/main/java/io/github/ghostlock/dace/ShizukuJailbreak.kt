@@ -1,7 +1,9 @@
 package io.github.ghostlock.dace
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Process
 import android.util.Log
 import io.github.ghostlock.dace.shizuku.ShizukuRunner
@@ -422,10 +424,61 @@ object ShizukuJailbreak {
         }
     }.getOrDefault(ShizukuStatus.NOT_RUNNING)
 
+    /**
+     * True when the Shizuku manager APK is installed.
+     *
+     * [status] cannot answer this on its own: Shizuku.pingBinder() returns false
+     * both when the server is stopped AND when the manager is not installed at
+     * all, and those two need completely different UI (open the app vs. go and
+     * install it).
+     */
+    fun isInstalled(ctx: Context): Boolean = runCatching {
+        ctx.packageManager.getPackageInfo(ShizukuRunner.SHIZUKU_PKG, 0)
+        true
+    }.getOrDefault(false)
+
+    /** [status] with the install check folded in, for the UI. */
+    fun status(ctx: Context): ShizukuStatus =
+        if (!isInstalled(ctx)) ShizukuStatus.NOT_INSTALLED else status()
+
+    /**
+     * Bring the Shizuku manager to the foreground so the user can start its
+     * server (or grant the permission).  Returns false when there is nothing to
+     * open, which is the NOT_INSTALLED case.
+     */
+    fun openManager(ctx: Context): Boolean = runCatching {
+        val i = ctx.packageManager.getLaunchIntentForPackage(ShizukuRunner.SHIZUKU_PKG)
+            ?: return false
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(i)
+        Log.i(TAG, "opened the Shizuku manager")
+        true
+    }.getOrDefault(false)
+
+    /** Where to send a user whose watch has no Shizuku at all. */
+    const val DOWNLOAD_URL = "https://shizuku.rikka.app/"
+
+    /**
+     * Open the Shizuku download page.
+     *
+     * On Wear OS an ACTION_VIEW intent with no browser on the watch is handed off
+     * to the paired phone, which is exactly what is wanted here: the user cannot
+     * meaningfully install an APK on a watch, and the download page carries the
+     * APK plus the "start via wireless debugging" instructions the phone needs.
+     */
+    fun openDownloadPage(ctx: Context): Boolean = runCatching {
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse(DOWNLOAD_URL))
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(i)
+        Log.i(TAG, "opened $DOWNLOAD_URL (handoff to the phone browser)")
+        true
+    }.getOrDefault(false)
+
     fun label(): String = when (status()) {
         ShizukuStatus.READY -> "Shizuku: 就绪 (shell)"
         ShizukuStatus.PERMISSION_REQUIRED -> "Shizuku: 需授权"
         ShizukuStatus.NOT_RUNNING -> "Shizuku: 未运行"
+        ShizukuStatus.NOT_INSTALLED -> "Shizuku: 未安装"
     }
 
     /** Ask the manager; harmless (and a no-op) when the server is not running. */

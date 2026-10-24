@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
 /** What the UI needs to know before it can press Run. */
-enum class ShizukuStatus { NOT_RUNNING, PERMISSION_REQUIRED, READY }
+enum class ShizukuStatus { NOT_INSTALLED, NOT_RUNNING, PERMISSION_REQUIRED, READY }
 
 /**
  * App side of the Shizuku path: bind a UserService, hand it the command line,
