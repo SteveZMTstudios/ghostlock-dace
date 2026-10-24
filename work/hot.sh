@@ -198,10 +198,33 @@ while [ $n -lt 80 ]; do
     # run-as fails until boot_completed, so a plain '>' overwrite truncates the
     # evidence we already have -- that is how app278/290 reported "0 lines"
     # while the real log sat on the device all along.
+    #
+    # ALSO accumulate incrementally into rn-$TAG-pay.acc.log.  The payload's
+    # gl_log_write() is open(O_APPEND)->write->close with NO fsync, so a kernel
+    # panic loses whatever is still a dirty page in the page cache.  app298 kept
+    # only 58 lines ending at '[settle] +70.0s' while the panic was at boot
+    # 389 s -- about 110 s of W1/W2 evidence (owner pool size, whether the
+    # "owner pool exhausted ... rebuilding" branch fired, the whole route
+    # sequence) went with it.  Reading the growing file on every poll and
+    # appending only the NEW tail keeps whatever was visible at any point, even
+    # when the final pull comes back empty.
+    PAYACC="$W/rn-$TAG-pay.acc.log"
+    PZSZ=${PZSZ:-0}
     TMP="$W/rn-$TAG-pay.tmp"
     adb $SER shell "run-as $PKG cat /data/user_de/0/$PKG/files/jailbreak/payload.log 2>/dev/null" \
       | tr -d '\r' > "$TMP"
-    if [ -s "$TMP" ]; then mv "$TMP" "$W/rn-$TAG-pay.log"; else rm -f "$TMP"; fi
+    NSZ=$(stat -c %s "$TMP" 2>/dev/null || echo 0)
+    if [ "$NSZ" -gt 0 ]; then
+      if [ "$NSZ" -ge "$PZSZ" ]; then
+        tail -c +$((PZSZ + 1)) "$TMP" >> "$PAYACC" 2>/dev/null
+      else
+        : > "$PAYACC"      # shrank => the payload truncated it, i.e. a new run
+      fi
+      PZSZ=$NSZ
+      mv "$TMP" "$W/rn-$TAG-pay.log"
+    else
+      rm -f "$TMP"
+    fi
   fi
   ID=$(adb $SER shell 'su -c id 2>/dev/null' | tr -d '\r')
   if echo "$ID" | grep -q "u:r:magisk"; then RES=MAGISK; break; fi
@@ -220,7 +243,16 @@ adb $SER shell "cat $LOG 2>/dev/null" | tr -d '\r' > "$W/rn-$TAG.log"
 # evidence is the Kotlin-side logcat plus whatever the payload mirrored there.
 adb $SER shell 'logcat -d -s GhostLock 2>/dev/null' | tr -d '\r' > "$W/rn-$TAG-app.log"
 if [ "$ROUTE" = app ]; then
-  echo "== payload's OWN log (run-as, app files dir): $(wc -l < "$W/rn-$TAG-pay.log" 2>/dev/null || echo 0) lines"
+  # The accumulated copy is the survivor: it holds every tail we ever saw, so it
+  # is >= the last snapshot whenever the payload managed to write anything after
+  # that snapshot.  Prefer it when it is at least as large.
+  ACC="$W/rn-$TAG-pay.acc.log"
+  if [ -s "$ACC" ]; then
+    ACCSZ=$(stat -c %s "$ACC" 2>/dev/null || echo 0)
+    SNAPSZ=$(stat -c %s "$W/rn-$TAG-pay.log" 2>/dev/null || echo 0)
+    if [ "$ACCSZ" -ge "$SNAPSZ" ]; then cp "$ACC" "$W/rn-$TAG-pay.log"; fi
+  fi
+  echo "== payload's OWN log (run-as, app files dir): $(wc -l < "$W/rn-$TAG-pay.log" 2>/dev/null || echo 0) lines (accumulated $(wc -l < "$ACC" 2>/dev/null || echo 0))"
   tail -30 "$W/rn-$TAG-pay.log" 2>/dev/null
 fi
 
