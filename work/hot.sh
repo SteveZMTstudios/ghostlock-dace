@@ -185,7 +185,7 @@ PRELOG="$W/rn-$TAG-pre.log"; : > "$PRELOG"
 while [ $n -lt 80 ]; do
   sleep 5; n=$((n+1))
   adb $SER shell 'logcat -b all -d -v threadtime 2>/dev/null' | tr -d '\r' \
-    | grep -aiE "GhostLock|libghostlock|GL_|exploit|payload|avc:.*denied" >> "$PRELOG" 2>/dev/null
+    | grep -aiE "GhostLock|libghostlock|GL_|exploit|payload|avc:.*denied|lmkd|lowmemory|lowmem|oom_score|am_kill|am_meminfo|ActivityManager.*(kill|died|LOW)|Kill '|Scheduling restart|zygote.*(exit|died)|system_server.*(died|FATAL)" >> "$PRELOG" 2>/dev/null
   # ROUTE=app: the payload writes GHOSTLOCK_PAYLOAD_LOG into the app's OWN
   # device-protected files dir (ExploitService.kt:544), which shell cannot open
   # (EACCES) and /dev/socket/logdw is denied to the app domain outright
