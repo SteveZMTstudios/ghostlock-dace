@@ -572,3 +572,82 @@ app 域最好 = `doors open`，`magisk:s0` 计数 0"——我今天读 recipe �
 - 接受 Shizuku 作为 app 的 root 通道（gl268 在 shell 域 3-0，工程现成）；
 - 继续在 uid/label 上做内核级深挖（无已知语义路径，前景不明）；
 - 收在此处，把今天的排除清单当作基线。
+
+---
+
+# 2026-10-25 01:1x ★★★ app298：关掉票数门后崩点第三次迁移，且 oops 指出"waiter->lock 是垃圾"
+
+## 起因：app293 的池只有 3 个，撞上 `walk_seq + 2 > g_owner_count` 的重建
+
+`main.c:882`：
+
+```c
+if (g_owner_count >= 2 && g_walk_seq + 2 > g_owner_count) {
+  pr_info("owner pool exhausted (walk_seq=%d of %d) -- rebuilding ...");
+  gl_build_owner_pool();      /* ← 这一次重建本身就是一次新的 CVE 触发 */
+}
+```
+
+- app293（池 3、walk_seq=2）：`4 > 3` ⇒ 重建 ⇒ 崩。
+- res287（池 7、walk_seq=2）：`4 > 7` false ⇒ **从未重建** ⇒ 成功。
+
+而池为什么只有 3：W2 前 6 次 leak 里 86/74/91 votes 被补丁 0026 的票数门（默认 256）拒掉。
+⇒ 单变量：`GHOSTLOCK_LEAK_MIN_VOTES=0`（`thr > 0` 才是门，日志也提示 `=0 disables`）。
+
+## 结果：崩点又变了（决定性）
+
+```
+pc : rb_erase+0x24/0x334
+lr : rt_mutex_adjust_prio_chain+0x5a4/0x14c0
+Call trace:
+  rb_erase+0x24
+  rt_mutex_adjust_pi+0x174
+  __sched_setscheduler+0xdf8/0x1144
+  __do_sys_sched_setattr+0x244/0x3c8     ← 我们自己的线程调 sched_setattr
+Unable to handle ... at 00090021f8e10119 / FSC=0x04 level 0 translation fault
+x26: ffffff8049f49200   ← 被 adjust 的真实 task（slab，物理 ~1.24 GB）
+x0 : ffffffc024f1bb18   ← rb_erase 的 node，在内核栈（rt_waiter）
+x1 : ffffff8002897b38   ← rb_erase 的 root = &lock->waiters ⇒ lock = x27
+x27: ffffff8002897b30   ← 物理 42.6 MB = __exittext_end + 0x2d57c，既非 task 也非锁
+x9 = x10 = 8b090021f8e10109  ← node->rb_left 是垃圾
+```
+
+`rb_erase` 反汇编（`work/fw/vmlinux.elf`，`rb_erase=ffffffc008a45748`）逐条对上：
+
+```
++0x4c  ldp  x8, x9, [x0, #0x8]   ; x8=node->rb_right, x9=node->rb_left
++0x58  ldr  x10, [x8, #0x10]
++0x6c  ldr  x10, [x10, #0x10]    ; <-- Code 里的 (f940094a)，崩在这里
+```
+
+## 判读
+
+1. **崩点家族第三次迁移**：`+0x1b0`(x27=0) / `+0x1364`(BUG_ON) / **`rb_erase+0x24`(erase 坏节点)**。
+   说明 `LEAK_MIN_VOTES=0` 确实改变了行为，不是无效改动。
+2. **触发者是我们自己的 `sched_setattr`**（`__do_sys_sched_setattr`），不是外来的 sched 操作
+   —— 与 `+0x1b0` 那次（`__sched_setscheduler → rt_mutex_adjust_pi`）同一入口。
+3. **`rt_mutex_adjust_pi` 处理的是一个真实 task**（`ffffff8049f49200`，slab 上），
+   而它的 `pi_blocked_on` 指向内核栈上的 rt_waiter，该 waiter 的 `lock` 字段
+   **是 `ffffff8002897b30`（内核映像尾部垃圾），不是我们的 fake_lock**
+   （我们的 fake_lock 形如 `ffffff80<leaked mm>+0x330`）。
+   ⇒ 这是 memory 里记的 `+0x1b0` 家族（"`waiter->lock` 被清零/改写，盖章线程被抢占"）
+   的第三种取值：0 → 别人的锁 → 内核映像垃圾。
+4. **因此本次不是"锁选错了"，而是"我们盖的章在 walk 读到之前就被改了"**。
+   `MCAST_RESTAMP` 修不了（memory 2026-10-21 已结案）。
+
+## 本次没拿到的判据（取证缺陷，必须先修）
+
+`payload.log` 只有 58 行、止于 `[settle] +70.0s`，而 panic 在 boot 389 s
+（`settle` 的 cap 180 s + W1/W2 约 20 s，时间对得上）。
+`gl_log_write()` 是 `open(O_APPEND)→write→close`，**无 fsync** ⇒ panic 时 page cache 脏页丢失，
+崩前约 110 s 的日志（含 `owner pool: N tasks`、有无 `rebuilding`、W1/W2 全部细节）全部丢失。
+`hot.sh` 每 5 s 的 `run-as cat` 读到的是**最后一次成功快照**，也停在 +70 s。
+
+⇒ 下一发之前必须先把 payload 日志做成"增量累积 + 崩溃不丢"，
+否则每次 app 域实验都只能看到 oops、看不到阶段，等于瞎打。
+
+## 设备状态（本次结束）
+
+`enforce=1`、`pid1=u:r:init:s0`、`pid2=u:r:kernel:s0`、`system_server=u:r:system_server:s0`、
+`self=u:r:shell:s0`、`setprop rc=0`、`dmg=0`（无 `called before initial load_policy`）。
+`ro.boot.bootreason = kernel_panic,oops:_fatal_exception`（本次崩溃导致的重启）。
