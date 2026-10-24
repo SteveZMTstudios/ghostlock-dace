@@ -103,3 +103,82 @@ enforce=0（W1 已落地 / phase B）→ leak 成功（`perf task: … 888/1024 
 **W1 在 enforcing 下的 owner 只有 init_task，所以 W1 必须"一次成功或干净退出"**。
 `GHOSTLOCK_INIT_TASK_ONCE=1` 正是把这个"第二次必崩"变成"第二次直接拒绝"的开关——
 先用它把崩溃换成可控失败，再谈提高 W1 一次成功率。
+
+---
+
+# 2026-10-24 15:2x：shizuku 链路"被回滚打没"是错的——gl268 原样复跑，链走通到 W2b
+
+## 0. 先钉死"那一版"是哪一个
+
+用户指出 shizuku 链路本来完全可用、直接打到 magisk。证据链：
+
+- 成功样本：`rn-s6-app.log`(10-23 13:46)、`rn-s7-app.log`(10-23 13:56)，
+  提交 `58d8bbe`（"s7 hits the acceptance criterion -- magiskd running as root, bare
+  'su -c id' returns u:r:magisk:s0; series won 2-0 (s6, s7)"）。
+- **`58d8bbe` 时的 PATCHES 集 = 0001–0014，没有 0015**（`git ls-tree 58d8bbe:work/PATCHES/`），
+  而当时磁盘上的配方与现在**逐键相同**（`OWNER_POOL=1`/`SECOND_FRESH=1`/`CORE=3`/
+  `MAX_ATTEMPTS=5`/`SETTLE_MINMS=90000` 全一致）。
+- 日志指纹印证：s6/s7 的 W1 是 `target=0xffffff8002d240f8`（无 0015），现在是 `...f4`（有 0015）；
+  W1 attempts 是 `1/5`，现在是 `1/15`。
+- 10-23 12:25 之后、16:47 之前没有新构建 ⇒ **s6/s7 跑的就是 gl268**。
+- 重建验证：`git archive 58d8bbe` 取 PATCHES+build_payload.sh，配当前只读基线
+  ⇒ `gls7rebuild` 与 `gl268` **逐字节相同**（sha256 `cc06729bc47f195a…`，2487392 B）。
+  帧几何仍 `0x2000+0x580`；指纹差异只有补丁 0007/0009 的预期项（CHILD_AUTOROOT、W2b +8→+4）。
+
+⇒ **"回滚打没了 shizuku"这个前提不成立：回滚后缺的不是能力，是那一个二进制。**
+
+## 1. gl268 原样复跑（res286，15:13）：W1→W2→W2b 全落地，设备活着
+
+```
+W1: SELinux attempt 1/5   prepare_kernel_page retry 1/12、retry 2/12，attempt=3 +8814ms ok
+  mcast route won → Write 1 complete → [ckpt] enforce=0 -- write LANDED
+W2: cred attempt 1/5 → child is root!
+W2b: repair init_cred+4 attempt 1/5 → W2b repair routed=1
+[+] no app seccomp filter (adb/shell flow); skipping W3
+[*] [T+147373ms] exploit complete
+<b> payload exited code=0
+```
+
+设备事后体检**全绿**：`dmg_sig=0`（无 `called before initial load_policy`）、
+`pid1=u:r:init:s0`、`pid2=u:r:kernel:s0`、`self=u:r:shell:s0`、
+`system_server=u:r:system_server:s0`、新建 inode 有 `u:object_r:shell_data_file:s0`。
+
+## 2. 唯一失败点：second shot 的 witness 页归属 5/5 MISS
+
+```
+res286: witness[W2: real_cred (fresh page)]: flags=0x8080 slab=1 buddy=0 -> MISS(slab)
+        flags=0x0400 slab=0 buddy=1                        -> MISS(buddy)   ×5 全拒
+        ⇒ cred pair never closed (cred=0 real=2000) ⇒ 拒绝提交
+        ⇒ magisk handoff ok=false / no live root channel
+s7    : witness[W2: real_cred (fresh page)]: flags=0x8000 slab=0 buddy=0 chead=1 -> HIT
+        ⇒ waited 9000ms for the cred pair (cred/real_cred now match)
+        ⇒ payload creds normalised to uid=0 gid=0
+        ⇒ second shot (fresh page) routed=1 (verified=1) / beacon lead_uid=0
+```
+
+witness 的 HIT 判据 = `slab==0 && buddy==0`（页被 frag 直接占住，不在 slab/buddy 系统里）。
+res286 的目标页全在 slab（compound head + PG_slab）或 buddy ⇒ **喷洒的 frag 没落到那一页**。
+
+## 3. 已排除的差异（都不是回归）
+
+| 候选 | 实测 |
+|---|---|
+| 二进制 | gls7rebuild == gl268 **逐字节** |
+| 配方 | 与 `58d8bbe` 逐键相同 |
+| trim | s7 `MemFree 21504 -> 323228`，res286 `15856 -> 322736`（差 0.15%） |
+| settle | res286 `firing: cpu-kwork-ji/s=11 (best=11) after 90000ms, 18 samples`，落在历史 doors 区间（kwork<=49） |
+| SELinux 损坏 | `dmg_sig=0`，八项体检全绿 |
+
+**剩下的一项就是 reclaim 抽签**：res286 的 W1 要 retry 2 次才回收成功（s7 一次），
+second shot 的目标页 `pfn=9754c` 在 attempt 1 和 attempt 3 重复出现（同一块 slab compound 页），
+另三次落在 buddy。这不是配方/二进制/ settle 能解释的，是喷洒能不能把目标页从 slab/buddy 抢过来。
+
+## 4. 下一步（判据事先写死）
+
+单变量重跑同一 gl268 + 同一配方，判据：
+1. `witness[W2: real_cred (fresh page)] ... -> HIT`（至少一发）；
+2. `second shot (fresh page) routed=1 (verified=1)`；
+3. `payload creds normalised to uid=0 gid=0`；
+4. `magisk handoff ok=true` / `su -c id` → `u:r:magisk:s0`。
+若再次 5/5 MISS，则 reclaim 有系统性回归，下一个变量是 `GHOSTLOCK_FLUSH/PRESTEAL/PAIRS`
+与"second shot 为什么总命中同一块 slab compound 页"。
