@@ -225,3 +225,31 @@ magisk handoff ok=true home=/data/local/tmp
   PATCHES + build_payload.sh + 只读基线 ⇒ 逐字节 gl268。
 - 现有 `gl268`（10-23 12:25）与 `gl268-verify`（= gls7rebuild）均在 `work/`，
   两者 sha256 相同；设备当前安装的是 `gl268-verify` 打包的 APK。
+
+---
+
+# 2026-10-24 15:3x–15:5x ★★★ 连发 3-0：gl268 的验收已达成（干净重启 ×3）
+
+| 局 | second shot witness | 最终判据 |
+|---|---|---|
+| res287 | attempt 1 **HIT** | `su -c id`=`u:r:magisk:s0`、`magiskd=2`、`handoff ok=true` |
+| res288 | attempt 1 **MISS(no-chead)** → attempt 2 HIT | 同上（`magiskd=2`） |
+| res289 | attempt 1 **MISS(buddy)** → attempt 2 HIT | 同上（`magiskd=1`） |
+
+**三局全部：`payload creds normalised to uid=0 gid=0` → `[GLROOT] doors open` → `shell up` →
+`su -c id` rc=0 `u:r:magisk:s0` → `magisk handoff ok=true`。** 设备三局后都健康：
+`dmg_sig=0`、`self=u:r:shell:s0`、`setprop rc=0`、`magiskd` 进程在跑。
+
+### 新事实：witness 的 HIT 判据是三位，不是两位
+```
+MISS(no-chead) : flags=0x582c slab=0 buddy=0 chead=0   ← 新类型，res288 attempt 1
+MISS(slab)     : flags=0x8080 slab=1 buddy=0 chead=1
+MISS(buddy)    : flags=0x0400 slab=0 buddy=1 chead=0
+HIT            : flags=0x8000 slab=0 buddy=0 chead=1
+```
+即 `slab==0 && buddy==0 && chead==1`（compound head 且被 frag 占住）才算我们的页。
+
+### 模式：第一发抽签，第二发基本都 HIT
+三局的 second shot 都是 **attempt 1 MISS → attempt 2 HIT**（res287 例外，attempt 1 直接 HIT）。
+⇒ witness 拒绝 + `retry_write_stage()` respray 这个组合是有效的：
+  一次 MISS 不是失败，是换页重抽的成本。`MAX_ATTEMPTS=5` 的余量够用（实测 2 发内必中）。
