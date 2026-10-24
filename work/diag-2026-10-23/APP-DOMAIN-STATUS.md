@@ -284,3 +284,47 @@ HIT            : flags=0x8000 slab=0 buddy=0 chead=1
 
 - shizuku 域 gl268 连发 3-0 是在**这台 1.75 GB**上取得的 ⇒ 结论标注为"高配版已验证"。
 - 1 GB SKU 的验证需要第二台设备；在没有它之前，任何"能成/不能成"的判断都只能带 SKU 限定词。
+
+---
+
+# 2026-10-24 20:1x ★★ app 域两发（gl268）：崩点不同，且"卡在 W2"是错的——卡在 W2b
+
+## 两发比对（`ROUTE=app` + gl268，二进制/配方与 shizuku 3-0 完全相同）
+
+| 阶段 | app290 | app291 |
+|---|---|---|
+| W1（phase A） | ✅ `Write 1 complete` + 5/5 permissive | ✅ 同 |
+| perf leak | ✅ `899/1024 votes, 33 discarded` | ✅ `866/891/854/867/855/884/780/852 votes` |
+| owner pool | ✅ 7 tasks | ✅ 7 tasks |
+| W2 cred | ❌ 死在 `heap spray start` 之后，未进 route | ✅ **`cred swap landed`**（walk#1 won） |
+| W2b | 未到 | 进入，**perf 质量崩塌**：`78/65/889/64/65/868 votes`、`827 candidates near init_task discarded`、`owner pool: dropped 3 duplicate task(s)` → 4 tasks |
+| 崩点 | `rt_mutex_adjust_prio_chain+0x1b0`、`x27=0`（waiter->lock 读成 NULL）、`x0=ffffff803d0e2400` | `rt_mutex_adjust_prio_chain+0x1364`、**`x27=ffffff804140a330`**（我们自己的页锁）、BRK #0x800 |
+
+`+0x1364` 解码（沿用 app280 的 `cr1364.txt`）：`rt_mutex_top_waiter()` 的
+`BUG_ON(w->lock != lock)`（rtmutex_common.h:118）。
+
+## 三条修正
+
+1. **"app 卡在 W2" 是错的**：app291 的 W2 cred 落地了（`cred swap landed`）。旧结论来自
+   gl274/gl278/gl279 那几发，不适用于 gl268。
+2. **"seccomp 拦 perf_event_open" 被推翻**：两发 perf leak 都是 `899/1024`、`866/1024`
+   这个量级，owner pool 7 tasks 建成 ⇒ permissive 下 app 域 perf 完全可用。
+   9800ebf 那条（permissive 后 seccomp 仍拒）在此工况不成立，待单独核。
+3. **真正的卡点是 W2b 的 leaked-mm 回退**：shizuku 成功样本的 W2b 有
+   `lock override: fake_lock=<leaked mm + 0x330>`（一把与 W2 不同的新锁）；app291 的 W2b
+   **没有这行** ⇒ 回退到页内锁 ⇒ 树里留着不是我们的 waiter ⇒ BUG_ON。
+   直接诱因是同一段的 perf 泄漏质量崩塌（827 个候选被丢弃 ⇒ 拿不到可信 leaked mm）。
+
+## app 域剩下的硬差异（都不是 seccomp）
+
+| 项 | app（untrusted_app） | shell（shizuku 路的 payload） |
+|---|---|---|
+| perf leak | ✅ 可用（899/1024） | ✅ 可用 |
+| 线程数 | **30**（Compose/Kotlin UI + payload） | 少（纯 payload） |
+| oom_score_adj | 0 | −1000 |
+| label | `untrusted_app:s0:c96,c256,c512,c768` | `shell:s0` |
+| W2b leaked mm | ❌ 拿不到（827 discarded） | ✅ 拿到 |
+
+⇒ 下一个可证伪的变量：**W2b 为什么拿不到 leaked mm**。查
+`candidates near init_task discarded` 的丢弃逻辑与 app 域 30 线程的关系
+（线程多 ⇒ 更多 syscall ⇒ 更多 `rt_mutex_adjust_pi` 触发点，与两发的崩点族一致）。
