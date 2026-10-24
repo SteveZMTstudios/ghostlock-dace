@@ -194,8 +194,14 @@ while [ $n -lt 80 ]; do
   # run-as CAN read it -- the app is debuggable.  Pull a growing copy every poll
   # so the pre-panic content survives the reboot that destroys logcat.
   if [ "$ROUTE" = app ]; then
+    # Keep the last NON-EMPTY pull.  After a kernel panic the device reboots and
+    # run-as fails until boot_completed, so a plain '>' overwrite truncates the
+    # evidence we already have -- that is how app278/290 reported "0 lines"
+    # while the real log sat on the device all along.
+    TMP="$W/rn-$TAG-pay.tmp"
     adb $SER shell "run-as $PKG cat /data/user_de/0/$PKG/files/jailbreak/payload.log 2>/dev/null" \
-      | tr -d '\r' > "$W/rn-$TAG-pay.log"
+      | tr -d '\r' > "$TMP"
+    if [ -s "$TMP" ]; then mv "$TMP" "$W/rn-$TAG-pay.log"; else rm -f "$TMP"; fi
   fi
   ID=$(adb $SER shell 'su -c id 2>/dev/null' | tr -d '\r')
   if echo "$ID" | grep -q "u:r:magisk"; then RES=MAGISK; break; fi
