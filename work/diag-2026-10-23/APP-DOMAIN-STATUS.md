@@ -812,3 +812,71 @@ app299 因此白付了 2 次 CVE 触发。
 |---|---|---|
 | W1 slot0/slot1 | **同一 init_task**（`slot1 owner == slot0 owner` 警告） | 两个不同 leaked task |
 | W1 重试次数 | app293=1、app299=3 ⇒ **抽签，非域差异** | res287=1 |
+
+---
+
+# 2026-10-25 02:5x app300（INIT_PARITY=0）：崩得更早，闸门不是瓶颈；又收回两条推测
+
+## 判据结果
+
+| 判据 | 结果 |
+|---|---|
+| (1) `prepare_kernel_page ok attempt=1` | **未取得** —— 日志止于 `[spray] finding futex collisions... +1605ms`，没走到 prepare |
+| (2) `store bytes` 第三字节奇数 | 未取得（无该行） |
+| (3) `dmg_sig=0` / 标签正常 | **通过**：`enforce=1`、`pid1=init`、`pid2=kernel`、`system_server=system_server`、`self=shell`、`setprop rc=0`、`dmg=0` |
+
+崩点：`rt_mutex_adjust_prio_chain+0x1b0`，`x27=0`，`x0=ffffff804c086c00`。
+
+**⇒ `INIT_PARITY=0` 没有让 W1 更快通过，反而这一发崩在比 app299 更早的位置
+（app299 走到 `task override`、+3.4 s；app300 停在 `finding futex collisions`、+1.6 s）。
+所以"页奇偶闸门导致的重试"不是 app 域的瓶颈 —— 关掉它不解决问题。**
+
+## 收回推测 1：「池构建留悬垂 waiter」
+
+`gl_owner_leaker()`（main.c:1786）**只做 `perf_find_task()`，完全不触发 CVE**：
+
+```c
+uintptr_t t = perf_find_task();
+if (t) g_owner_pool[g_owner_count] = t;
+g_owner_thread_done = 1;
+for (;;) pause();            /* stay alive: the address must keep being valid */
+```
+
+`gl_build_owner_pool()` 只是 `pthread_create` 这个 leaker 并等最多 400×20 ms；
+`perf_find_task()` 返回 0 时该槽留空、`continue` 下一个。
+⇒ enforcing 期 perf 被拒时，代价是 **6 个空转的 pause() 线程 + 池空 ⇒ fallback init_task**，
+**不产生任何悬垂 waiter**。所以 app300 的 `+0x1b0` 不是池构建的残留。
+
+## 收回推测 2：「每次 prepare 重试都是一次 CVE 触发」的适用范围
+
+`prepare_kernel_page()` → `spray` + `CMP_REQUEUE_PI`，这一条成立（util.c:3060 注释亦如此说）。
+`gl_build_owner_pool()` → 只有 perf，**不成立**。两者不能混为一谈。
+
+## 现在的真实图景
+
+| 位置 | app299 | app300 | shizuku res287 |
+|---|---|---|---|
+| `finding futex collisions` | 有 | 有（+1605 ms） | 有（+919 ms） |
+| `early collision screen 16/7 at 31%` | 有 | **无** | 有 |
+| `futex collisions found` | +2869 ms | — | +2430 ms |
+| `task override`（W1 布防） | 有 | 无 | 有（两个不同 leaked task） |
+| 崩点 | `+0x1b0` x27=0 | `+0x1b0` x27=0 | 不崩 |
+
+⇒ **app300 崩在 kernelsnitch 搜索 futex 碰撞的过程中**，即 `W1` 的 **spray 阶段内部**，
+比任何 W1 写入都早。`+0x1b0` 的 `x0=ffffff804c086c00` 是被 `rt_mutex_adjust_pi` 处理的
+真实 task（kernelsnitch 自己的线程），其 `pi_blocked_on->lock == 0`。
+
+这与 memory 2026-10-21 的结论一致：**`CMP_REQUEUE_PI` 的 EDEADLK 回滚把 rt_waiter 悬垂在
+waiter 线程内核栈上、并把 lock 清 0，这就是 CVE 本体**；kernelsnitch 的碰撞搜索本身就在
+大量做 `FUTEX_LOCK_PI`，所以它是最早踩到自己残骸的地方。
+
+## 下一步（可测性最高的一条）
+
+**把 kernelsnitch 的碰撞搜索与 W1 的 spray 分开计时**，并在 app 域与 shell 域逐项对比：
+两域在这一段的日志行完全相同（`early collision screen 16/7 at 31%`），但 app300 连这一行都没到
+⇒ 差异在"搜索过程中的第 N 次 FUTEX_LOCK_PI 有没有踩到刚被自己留下的悬垂 waiter"。
+这与具体域无关，是**同一段代码在不同系统负载下的抽签**。
+
+判据：若在同一构型下连打多发，`early collision screen` 的到达率与
+`rt_mutex_adjust_prio_chain+0x1b0` 的出现率呈负相关，则确认是这段的抽签而非配置问题。
+在此之前**不应再改配方**（`INIT_PARITY`、`LEAK_MIN_VOTES` 都已被证明不是瓶颈）。
