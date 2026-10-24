@@ -369,3 +369,50 @@ perf leak（`827 candidates discarded`）和 owner pool 重建，把窗口拉长
 **证伪/证实方法**：在阶段入口加一致性断言（布防 futex 地址 == stamp 的 lock 槽），
 或在阶段切换时显式重置全局 `fake_lock`；若 app 域崩点从 `+0x1364` 变成断言命中，
 假设成立。
+
+---
+
+# 2026-10-24 21:3x ★★★ 单发也崩 ⇒ 两阶段假设推翻；真差异是 leak 质量
+
+## 实验（app292，gl268 单发全链，app 侧已改）
+
+app 侧 `runTwoPhase()` 改为单次 `execRunner(MODE_JAILBREAK)`，`SKIP_W1=0`、不设任何额外开关。
+日志确认生效：`single-shot: one exec, full chain, free retries (shell-route shape)`（21:28:51）。
+
+**结果：同样崩**——W1 `Write 1 complete` + 5/5 permissive，然后
+`rt_mutex_adjust_prio_chain+0x1b0`、`x27=0`、`x0=ffffff8041026c00`。
+
+⇒ **"两阶段跨进程野指针"假设被推翻**（单进程同样崩）。嫌疑回到域本身。
+
+## 新的硬差异（同二进制、同阶段，app vs shizuku）
+
+| | app292（app 域） | res287（shizuku 3-0） |
+|---|---|---|
+| W1 前 leak | **`58/1024 votes, 961 candidates near init_task discarded`** | `816/1024 votes, 17 discarded` |
+| W1 attempts | `1/15` | `1/5` |
+| W1 owner | 那个 **58 票**的 leaked task | leaked task |
+
+丢弃规则（main.c:1876，注释写明理由）：候选落在 **init_task ±512 MB**（`0x20000000`）内全部丢弃——
+内核静态符号每次 syscall 被载入多个寄存器，天然比 `current` 骗更多票；真实 task_struct 在 slab
+（实测 +733 MB / +916 MB）。961 个被丢 ⇒ app 域 enforcing 期的采样几乎全是内核映像区符号。
+
+## 根因链（当前最佳）
+
+1. app 域 enforcing 期 leak 采样质量崩塌（961 discarded ⇒ 候选几乎全是内核静态符号）；
+2. 单发版仍拿剩下的 58 票垃圾地址当 W1 owner ⇒ W1 落地，但该 owner 的 PI 树/栈被 walk 后
+   成为污染源；
+3. 下一阶段 spray 重新布防，一次 `rt_mutex_adjust_pi` 读到残留 ⇒ `x27=0`（app292）或
+   `BUG_ON(w->lock != lock)`（app291）。
+
+两阶段 phase A 反而因祸得福：leak 全崩 ⇒ 回退 `init_task`（确定、干净的一次性 owner）。
+
+## 下一步（可证伪）
+
+给 leak 加**票数门**：votes 低于阈值就不许当 owner，回退 init_task。
+预期单发全链形态变为：W1（enforcing，leak 差）→ `task=ffffff8002bc26c0`；
+W1 won 后同进程继续，permissive 使 leak 质量恢复（app291 phase B 实测 854–884 votes）
+→ W2/W2b/second 用真实 leaked task。
+判据：W1 行出现 `task=ffffff8002bc26c0` 且 W2 的 `perf task:` 回到 800+ votes。
+
+另记：app 域 W1 attempts 是 `1/15` 而 shizuku 是 `1/5`（recipe 写 `GHOSTLOCK_MAX_ATTEMPTS=5`）
+⇒ app 侧某处仍在覆盖它（`Jailbreak.runnerEnv`？），待核。
