@@ -467,3 +467,58 @@ uid 10096 vs 2000；SELinux `untrusted_app:s0:c96,c256,c512,c768` vs `shell:s0`�
 CPU 时间，race 的 stamp/walk 时序就会错，正是“walk 走到非我们的锁”的成因。
 测法：payload 存活时读 `/proc/<pid>/cgroup`、`Cpus_allowed_list`、`oom_score_adj`，
 与 shizuku 发次同项对比。
+
+---
+
+# 2026-10-24 23:4x ★★★ seccomp 与 LMK 双双结案：环境差异全部排除
+
+## 补丁 0028（syscall 探针，`gl268probe` 2489248 B，帧 `0x2000+0x580`）
+
+`main()` 的 env dump 里加三个 errno 探针（不改变行为：SCHED_NORMAL + 零值 sched_attr
+就是线程当前状态）。`sched_setattr` bionic 没有声明，按 5.15 arm64 ABI 自建结构体走
+`syscall(__NR_sched_setattr, ...)`。
+
+**app296 实测**：
+```
+self probe: sched_setattr      rc=0  errno=0      ← 放行（race 真正用的就是这个）
+self probe: setpriority        rc=0  errno=0      ← 放行
+self probe: sched_setscheduler rc=-1 errno=22     ← EINVAL（探针传了 NULL），不是 EPERM
+```
+⇒ **seccomp 不拦 race 的关键 syscall**（EPERM 才是 seccomp/SELinux 拒的签名）。
+配合之前的 perf 实测（866-899/1024 votes），seccomp 在本漏洞路径上**完全不设防**。
+
+## LMK：修好的 logcat 第一次抓到，杀的不是我们
+
+hot.sh 过滤修复（`40f2b12`）后，app296 的 pre.log 里出现：
+```
+lowmemorykiller: Kill 'com.qualcomm.qti.poweroffalarm' (2620), uid 10067,
+                 oom_score_adj 999 to free 57908kB ... reason: device is not responding
+```
+⇒ lmkd 杀的是 `oom_score_adj 999` 的第三方进程，我们的 payload（oom=0）排在它后面。
+**Steve 的判断正确：与 LMK 无关。** 内核侧（pstore）同样零 LMK 记录。
+
+## app296 崩点
+
+`rt_mutex_adjust_prio_chain+0x1364`，`x27=ffffff8054e2b730`（**我们自己的页锁**）
+⇒ 该锁的 waiters 树里挂着不是我们的 waiter。
+
+## 结论：环境差异已全部实测排除
+
+| 差异 | 判决 | 证据 |
+|---|---|---|
+| seccomp 拦 perf / sched | ❌ | 899 votes；sched_setattr rc=0 |
+| oom_score_adj | ❌ | app 域写不了（回读 0）；且 LMK 不杀我们 |
+| cpuset | ❌ | `Cpus_allowed_list: 0-3`，与 shell 同 |
+| 线程数 | ❌ | 都是单线程起家 |
+| 两阶段 / 单发 | ❌ | 同样崩 |
+| owner 置信度 | ❌ | init_task W1 仍崩 |
+| LMK | ❌ | 杀的是 oom=999 的别的进程 |
+
+**剩下只有 `uid 10096` 与 `label=u:r:untrusted_app:s0:c96,c256,c512,c768`**：
+不可控，且尚无任何语义路径能把它们连到崩点（"walk 走到不是我们的锁/树里挂非我们的 waiter"）。
+
+## 待用户决策的方向
+
+1. 接受 Shizuku 作为 app 的 root 通道（gl268 已 3-0，工程上现成）；
+2. 继续挖 uid/label 的内核语义路径（前景不明，需要内核级深挖）；
+3. 收在这里，把排除清单固化为基线，下次带新信息再继续。
