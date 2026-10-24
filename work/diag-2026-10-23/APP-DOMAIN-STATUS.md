@@ -253,3 +253,34 @@ HIT            : flags=0x8000 slab=0 buddy=0 chead=1
 三局的 second shot 都是 **attempt 1 MISS → attempt 2 HIT**（res287 例外，attempt 1 直接 HIT）。
 ⇒ witness 拒绝 + `retry_write_stage()` respray 这个组合是有效的：
   一次 MISS 不是失败，是换页重抽的成本。`MAX_ATTEMPTS=5` 的余量够用（实测 2 发内必中）。
+
+---
+
+# 2026-10-24 19:3x ★ SKU 边界：本机 1.75 GB 是高配版，出货常规是 1 GB（Steve 指出）
+
+**本机 `MemTotal = 1816976 kB`（dumpsys Total RAM 1,816,976K）。Steve 明确：这是高配版，
+常规出货是 1 GB。** ⇒ 本文件里所有按**绝对内存**表述的结论只对这台成立。
+
+## 与总内存无关、可带到 1 GB 的（有硬证据）
+
+- **`MM_ORDER=2`**：`/proc/slabinfo` 实测 `mm_struct 475 620 1024 16 4`
+  ⇒ objsize 0x400 × 16 objs/slab = 16 KB = 4 pages = order 2。
+  该几何由 mm_struct 大小与 4 核的 SLUB `min_objects = 4*(fls(4)+1) = 16` 决定，
+  **不含总内存项** ⇒ 1 GB SKU 上仍是 2。
+- `percpu_pagelist_high_fraction = 0`（不按 zone 缩放）⇒ per-CPU page list 容量两边相同。
+- CPU 掩码 0-3、`pin_to_core` 钳位、攻击几何（`run_exploit` 帧 0x2580）等均与总量无关。
+
+## 会变的、1 GB 上必须重标或重验的
+
+1. **buddy order-2 表的绝对长度**：recipe 里"深水区几百个块 ⇒ 目标轮不到；浅水区表短 ⇒ 轮得到"
+   是按空闲页**绝对数**算的。1 GB 同样负载下空闲页更少 ⇒ 表更短 ⇒ 深水区更早到来。
+2. **`FLUSH=0` / `PRESTEAL=0`（AFU 配方）**：其目的是不让目标 free 被冲进 buddy，
+   在 1 GB 上可能更不够、也可能刚好更有效——方向不定，实测前不许外推。
+3. **`PAIRS=48` / `PRESTEAL_PAIRS=40`**：喷洒规模是否仍合适，要重标。
+4. **"AFU 剩 11–30 MB 能成"这个绝对区间**：在 1 GB 上不成立，需重新量。
+5. 后台进程内存画像会不同（1 GB 上系统会更早杀后台），trim 前后的 MemFree 曲线不可照搬。
+
+## 现状与下一步
+
+- shizuku 域 gl268 连发 3-0 是在**这台 1.75 GB**上取得的 ⇒ 结论标注为"高配版已验证"。
+- 1 GB SKU 的验证需要第二台设备；在没有它之前，任何"能成/不能成"的判断都只能带 SKU 限定词。
