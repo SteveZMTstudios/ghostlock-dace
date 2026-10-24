@@ -182,3 +182,46 @@ second shot 的目标页 `pfn=9754c` 在 attempt 1 和 attempt 3 重复出现（
 4. `magisk handoff ok=true` / `su -c id` → `u:r:magisk:s0`。
 若再次 5/5 MISS，则 reclaim 有系统性回归，下一个变量是 `GHOSTLOCK_FLUSH/PRESTEAL/PAIRS`
 与"second shot 为什么总命中同一块 slab compound 页"。
+
+---
+
+# 2026-10-24 15:29 ★★★ shizuku 链路已恢复：gl268 复跑拿到 `u:r:magisk:s0`
+
+## 判据（res287，同一 gl268 + 同一配方，单变量重跑）
+
+```
+witness[W2: real_cred (fresh page)]: page=ffffff80628fc000 pfn=a28fc
+    flags=0000000000008000 slab=0 buddy=0 chead=1 -> HIT      ← res286 是 5/5 MISS
+mcast route won seq=1 walk#4
+second shot (fresh page) routed=1 (verified=1)
+payload creds normalised to uid=0 gid=0
+W2 witness: beacon lead_uid=0 -- child_task really is uid 0
+[GLROOT] shell up → uid=0(root) ... context=u:r:kernel:s0
+[GLROOT] payload: doors open
+[su root-caller] rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+su -c id -> rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+magiskd=2
+magisk handoff ok=true home=/data/local/tmp
+```
+
+**⇒ res286 的 5/5 MISS 是 reclaim 抽签，不是回归。** 同一二进制、同一配方，第二发即 HIT。
+回滚没有打没任何能力；此前缺的只是"该用哪一个二进制"这个信息。
+
+## 结论：shizuku 域的交付二进制是 gl268（PATCHES 0001–0014）
+
+三条独立证据（`git ls-tree 58d8bbe:work/PATCHES/` = 0001–0014 无 0015；日志指纹
+`target=…f8` / `attempts 1/5`；10-23 12:25→16:47 无新构建）+ 重建逐字节相同
+（sha256 `cc06729bc47f195a`，2487392 B）+ 端到端复现 magisk:s0。
+
+**该二进制不含 0015**，所以它的 W1 走 `target=0xffffff8002d240f8`（不是 0015 的 `f4`）。
+`initialized` 未被破坏的实测依据：`dmg_sig=0`（dmesg 无 `called before initial load_policy`）、
+`pid1=u:r:init:s0`、`pid2=u:r:kernel:s0`、新建 inode 有正确标签。
+（与 da59bd4 "mcast 必清零 initialized" 的算术结论不符 —— 该结论在这台机器的
+此路径上被实测推翻，待下次单独核。）
+
+## 备份与边界
+
+- 二进制本身不入库（既有纪律），由 `_s7` 环境可复现：`git archive 58d8bbe` 的
+  PATCHES + build_payload.sh + 只读基线 ⇒ 逐字节 gl268。
+- 现有 `gl268`（10-23 12:25）与 `gl268-verify`（= gls7rebuild）均在 `work/`，
+  两者 sha256 相同；设备当前安装的是 `gl268-verify` 打包的 APK。
