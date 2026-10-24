@@ -725,13 +725,24 @@ fun WearMainContent(
                             )
                         }
                         else -> {
-                            // THE delivery entry: app domain + W3 -- no Shizuku
-                            // authorisation, no PC, no second app to install.
-                            // (Steve, 2026-10-13: this becomes 一键越狱; the
-                            // Shizuku/shell branch is demoted to 辅助越狱 below.)
+                            // THE delivery entry is the Shizuku / shell route.
+                            //
+                            // This used to be onRunApp (the in-process app-domain
+                            // branch) with the Shizuku path demoted to an "assist"
+                            // chip one row down -- which is backwards: tapping
+                            // 一键越狱 started the app-domain payload with no
+                            // confirmation, and on this unit that branch has never
+                            // landed once (it panics in rt_mutex_adjust_prio_chain).
+                            // The shell domain has Seccomp=0, so W3 does not exist
+                            // there, and it is the only route that has produced
+                            // root here (3-0).
+                            //
+                            // onRunNow also gates on ShizukuJailbreak.status() and
+                            // raises the install/start/grant dialog, so this button
+                            // can no longer start anything the user did not intend.
                             val btnText = if (uiState.dryRun) "试跑（不写内核）" else "一键越狱"
                             Chip(
-                                onClick = onRunApp,
+                                onClick = onRunNow,
                                 label = { Text(btnText, fontSize = 15.sp, fontWeight = FontWeight.Bold) },
                                 icon = { Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 colors = ChipDefaults.chipColors(backgroundColor = Color(0xFF1976D2)),
@@ -741,13 +752,13 @@ fun WearMainContent(
                     }
                 }
 
-                // Helper route: the Shizuku / shell-domain branch.  Kept as the
-                // fallback while W3 is unfinished -- it needs the Shizuku pairing
-                // step, but it is the path that has actually produced root so far.
-                item(key = "shizuku_action") {
+                // Fallback: the IN-PROCESS (app domain) branch.  Needs W3, and it
+                // has never landed on this unit -- kept reachable only so the two
+                // branches can still be compared, never as the default action.
+                item(key = "app_domain_action") {
                     Chip(
-                        onClick = onRunNow,
-                        label = { Text("辅助越狱（经 Shizuku / shell 域）", fontSize = 12.sp) },
+                        onClick = onRunApp,
+                        label = { Text("备用：app 域（需 W3，实验）", fontSize = 12.sp) },
                         icon = { Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth()
