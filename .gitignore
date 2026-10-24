@@ -81,6 +81,12 @@
 /work/GhostLockApp/build/
 /work/GhostLockApp/.gradle/
 /work/GhostLockApp/app/src/main/jniLibs/
+# The SAME payload, third copy: the runner sources live under cpp/runner and the
+# build drops libghostlock64.so next to them.  jniLibs was excluded but this one
+# was not, so on 2026-10-25 a 2489248 -> 2487392 byte binary swap (gl268probe ->
+# gl268) landed inside a "recipe revert" commit.  Binaries stay out; they are
+# reproducible with work/build_payload.sh <tag>.
+/work/GhostLockApp/app/src/main/cpp/runner/libghostlock64.so
 /work/GhostLockApp/app/src/main/assets/ghostlock/recipe.env
 # GhostLockApp shipped with its own .git (15 commits).  Renamed, not deleted, so the
 # app's independent history stays recoverable while its CONTENT becomes trackable
