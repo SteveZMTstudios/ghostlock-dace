@@ -45,6 +45,12 @@ data class JailbreakUiState(
     /** The payload looks like it is running right now (log file is fresh). */
     val running: Boolean = false,
     val dryRun: Boolean = false,
+    val protectBoot: Boolean = true,
+    val selinuxRestore: Boolean = true,
+    val wakeScreen: Boolean = false,
+    val cuesEnabled: Boolean = true,
+    val softRebootAfterRun: Boolean = true,
+    val retryBudget: Int = 0,
     /** "boot: starting", "preparing", "done", "failed", "dry-run", or "". */
     val stage: String = "",
     /** Human-readable outcome, or null while unknown. */
@@ -185,6 +191,12 @@ object JailbreakState {
             armed = Jailbreak.armed(ctx),
             running = !terminal && fresh,
             dryRun = Jailbreak.dryRun(ctx),
+            protectBoot = Jailbreak.protectBoot(ctx),
+            selinuxRestore = Jailbreak.selinuxRestore(ctx),
+            wakeScreen = Jailbreak.wakeScreen(ctx),
+            cuesEnabled = Jailbreak.cuesEnabled(ctx),
+            softRebootAfterRun = Jailbreak.softRebootAfterRun(ctx),
+            retryBudget = Jailbreak.retryBudget(ctx),
             stage = stage,
             result = result,
             jailbroken = root.rooted,

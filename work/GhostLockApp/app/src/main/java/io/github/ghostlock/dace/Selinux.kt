@@ -110,9 +110,13 @@ object Selinux {
     }
 
     /** true / false / null when /proc/self/mounts itself cannot be read. */
-    private fun selinuxfsMounted(): Boolean? = runCatching {
-        File(MOUNTS).readLines().any { it.contains(" selinuxfs ") }
-    }.getOrNull()
+    private fun selinuxfsMounted(): Boolean? {
+        val dir = File("/sys/fs/selinux")
+        if (dir.exists() && dir.isDirectory) return true
+        return runCatching {
+            File(MOUNTS).useLines { lines -> lines.any { it.contains(" selinuxfs ") } }
+        }.getOrNull()
+    }
 
     /** Short label for the three-state chip: "已停用" / "宽容模式" / "强制执行". */
     fun label(mode: SelinuxMode?): String = mode?.label ?: "读取失败"

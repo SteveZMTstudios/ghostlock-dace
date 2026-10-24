@@ -7,32 +7,17 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +31,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -583,7 +569,7 @@ fun WearMainContent(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 // Header with App Icon and Title
-                item {
+                item(key = "header") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
@@ -592,7 +578,7 @@ fun WearMainContent(
                             .padding(bottom = 4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Security,
+                            painter = painterResource(R.drawable.ic_security),
                             contentDescription = null,
                             tint = Color(0xFF64B5F6),
                             modifier = Modifier.size(20.dp)
@@ -608,7 +594,7 @@ fun WearMainContent(
                 }
 
                 // Status Card with Icon inside Title
-                item {
+                item(key = "status_card") {
                     TitleCard(
                         onClick = onOpenRunLog,
                         title = {
@@ -624,7 +610,7 @@ fun WearMainContent(
                                 // for attention with the status line.
                                 val selColor = Color(0xFF90A4AE)
                                 Icon(
-                                    imageVector = Icons.Default.Shield,
+                                    painter = painterResource(R.drawable.ic_shield),
                                     contentDescription = null,
                                     tint = selColor,
                                     modifier = Modifier.size(16.dp)
@@ -662,33 +648,18 @@ fun WearMainContent(
                                 fontWeight = FontWeight.Bold,
                                 color = rootColor
                             )
-                            if (uiState.rootEvidence.isNotEmpty()) {
-                                // intentionally dropped from the UI (Steve,
-                                // 2026-10-13): the card showed 证据/阶段/实时日志
-                                // under the status line.  The evidence string and
-                                // the stage token are for forensics, not for the
-                                // person holding the watch, and the log already has
-                                // its own screen behind this card.
-                            }
-                            // 阶段 / result / 实时日志尾部 deliberately removed
-                            // (Steve, 2026-10-13): this is the 466x466 glance
-                            // surface.  Colour must point at ONE thing -- whether
-                            // the watch is jailbroken -- and everything else here
-                            // (stage token, evidence string, result line, log tail)
-                            // is forensics that belongs to the log screen, which
-                            // this card still opens on tap.
                         }
                     }
                 }
 
                 // Primary Action Button
-                item {
+                item(key = "primary_action") {
                     when {
                         uiState.running -> {
                             Chip(
                                 onClick = onOpenRunLog,
                                 label = { Text("运行中… 点此看日志", fontSize = 13.sp, fontWeight = FontWeight.Bold) },
-                                icon = { Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                icon = { Icon(painter = painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 colors = ChipDefaults.chipColors(backgroundColor = Color(0xFFF57C00)),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -697,7 +668,7 @@ fun WearMainContent(
                             Chip(
                                 onClick = onOpenMagisk,
                                 label = { Text("打开 Magisk", fontSize = 13.sp, fontWeight = FontWeight.Bold) },
-                                icon = { Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                icon = { Icon(painter = painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 colors = ChipDefaults.chipColors(backgroundColor = Color(0xFF388E3C)),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -706,7 +677,7 @@ fun WearMainContent(
                             Chip(
                                 onClick = onDisarm,
                                 label = { Text("取消（等待重启）", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
-                                icon = { Icon(imageVector = Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                icon = { Icon(painter = painterResource(R.drawable.ic_lock_open), contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 colors = ChipDefaults.chipColors(backgroundColor = Color(0xFFD32F2F)),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -720,7 +691,7 @@ fun WearMainContent(
                             Chip(
                                 onClick = onRunApp,
                                 label = { Text(btnText, fontSize = 15.sp, fontWeight = FontWeight.Bold) },
-                                icon = { Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                icon = { Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 colors = ChipDefaults.chipColors(backgroundColor = Color(0xFF1976D2)),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -731,45 +702,45 @@ fun WearMainContent(
                 // Helper route: the Shizuku / shell-domain branch.  Kept as the
                 // fallback while W3 is unfinished -- it needs the Shizuku pairing
                 // step, but it is the path that has actually produced root so far.
-                item {
+                item(key = "shizuku_action") {
                     Chip(
                         onClick = onRunNow,
                         label = { Text("辅助越狱（经 Shizuku / shell 域）", fontSize = 12.sp) },
-                        icon = { Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        icon = { Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
                 // Secondary Action: Arm & Reboot
-                item {
+                item(key = "arm_reboot_action") {
                     Chip(
                         onClick = onArmAndReboot,
                         label = { Text("开机自动越狱（需重启）", fontSize = 12.sp) },
-                        icon = { Icon(imageVector = Icons.Default.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        icon = { Icon(painter = painterResource(R.drawable.ic_power), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
                 // ---- Root session ------------------------------------------------
-                item {
+                item(key = "root_section_header") {
                     ListHeader {
                         Text("Root 会话", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
                     }
                 }
 
-                item {
+                item(key = "check_root_btn") {
                     Chip(
                         onClick = onRefreshRoot,
                         label = { Text("检查 root 状态", fontSize = 12.sp) },
-                        icon = { Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        icon = { Icon(painter = painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                item {
+                item(key = "soft_reboot_btn") {
                     // Soft reboot: restart zygote + system_server, leave the
                     // KERNEL alone -- so the root session and the payload's
                     // detached listener both survive, which a normal reboot
@@ -783,7 +754,7 @@ fun WearMainContent(
                                 fontWeight = FontWeight.Bold
                             )
                         },
-                        icon = { Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        icon = { Icon(painter = painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.chipColors(
                             backgroundColor = if (uiState.jailbroken) Color(0xFF00796B) else Color(0xFF546E7A)
                         ),
@@ -791,85 +762,80 @@ fun WearMainContent(
                     )
                 }
 
-                item {
-                    val context = LocalContext.current
+                item(key = "toggle_soft_reboot") {
                     PrefToggleChip(
-                        initial = Jailbreak.softRebootAfterRun(context),
-                        onPress = { onToggleSoftReboot() },
+                        checked = uiState.softRebootAfterRun,
+                        onCheckedChange = { onToggleSoftReboot() },
                         label = { Text("越狱后自动软重启（保留 root）", fontSize = 12.sp) },
-                        appIcon = { Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        appIcon = { Icon(painter = painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp)) },
                     )
                 }
 
-                item {
-                    val context = LocalContext.current
+                item(key = "toggle_auto_retry") {
                     // The residual failure classes end in a kernel panic, which
                     // reboots before the run can report.  With a budget, the next
                     // boot simply tries again -- bounded, and reset on success.
                     PrefToggleChip(
-                        initial = Jailbreak.retryBudget(context) > 0,
-                        onPress = { onToggleAutoRetry() },
+                        checked = uiState.retryBudget > 0,
+                        onCheckedChange = { onToggleAutoRetry() },
                         label = { Text("失败自动重试（最多 ${MainActivity.RETRY_BUDGET_DEFAULT} 次开机）", fontSize = 12.sp) },
-                        appIcon = { Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        appIcon = { Icon(painter = painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp)) },
                     )
                 }
 
                 // View Log Chip
-                item {
+                item(key = "view_log_btn") {
                     Chip(
                         onClick = onOpenRunLog,
                         label = { Text("查看实时运行日志", fontSize = 12.sp) },
-                        icon = { Icon(imageVector = Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        icon = { Icon(painter = painterResource(R.drawable.ic_terminal), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
                 // Settings Section
-                item {
+                item(key = "settings_header") {
                     ListHeader {
                         Text("设置项", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
                     }
                 }
 
-                item {
+                item(key = "toggle_dry_run") {
                     ToggleChip(
                         checked = uiState.dryRun,
                         onCheckedChange = { onToggleDryRun() },
                         label = { Text("试跑 (不写内核)", fontSize = 12.sp) },
-                        appIcon = { Icon(imageVector = Icons.Default.BugReport, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        appIcon = { Icon(painter = painterResource(R.drawable.ic_bug), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         toggleControl = { Switch(checked = uiState.dryRun) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                item {
-                    val context = LocalContext.current
+                item(key = "toggle_protect_boot") {
                     PrefToggleChip(
-                        initial = Jailbreak.protectBoot(context),
-                        onPress = { onToggleProtectBoot() },
+                        checked = uiState.protectBoot,
+                        onCheckedChange = { onToggleProtectBoot() },
                         label = { Text("保护 Boot 分区", fontSize = 12.sp) },
-                        appIcon = { Icon(imageVector = Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        appIcon = { Icon(painter = painterResource(R.drawable.ic_shield), contentDescription = null, modifier = Modifier.size(18.dp)) },
                     )
                 }
 
-                item {
-                    val context = LocalContext.current
+                item(key = "toggle_selinux_restore") {
                     PrefToggleChip(
-                        initial = Jailbreak.selinuxRestore(context),
-                        onPress = { onToggleSelinuxRestore() },
+                        checked = uiState.selinuxRestore,
+                        onCheckedChange = { onToggleSelinuxRestore() },
                         label = { Text("越狱后恢复 SELinux 强制模式", fontSize = 12.sp) },
-                        appIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        appIcon = { Icon(painter = painterResource(R.drawable.ic_lock), contentDescription = null, modifier = Modifier.size(18.dp)) },
                     )
                 }
 
-                item {
-                    val context = LocalContext.current
+                item(key = "toggle_wake_screen") {
                     PrefToggleChip(
-                        initial = Jailbreak.wakeScreen(context),
-                        onPress = { onToggleWakeScreen() },
+                        checked = uiState.wakeScreen,
+                        onCheckedChange = { onToggleWakeScreen() },
                         label = { Text("唤醒屏幕", fontSize = 12.sp) },
-                        appIcon = { Icon(imageVector = Icons.Default.WbSunny, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        appIcon = { Icon(painter = painterResource(R.drawable.ic_sunny), contentDescription = null, modifier = Modifier.size(18.dp)) },
                     )
                 }
 
@@ -880,76 +846,68 @@ fun WearMainContent(
                 // vibration, and the informational/full-screen cards are not
                 // posted.  The foreground-service card is Android-mandated and
                 // survives, but it switches to the LOW silent channel.
-                item {
+                item(key = "toggle_cues") {
                     val context = LocalContext.current
                     PrefToggleChip(
-                        initial = Jailbreak.cuesEnabled(context),
-                        onPress = {
+                        checked = uiState.cuesEnabled,
+                        onCheckedChange = {
                             val v = !Jailbreak.cuesEnabled(context)
                             Jailbreak.setCuesEnabled(context, v)
-                            android.util.Log.i("GhostLock", "cues -> $v")
                         },
                         label = { Text("声音 / 振动 / 通知", fontSize = 12.sp) },
-                        appIcon = { Icon(imageVector = Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        appIcon = { Icon(painter = painterResource(R.drawable.ic_notifications), contentDescription = null, modifier = Modifier.size(18.dp)) },
                     )
                 }
 
-                item {
+                item(key = "magisk_bundle_btn") {
                     Chip(
                         onClick = onCycleBundle,
                         label = { Text("Magisk 源: ${getBundleLabel()}", fontSize = 12.sp) },
-                        icon = { Icon(imageVector = Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        icon = { Icon(painter = painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
                 // ---- Shizuku route (shell domain) -------------------------------
-                item {
+                item(key = "shizuku_header") {
                     ListHeader {
                         Text("Shizuku (shell 域)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
                     }
                 }
 
-                item {
+                item(key = "shizuku_probe_btn") {
                     Chip(
                         onClick = onShizukuProbe,
                         label = { Text(shizukuLabel, fontSize = 12.sp) },
-                        icon = { Icon(imageVector = Icons.Default.Android, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        icon = { Icon(painter = painterResource(R.drawable.ic_android), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                // REMOVED (Steve, 2026-10-13): the separate
-                // "实验：纯应用域（无需 Shizuku 授权）" chip -- the app-domain route
-                // IS the primary 一键越狱 button now, so a second control for the
-                // same thing would be a duplicate entry point.  The trigger set is
-                // exactly: 一键越狱 (app domain + W3), 辅助越狱 (Shizuku/shell),
-                // 开机自动越狱 (the app-domain run's boot extension).
-
                 // Diagnostics Section
-                item {
+                item(key = "diag_header") {
                     ListHeader {
                         Text("高级诊断", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
                     }
                 }
 
-                item {
+                item(key = "self_check_btn") {
                     Chip(
                         onClick = onSelfCheck,
                         label = { Text("自检 (SelfCheck)", fontSize = 12.sp) },
-                        icon = { Icon(imageVector = Icons.Default.Build, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        icon = { Icon(painter = painterResource(R.drawable.ic_build), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                item {
+                item(key = "dump_log_btn") {
                     Chip(
                         onClick = onDumpLog,
                         label = { Text("导出日志到 adb", fontSize = 12.sp) },
-                        icon = { Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        icon = { Icon(painter = painterResource(R.drawable.ic_share), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -997,33 +955,21 @@ fun WearMainScreenPreview() {
 }
 
 /**
- * A ToggleChip whose switch actually moves.
- *
- * Every settings chip used to pass `checked = Jailbreak.somePref(context)` -- a
- * plain function call, NOT a Compose State -- so a tap flipped the preference
- * while the switch never re-rendered.  With no log visible on a watch that reads
- * as "the toggle does nothing".  Measured 2026-10-22 on the cue master switch.
- *
- * The press handler is left exactly as it was: it still flips the preference, so
- * `initial` and the persisted value stay one thing.
+ * A ToggleChip driven purely by Compose state.
  */
 @Composable
 private fun PrefToggleChip(
-    initial: Boolean,
-    onPress: () -> Unit,
-    label: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
-    appIcon: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    label: @Composable RowScope.() -> Unit,
+    appIcon: @Composable BoxScope.() -> Unit,
 ) {
-    var on by remember { mutableStateOf(initial) }
     ToggleChip(
-        checked = on,
-        onCheckedChange = { v ->
-            on = v
-            onPress()
-        },
+        checked = checked,
+        onCheckedChange = onCheckedChange,
         label = label,
         appIcon = appIcon,
-        toggleControl = { Switch(checked = on) },
+        toggleControl = { Switch(checked = checked) },
         modifier = Modifier.fillMaxWidth(),
     )
 }

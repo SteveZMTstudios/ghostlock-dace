@@ -722,3 +722,93 @@ heap spray done → 崩 +0x1b0
    `walk_seq+2 > g_owner_count` 的重建）。
 3. `LEAK_MIN_VOTES=0` 的配方改动本轮**未取得判据**（崩点在 W1，未走到池报告）；
    下一发取得 `owner pool: N tasks` 后再决定是否保留。
+
+---
+
+# 2026-10-25 02:3x ★ 纠正：W1 重试与 slabinfo 无关，是 `fake_right` byte2 的 50% 抽签
+
+## 我上一轮说错的两条
+
+1. 「app 域读不到 `/proc/slabinfo` ⇒ slab 几何探测失效 ⇒ 页闸门保守 ⇒ 重试多」——**错**。
+2. 「下一步让 slab 探测改用编译期常量」——**方向错，作废**。
+
+## 证据（app299 累积日志，逐行）
+
+```
+payload waiter@ffffff8028805180 ... value=ffffff8028804100
+page ffffff8028804000 stores byte 80 over selinux_state.initialized ...; taking another
+prepare_kernel_page retry 1/12
+payload waiter@ffffff8046205180 ... value=ffffff8046204100
+page ffffff8046204000 stores byte 20 over selinux_state.initialized ...; taking another
+prepare_kernel_page retry 2/12
+payload waiter@ffffff8063435180 ... value=ffffff8063434100
+prepare_kernel_page ok attempt=3
+```
+
+`byte2 = (fake_right >> 16) & 0xff`：
+
+| 页 | byte2 | 判 |
+|---|---|---|
+| `ffffff8028804000` | `0x80` | 偶 ⇒ reject |
+| `ffffff8046204000` | `0x20` | 偶 ⇒ reject |
+| `ffffff8063434000` | `0x43` | 奇 ⇒ 接受 |
+
+`prepare_good_kernel_page()` 的**唯一**重试判据就是这一条（util.c:2961）：
+
+```c
+unsigned byte2 = (unsigned)((fake_right >> 16) & 0xff);
+int reject = strict_parity ? ((byte2 & 1) == 0) : (byte2 == 0);
+if (stores_init_byte && reject) { ...taking another... } else { return base; }
+```
+
+**完全不涉及 slab。**
+
+## slabinfo 到底哪部分会变
+
+| 字段 | 会变吗 | 用途 |
+|---|---|---|
+| `objsize`(1024) / `objs_per_slab`(16) / `pages_per_slab`(4) / order(2) | **不变**：SLUB `calculate_order()` 在 cache 创建时算一次，只依赖对象大小与 `min_objects = 4*(fls(nr_cpus)+1) = 16`（4 核），**不含内存总量项** | 几何校验 |
+| `active_objs` / `num_slabs` | **随时变** | ★ payload 唯一的外部见证：`slabs -1` ⇒ 目标 4 页真的回了 buddy；`slabs 0` ⇒ 没离开，`base` 不可能是我们的页 |
+
+## 但这两类都不需要改，因为 payload 在关键窗口内**故意不读** slabinfo
+
+util.c:2755 的注释（2026-10-01 实测）：
+
+> `mm_slab_probe()` 是 `/proc/slabinfo` 读：`seq_read` 分配 buffer、`slab_seq_show()` 遍历
+> 每个 cache，而该 syscall 自己的分配正好从 shaping free 刚建立顺序的 **per-CPU list** 里拿页
+> ⇒ 目标 free 不再保证在 LIFO head。实测：几何完美、reclaim 1248 页、prepare ok attempt=1，
+> 第一次 walk 仍解引用 stale mm_struct。
+> `GHOSTLOCK_DIAG=2` 才把见证打开。
+
+所以 app 域 `mm slab probe unreadable errno=13` **只让 `[slab] whole prepare` 那行消失**，
+不影响闸门、不影响重试、不影响攻击。它是"观测缺失"，不是"能力缺失"。
+
+## 真正该做的：这个闸门在 mcast 上无效，而它的代价是每次多一个悬垂 waiter
+
+- 闸门验的是 `fake_right`（pselect 臂的字段）；
+- mcast 落地的是节点的 `__rb_parent_color = target - 8`（memory 2026-10-23 已结案）；
+- **两者不是同一个数** ⇒ 闸门对 mcast 完全无效，它拒掉的页未必有害；
+- 但**每拒一次就多一次 `prepare_kernel_page()` = 多一次 spray + 多一次 PI walk**
+  （util.c:3060 注释原文："in the untrusted_app domain every attempt costs another PI walk"）
+  ⇒ 多留一个悬垂 rt_waiter。
+
+app299 因此白付了 2 次 CVE 触发。
+
+**可执行改动（零代码、配方级）**：`GHOSTLOCK_INIT_PARITY=0`（代码里现成的 A/B 开关，
+松散规则只拒 `byte2 == 0`）。则 `0x80`/`0x20` 两个页都通过 ⇒ W1 `attempt=1`。
+
+判据（同时看）：
+1. `prepare_kernel_page ok attempt=1`；
+2. `store bytes: 00 41 XX` 的第三字节仍是奇数（mcast 落地值由 `target-8` 决定，与闸门无关）；
+3. 事后 `dmg_sig=0`（无 `called before initial load_policy`）、`pid1/pid2/system_server` 标签正常。
+
+**风险与历史教训**：2026-10-02 放松这条规则确实导致过 `initialized=0` 落盘、Bluetooth 死亡
+——但那是 **pselect 路线**（落地值就是 `fake_right` 派生）。mcast 路线落地值是 `target-8`，
+与 `fake_right` 无关，所以放松不改变落地字节。这条必须由判据 2/3 现场验证，不能只靠推理。
+
+## 因此：唯一确凿的 app/shell 域差异回到 owner
+
+| | app 域 | shell 域 |
+|---|---|---|
+| W1 slot0/slot1 | **同一 init_task**（`slot1 owner == slot0 owner` 警告） | 两个不同 leaked task |
+| W1 重试次数 | app293=1、app299=3 ⇒ **抽签，非域差异** | res287=1 |
