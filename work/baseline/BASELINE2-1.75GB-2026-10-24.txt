@@ -1,0 +1,30 @@
+--- pagetypeinfo (root readability + per-order free blocks) ---
+Page block order: 10
+Pages per block:  1024
+
+Free pages count per migrate type at order       0      1      2      3      4      5      6      7      8      9     10 
+Node    0, zone    DMA32, type    Unmovable   1606    355    263     78     11      0      0      0      0      0      0 
+Node    0, zone    DMA32, type      Movable   6202    468     32     10      5      0      0      0      0     --- kpageflags (root readability, 3 PFN samples) ---
+ 00 00 10 00 00 00 00 00
+ 00 00 10 00 00 00 00 00
+ 00 00 10 00 00 00 00 00
+--- buddyinfo over 6 s (order-2 movement) ---
+Node 0, zone    DMA32    146    124    310     87     12      0      0      0      0      0      0 
+Node 0, zone    DMA32   1007    292    305     93     14      0      0      0      0      0      0 
+Node 0, zone    DMA32  16085   2662    514    116     17      0      0      0      0      0      0 
+Node 0, zone    DMA32  15958   2858    524    117     17      0      0      0      0      0      0 
+Node 0, zone    DMA32  15881   2909    530    117     17      0      0      0      0      0      0 
+Node 0, zone    DMA32  15818   2934    535    117     17      0      0      0      0      0      0 
+--- vmstat deltas (alloc/free/compact per second) ---
+pgalloc_dma32 7806253
+pgalloc_normal 0
+pgalloc_movable 0
+pgfree 7847567
+compact_stall 8
+pgalloc_dma32 7818467
+pgalloc_normal 0
+pgalloc_movable 0
+pgfree 7865217
+compact_stall 8
+--- zoneinfo DMA32 detail ---
+===== END2 =====
