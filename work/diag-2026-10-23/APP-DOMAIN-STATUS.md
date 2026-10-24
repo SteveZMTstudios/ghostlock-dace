@@ -522,3 +522,53 @@ lowmemorykiller: Kill 'com.qualcomm.qti.poweroffalarm' (2620), uid 10067,
 1. 接受 Shizuku 作为 app 的 root 通道（gl268 已 3-0，工程上现成）；
 2. 继续挖 uid/label 的内核语义路径（前景不明，需要内核级深挖）；
 3. 收在这里，把排除清单固化为基线，下次带新信息再继续。
+
+---
+
+# 2026-10-25 00:4x ★★★ 纠错：base1 不是 app 域 —— app 域至今从未成功过任何一次
+
+## 证据（读日志原文，不是引用二手记录）
+
+```
+rn-base1-app.log  10-13 21:20:30.406
+  [+] startup context pid=4886 uid=2000 euid=2000 gid=2000 egid=2000
+      boot_ms=227761 attr=u:r:shell:s0 enforce=1
+```
+
+**base1 的 payload 跑在 `uid=2000` / `u:r:shell:s0`——shell 域。**
+它的链确实是真的（`payload creds normalised to uid=0 gid=0` →
+`second shot (fresh page) routed=1 (verified=1)` → `W2 witness: beacon lead_uid=0` →
+`[GLROOT] payload: doors open` → `su -c id` = `u:r:magisk:s0` → `magiskd=1`），
+**但那是 shell 域的成功**，与 res287（10-24 的 shizuku 3-0）同一个域。
+
+对照：
+```
+app295（真 app 域）  self env: label=u:r:untrusted_app:s0:c96,c256,c512,c768
+                     self env: Uid: 10096 ...
+```
+
+## 错误的来源
+
+`recipe/dace-5.15.144.env` 第 61-76 行原写：
+> base1 (2026-10-13 21:20, **app 域**, 全链成功 + u:r:magisk:s0)
+> 两者不是矛盾，是**两个域各自被验证过的形态**。本项目交付目标是 app 域 ⇒ 用 base1 的形态。
+
+文件名 `rn-base1-app.log` 的 "app" 只是 hot.sh 的 TAG 后缀（ROUTE=app），**不是 payload 的实际域**。
+已在该文件里逐行更正，并注明"app 域至今没有任何一次成功样本；两套 second-shot 形态都是 shell 域的"。
+
+`MEMORY.md:65` 本来就是对的："真成功样本（base1/base2/rev3）**全是 shell 域**；
+app 域最好 = `doors open`，`magisk:s0` 计数 0"——我今天读 recipe 而没回去核日志，才把错的当成了前提。
+
+## 战略含义（必须记）
+
+1. **app 域从未成功过任何一次**。今天 app 域的 7 发全崩（app290-296）是**一致的**，不是回归。
+2. 因此"考古 base1 找 app 域回归"这个方向**不成立**——它考的是 shell 域的成功。
+3. 今天真正产出的是**排除清单**（7 条环境假设全部实测排除），不是 app 域的能力证据。
+4. **唯一被验证过的路径是 shell 域**：base1（10-13）与 res287-289（10-24，3-0）。
+5. 剩下未排除且不可控的只有 `uid 10096` 与 `untrusted_app+4 categories`，
+   且两者都**没有任何已证实的路径**连到崩点。
+
+⇒ 方向选择只剩三条，且第一条（考古 base1）已被证伪：
+- 接受 Shizuku 作为 app 的 root 通道（gl268 在 shell 域 3-0，工程现成）；
+- 继续在 uid/label 上做内核级深挖（无已知语义路径，前景不明）；
+- 收在此处，把今天的排除清单当作基线。
