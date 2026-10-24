@@ -1,0 +1,60 @@
+prepare_kernel_page ok attempt=1 +3196ms
+
+[T+3391ms]   heap spray done
+
+witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff804fe04000 unverified
+
+waiter thread tid=7926 cpu=0
+
+owner thread tid=7927 cpu=1
+
+consumer thread tid=7928 cpu=0 (target=0)
+
+waiter futex armed tid=7926 cpu=3 wait_sec=1
+
+main requeue target waiter_tid=7926 self=5146 cpu=2
+
+main requeue ret=-1 errno=35 (EDEADLK as upstream expects)
+
+  [ckpt] post-requeue enforce=1 (waiting for the walk)
+
+  [ckpt] t+0ms enforce=1
+
+waiter futex done tid=7926 cpu=2 ret=-1 errno=11 sigusr1=1
+
+mcast route enter walk#1 self=7926 cpu=2 waiter_tid=7926 page=ffffff804fe04000 lock=ffffff804fe04f30 task=ffffff8002bc26c0 target=ffffff8002d240f4 value=ffffff804fe04100 off=96 attempts=3 probe=0 restamp=50000
+
+mcast shape=A tri=0 pc=ffffff8002d240ec right=ffffff804fe04100 left=0000000000000000 lock=ffffff804fe04f30 task=ffffff8002bc26c0
+
+mcast route seq=1 walk#1 lock=ffffff804fe04f30 prev_ret=0 prev_errno=0 calls=0 success=0 restamps=0 self=7926 cpu=2
+
+consumer FIRE seq=1 tid=7926 self=7928 cpu=0 calls_this=0
+
+consumer seq=1 setattr done tid=7926 nice=1 ret=0 errno=0 self=7928 cpu=0 stamp_ret=-1 stamp_errno=99
+
+mcast route won seq=1 walk#1 lock=ffffff804fe04f30 go_ack_us=1 go_done_us=-1
+
+mcast route done=1 calls=1 success=1 step=0 errno=0 restamps=0 go_ack_us=1 go_done_us=-1
+
+owner holding f_pi_target, chained on f_pi_chain ret=0 errno=0 cpu=2
+
+  [ckpt] route_done step=0 err=0 calls=1 success=1
+
+[T+4461ms]   PI route done
+
+  self uid=2000 euid=2000 (post-route)
+
+[T+4564ms] Write 1 complete
+
+enforce sample 1/5: permissive
+
+enforce sample 2/5: permissive
+
+enforce sample 3/5: permissive
+
+enforce sample 4/5: permissive
+
+enforce sample 5/5: permissive
+
+SELinux stayed permissive across 5 samples
+

@@ -1,0 +1,1 @@
+/system/bin/sh: /data/local/tmp/su: inaccessible or not found
