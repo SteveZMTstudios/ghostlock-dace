@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- REQUIRED by the exploit, not by any networking: the multicast route
          calls socket(AF_INET, SOCK_DGRAM, 0) to reach
@@ -77,10 +78,17 @@
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
+        <!-- Shizuku's UserService is NOT an android.app.Service: it is a Binder
+             implementation that Shizuku's provider instantiates with app_process
+             inside the shell process, which is why it has no no-arg constructor
+             and does not extend Service.  The <service> entry exists only so the
+             class name is resolvable to the manager; lint's Instantiatable check
+             cannot know that, hence the suppression. -->
         <service
             android:name=".shizuku.ShizukuUserService"
             android:exported="false"
-            android:directBootAware="true" />
+            android:directBootAware="true"
+            tools:ignore="Instantiatable" />
 
         <!-- Armed at boot: this is the "reboot to jailbreak" trigger. -->
         <receiver

@@ -187,9 +187,22 @@ object BootScope {
 
     /** One line saying WHY an artefact was rejected -- rendered as evidence. */
     fun whyStale(f: File, id: String?): String {
-        val age = runCatching { (System.currentTimeMillis() - f.lastModified()) / 1000L }
+        // COARSE ON PURPOSE.  This string lands in JailbreakUiState, and a
+        // per-second value made the state differ on EVERY poll: logcat showed
+        // 'root-probe: UNKNOWN ... written 3474s ago' then 3475, 3476 ... one
+        // line per 1.5 s, forever, on a screen that had nothing to say.  Each of
+        // those "changes" re-composed the whole main screen, which is why the
+        // scrolling frame test showed 28% janky even with the IO already cached.
+        // Buckets cannot tick, so an idle device now produces an identical state
+        // and Compose skips the work entirely.
+        val ageMin = runCatching { (System.currentTimeMillis() - f.lastModified()) / 60_000L }
             .getOrDefault(-1L)
-        val part = if (age >= 0) "written ${age}s ago" else "mtime unreadable"
+        val part = when {
+            ageMin < 0L -> "mtime unreadable"
+            ageMin < 60L -> "written over a minute ago"
+            ageMin < 1440L -> "written over an hour ago"
+            else -> "written over a day ago"
+        }
         return if (id != null) "boot_id=$id, $part" else "no boot_id in it, $part"
     }
 }
