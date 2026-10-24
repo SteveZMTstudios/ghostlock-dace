@@ -1,0 +1,7 @@
+attempt=1 outcome=PANIC(boot_id changed) t=10s fresh=1
+host_mem_before_trim=MemFree:           11940 kB zone_free=2715 
+host_mem_after_trim=MemFree:          115468 kB
+zone_free=28363
+host_mem_at_fire=MemFree:           14484 kB
+zone_free=3383
+state_line=adb.exe: device 'C101X36101815' not found

@@ -1,0 +1,8 @@
+attempt=1 outcome=exited t=5s fresh=1 last_stage=
+bootreason= panicked=1
+host_mem_before_trim=MemFree:           13140 kB zone_free=3480 
+host_mem_after_trim=MemFree:           13140 kB zone_free=3480  (host trim disabled)
+host_mem_at_fire=MemFree:           11060 kB
+zone_free=2609
+state_line=adb.exe: device 'C101X36101815' not found
+crash=attempt-1.ramoops: -> fatal pc = rt_mutex_adjust_prio_chain+0x4b8/0x14c0 (attributed by tid 13755);fault = 0000007fd7d04fbf (USER VA);attempt fatal pc fault; | 

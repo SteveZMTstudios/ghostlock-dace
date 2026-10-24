@@ -1,0 +1,292 @@
+package io.github.ghostlock.dace
+
+import android.content.Context
+import android.content.Intent
+import android.os.Process
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * ===========================================================================
+ * THE UI CONTRACT -- everything a screen needs, and nothing else.
+ * ===========================================================================
+ *
+ * This file exists so the UI can be rewritten as pure layout.  A screen should
+ * only ever need three things from the rest of the app:
+ *
+ *   1. render  JailbreakState.state   (a StateFlow<JailbreakUiState>)
+ *   2. call    JailbreakActions.*     (start / arm / stop)
+ *   3. nothing else -- no ExploitService internals, no JVM/JNI, no file paths.
+ *
+ * What is guaranteed to the UI:
+ *   * `stage`/`result` survive a process kill (they live in device-protected
+ *     prefs / the payload's status file), because the interesting part happens
+ *     at BFU where the activity may never appear at all.
+ *   * `logTail` is the payload's own stdout mirror (the same text the harness
+ *     reads), so the on-screen log and the adb log cannot disagree.
+ *   * every call is safe to make from any lifecycle state; failures are logged,
+ *     never thrown.
+ *
+ * What the UI must NOT do: start the JNI payload directly, change what
+ * `ExploitService` is handed, or invent its own device-state reads -- SELinux has
+ * exactly three values and [Selinux] is the one place that decides which.
+ */
+data class JailbreakUiState(
+    /** The user asked for exactly one jailbreak, and it has not run yet. */
+    val armed: Boolean = false,
+    /** The payload looks like it is running right now (log file is fresh). */
+    val running: Boolean = false,
+    val dryRun: Boolean = false,
+    /** "boot: starting", "preparing", "done", "failed", "dry-run", or "". */
+    val stage: String = "",
+    /** Human-readable outcome, or null while unknown. */
+    val result: String? = null,
+    val jailbroken: Boolean = false,
+    /**
+     * The strongest root evidence actually available right now (see
+     * [RootProbe]).  [jailbroken] is derived from this, so an OUT-OF-BAND root
+     * -- one obtained by a harness or by another app -- is reported just as
+     * truthfully as one this app obtained itself.
+     */
+    val rootState: RootProbe.State = RootProbe.State.UNKNOWN,
+    /** One line explaining [rootState]; rendered verbatim so it can be checked. */
+    val rootEvidence: String = "",
+    /**
+     * SELinux state, from [Selinux] -- now the single authority.
+     *
+     * SELinux has exactly three states and all three are decidable without root
+     * (see [Selinux] for the argument): [SelinuxMode.DISABLED] (已停用),
+     * [SelinuxMode.PERMISSIVE] (宽容模式), [SelinuxMode.ENFORCING] (强制执行).
+     * null means genuinely unreadable, and [selinuxEvidence] then says why.
+     *
+     * WARNING (measured 2026-10-08): while ENFORCING this app's domain cannot read
+     * /sys/fs/selinux/enforce even though that file is 0644 -- the refusal is a
+     * MAC denial, so it is the ENFORCING signal itself.  This field used to be
+     * filled by a second, disagreeing implementation that rendered the same
+     * refusal as "?" and threw the fact away.
+     */
+    val selinux: SelinuxMode? = null,
+    /** One line saying how [selinux] was established; rendered so it can be checked. */
+    val selinuxEvidence: String = "",
+    /** The payload's `key=value` status lines (magisk_ver, ...). */
+    val status: Map<String, String> = emptyMap(),
+    /** Last lines of the payload log, oldest first. */
+    val logTail: List<String> = emptyList(),
+    val logLines: Int = 0,
+)
+
+object JailbreakState {
+    private const val TAG = "GhostLock"
+    private const val POLL_MS = 700L
+    private const val TAIL = 200
+    /** Ask the channel for a LIVE answer every N polls (~7 s at 700 ms). */
+    private const val LIVE_EVERY = 10L
+
+    /**
+     * Every token that means "the run has stopped".  "ready" (Shizuku path) and
+     * "done" (app-domain path) are both successes; they used to be compared
+     * against different constants in different files, so neither screen could
+     * see both routes.
+     */
+    private val TERMINAL_TOKENS = setOf("done", "ready", "rooted", "failed", "dry-run")
+
+    private val _state = MutableStateFlow(JailbreakUiState())
+    val state: StateFlow<JailbreakUiState> = _state.asStateFlow()
+
+    private var job: Job? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Idempotent: call from Activity.onStart(), [stop] from onStop(). */
+    fun start(ctx: Context) {
+        if (job != null) return
+        val app = ctx.applicationContext
+        job = scope.launch {
+            var tick = 0L
+            while (true) {
+                // NEVER let a transient failure kill the poller.
+                //
+                // read() touches selinuxfs, /proc and -- every LIVE_EVERY ticks --
+                // runs a real channel command.  Any of those can throw or stall
+                // while the payload is mid-run, and before this guard ONE throw
+                // ended the loop for good: the screen froze on its last line while
+                // payload.log kept growing.  Measured 2026-10-13 01:27 on dace --
+                // UI stuck at "<b> binding UserService", file already at 37 lines
+                // and climbing.  Swallowing the exception keeps the view live.
+                runCatching {
+                    // DO NOT run the LIVE probe from the poll loop.
+                    //
+                    // read(live=true) executes a real command over the root
+                    // channel.  As soon as the payload publishes its channel files
+                    // hasChannelFiles() flips true -- i.e. exactly while the payload
+                    // is still in `settle` and NOT answering -- so the probe costs
+                    // its whole timeout, every LIVE_EVERY ticks, and the poll
+                    // coroutine stops returning.  Symptom (measured on dace,
+                    // 2026-10-13 01:33): the screen froze on "<b> binding
+                    // UserService" while payload.log grew to 47 lines, and the
+                    // exception guard never fired because a BLOCK is not a throw.
+                    //
+                    // The log view only needs the file; the live/root answer is an
+                    // on-demand measurement and is still available via
+                    // read(ctx, live = true) on resume / button press.
+                    val newState = read(app, live = false)
+                    if (newState != _state.value) {
+                        _state.value = newState
+                    }
+                }.onFailure { Log.w(TAG, "poll: read() failed (still polling): $it") }
+                tick++
+                delay(POLL_MS)
+            }
+        }
+    }
+
+    fun stop() {
+        job?.cancel()
+        job = null
+    }
+
+    /**
+     * One-shot read, also useful for a UI that prefers its own timer.
+     *
+     * @param live pass true for an on-demand refresh (resume, button press) so
+     *   the state is measured instead of inferred.
+     */
+    fun read(ctx: Context, live: Boolean = false): JailbreakUiState {
+        val status = runCatching {
+            val f = ExploitService.statusFile(ctx)
+            if (f.exists()) ExploitService.readStatusMap(f) else emptyMap()
+        }.getOrDefault(emptyMap())
+
+        val logFile = runCatching { ExploitService.payloadLogFile(ctx) }.getOrNull()
+        val all = runCatching {
+            if (logFile != null && logFile.exists()) logFile.readLines() else emptyList()
+        }.getOrDefault(emptyList())
+
+        val stage = status["stage"] ?: Jailbreak.stage(ctx)
+        val result = status["result"] ?: Jailbreak.result(ctx)
+        // "ready" is the Shizuku path's success token, "done" the app-domain
+        // one.  Both are terminal successes and must be treated identically --
+        // they were not, which is why each screen only ever believed one route.
+        val terminal = stage in TERMINAL_TOKENS
+        val fresh = logFile != null && logFile.exists() &&
+            System.currentTimeMillis() - logFile.lastModified() < 5000
+
+        val root = RootProbe.probe(ctx, live)
+        val sel = Selinux.read()
+
+        return JailbreakUiState(
+            armed = Jailbreak.armed(ctx),
+            running = !terminal && fresh,
+            dryRun = Jailbreak.dryRun(ctx),
+            stage = stage,
+            result = result,
+            jailbroken = root.rooted,
+            rootState = root.state,
+            rootEvidence = root.evidence,
+            selinux = sel.mode,
+            selinuxEvidence = sel.evidence,
+            status = status,
+            logTail = if (all.size > TAIL) all.subList(all.size - TAIL, all.size) else all,
+            logLines = all.size,
+        )
+    }
+}
+
+object JailbreakActions {
+    private const val TAG = "GhostLock"
+
+    /**
+     * Start the payload NOW, in this process, without rebooting.
+     *
+     * This is the flow the UI should offer by default: the watch is already
+     * locked (BFU) and the payload is configured for exactly that state
+     * (GHOSTLOCK_CE=locked), so a reboot buys nothing except a 90-120 s wait and
+     * a screen with nothing on it -- after a reboot the BootReceiver cannot
+     * bring an activity up at BFU, which is why the reboot flow shows no log.
+     * Keep [armAndReboot] for the case where a demonstrably fresh boot is wanted.
+     */
+    fun runNow(ctx: Context, dry: Boolean = false) {
+        Jailbreak.setDryRun(ctx, dry)
+        if (Jailbreak.wakeScreen(ctx)) ScreenWake.turnOn(ctx)
+        val mode = if (dry) ExploitService.MODE_DRY else ExploitService.MODE_JAILBREAK
+        val i = Intent(ctx, ExploitService::class.java)
+            .putExtra(ExploitService.EXTRA_MODE, mode)
+            .putExtra(ExploitService.EXTRA_BUNDLE, Jailbreak.bundle(ctx) ?: MagiskBundles.resolve(ctx))
+            .putExtra(ExploitService.EXTRA_SELINUX_RESTORE, Jailbreak.selinuxRestore(ctx))
+        try {
+            ctx.startForegroundService(i)
+        } catch (t: Throwable) {
+            Log.e(TAG, "runNow failed", t)
+        }
+    }
+
+    /**
+     * Arm for the next boot.  The reboot itself is best effort: an app cannot
+     * call PowerManager.reboot() without the signature REBOOT permission, so if
+     * this fails the UI must tell the user to reboot the watch by hand.
+     */
+    fun armAndReboot(ctx: Context): Boolean {
+        Jailbreak.setArmed(ctx, true)
+        return runCatching {
+            Runtime.getRuntime().exec(arrayOf("reboot")).waitFor()
+            true
+        }.getOrDefault(false)
+    }
+
+    fun disarm(ctx: Context) = Jailbreak.setArmed(ctx, false)
+
+    /**
+     * Stop everything.  The payload runs as a CHILD OF THIS PROCESS, so killing
+     * the process is the only reliable stop; leaving it alive would keep a
+     * threads/task spray running against a device that may be left permissive.
+     */
+    fun stopEverything(ctx: Context) {
+        runCatching { ctx.stopService(Intent(ctx, ExploitService::class.java)) }
+        Process.killProcess(Process.myPid())
+    }
+
+    /**
+     * SOFT REBOOT -- restart the Android runtime, keep the root.
+     *
+     * `setprop ctl.restart zygote` makes init restart zygote, which takes
+     * system_server and every app down with it.  Nothing else is touched: the
+     * KERNEL is not rebooted, so the root session survives, and the payload's
+     * file-channel listener is a `setsid()`'d process reparented to init, so it
+     * survives too.  That is the whole point -- a normal reboot would throw the
+     * root session away and force another exploit run.
+     *
+     * The command is backgrounded on the device on purpose: restarting zygote
+     * kills THIS app mid-call, so the `sh -c` must answer before the framework
+     * goes down and the actual restart must happen a moment later.
+     *
+     * Returns true when the channel accepted the command.  A true return does
+     * NOT prove the framework came back -- observe the watch for that.
+     */
+    fun softReboot(ctx: Context): Boolean {
+        val cmd = "(sleep 1; setprop ctl.restart zygote) >/dev/null 2>&1 &"
+        val r = RootChannel.exec(ctx, cmd, 6_000)
+        Log.i(TAG, "softReboot: accepted=${r != null} rc=${r?.rc} out=${r?.out?.trim()}")
+        return r != null
+    }
+
+    /** Live probe, for a UI refresh that must not trust a cached verdict. */
+    fun rootedNow(ctx: Context): Boolean = RootProbe.probe(ctx, live = true).rooted
+
+    /** Open the Magisk manager so the user can see su/deny lists. */
+    fun openMagisk(ctx: Context) {
+        for (pkg in listOf("com.topjohnwu.magisk", "io.github.huskydg.magisk")) {
+            val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: continue
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { ctx.startActivity(i) }
+            return
+        }
+        Log.w(TAG, "openMagisk: no manager installed")
+    }
+}

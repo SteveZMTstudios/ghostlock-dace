@@ -1,0 +1,22 @@
+[+] startup context pid=5328 uid=2000 euid=2000 gid=2000 egid=2000 boot_ms=142800 attr=u:r:shell:s0 enforce=1
+[+] state pid=5328 ce=locked procs=539 memfree=130884 kB memavail=819592 kB swapfree=1317372 kB zone_free=32721 zone_managed=454244 pcp_sum=1254 pcp_max=385 batch=63 high=452 mm_struct=208/13/208 alloc_pages_per_s=501
+2
+--- last 18 ---
+[*] [churn] 1181 vmstat-pages/s memfree=106032 kB memavail=712564 kB
+[*] [slab] whole prepare: mm 1312->1280 (-32) slabs 88->86 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=8) pool(held=1040 seed=0 rel_pairs=40) mov_pages=0 mov_us=0
+[*] [spray] payload ready +3329ms
+[*] prepare_kernel_page ok attempt=1 +3676ms
+[*] [T+14606ms]   heap spray done
+[*] witness[W2: cred]: no worker yet (child not rooted) -- page ffffff8039268000 unverified
+[*] consumer thread tid=13708 cpu=1 (target=1)
+[*] owner thread tid=13707 cpu=0
+[*] waiter thread tid=13706 cpu=0
+[*] waiter futex armed tid=13706 cpu=0 wait_sec=1
+[*] main requeue target waiter_tid=13706 self=5328 cpu=0
+[*] main requeue ret=-1 errno=35 (EDEADLK as upstream expects)
+[+]   [ckpt] enforce=0 -- write LANDED before the join
+[*] waiter futex done tid=13706 cpu=0 ret=-1 errno=11 sigusr1=2
+[*] mcast route enter walk#2 self=13706 cpu=0 waiter_tid=13706 page=ffffff8039268000 lock=ffffff8039268e80 task=ffffff8039269280 target=ffffff8035709998 value=ffffff8002b7cab8 off=96 attempts=3 probe=0
+[*] mcast shape=A tri=0 pc=ffffff8035709990 right=ffffff8002b7cab8 left=0000000000000000 lock=ffffff8039268e80 task=ffffff8039269280
+[*] mcast route seq=1 walk#2 lock=ffffff8039268e80 prev_ret=0 prev_errno=0 calls=0 success=0 self=13706 cpu=0

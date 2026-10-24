@@ -1,0 +1,7 @@
+attempt=3 outcome=PANIC(reboot) t=20s fresh=1 last_stage=0
+host_mem_before_trim=MemFree:           11704 kB zone_free=2742 
+host_mem_after_trim=MemFree:           11704 kB zone_free=2742  (host trim disabled)
+host_mem_at_fire=MemFree:           10412 kB
+zone_free=2907
+state_line=[+] state pid=5160 ce=locked procs=458 memfree=299232 kB memavail=862524 kB swapfree=1275644 kB zone_free=74808 zone_managed=454244 pcp_sum=1192 pcp_max=391 batch=63 high=452 mm_struct=208/13/208 alloc_pages_per_s=10
+crash=

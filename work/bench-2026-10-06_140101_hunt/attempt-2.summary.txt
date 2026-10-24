@@ -1,0 +1,7 @@
+attempt=2 outcome=PANIC(reboot) t=0s fresh=1
+host_mem_before_trim=MemFree:           21228 kB zone_free=5697 
+host_mem_after_trim=MemFree:           48752 kB
+zone_free=11684
+host_mem_at_fire=MemFree:           11360 kB
+zone_free=2563
+state_line=[+] state pid=4989 ce=locked procs=439 memfree=185708 kB memavail=852676 kB swapfree=1339132 kB zone_free=46427 zone_managed=454244 pcp_sum=1245 pcp_max=373 batch=63 high=452 mm_struct=224/14/224 alloc_pages_per_s=663

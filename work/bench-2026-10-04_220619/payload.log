@@ -1,0 +1,54 @@
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| [*] waiter futex armed tid=8981 cpu=0 wait_sec=1
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| main requeue target waiter_tid=8981 self=3263 cpu=0
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| [*] main requeue target waiter_tid=8981 self=3263 cpu=0
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| waiter futex armed tid=8981 cpu=0 wait_sec=1
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| main requeue ret=-1 errno=35 (EDEADLK as upstream expects)
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| [*] main requeue ret=-1 errno=35 (EDEADLK as upstream expects)
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| [+]   [ckpt] enforce=0 -- write LANDED before the join
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| [*] waiter futex done tid=8981 cpu=0 ret=-1 errno=11 sigusr1=2
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| waiter futex done tid=8981 cpu=0 ret=-1 errno=11 sigusr1=2
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| [*] mcast route enter walk#2 self=8981 cpu=0 waiter_tid=8981 page=ffffff8036284000 lock=ffffff8036284e80 task=ffffff8036285280 target=ffffff80567c2b98 value=ffffff8002b7cab8 off=96 attempts=1 probe=0
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| mcast route enter walk#2 self=8981 cpu=0 waiter_tid=8981 page=ffffff8036284000 lock=ffffff8036284e80 task=ffffff8036285280 target=ffffff80567c2b98 value=ffffff8002b7cab8 off=96 attempts=1 probe=0
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| [*] mcast shape=A tri=0 pc=ffffff80567c2b90 right=ffffff8002b7cab8 left=0000000000000000
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| mcast shape=A tri=0 pc=ffffff80567c2b90 right=ffffff8002b7cab8 left=0000000000000000
+10-04 22:07:56.424  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| [*] mcast route seq=1 walk#2 lock=ffffff8036284e80 prev_ret=0 prev_errno=0 calls=0 success=0 self=8981 cpu=0
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| mcast route seq=1 walk#2 lock=ffffff8036284e80 prev_ret=0 prev_errno=0 calls=0 success=0 self=8981 cpu=0
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| [*] consumer FIRE seq=1 tid=8981 self=8983 cpu=2 calls_this=0
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| consumer FIRE seq=1 tid=8981 self=8983 cpu=2 calls_this=0
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| [*] consumer seq=1 setattr done tid=8981 nice=1 ret=0 errno=0 self=8983 cpu=2 stamp_ret=-1 stamp_errno=99
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| consumer seq=1 setattr done tid=8981 nice=1 ret=0 errno=0 self=8983 cpu=2 stamp_ret=-1 stamp_errno=99
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| [*] mcast route won seq=1 walk#2 lock=ffffff8036284e80
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| mcast route won seq=1 walk#2 lock=ffffff8036284e80
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| [*] mcast route done=1 calls=1 success=1 step=0 errno=0
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| mcast route done=1 calls=1 success=1 step=0 errno=0
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| [*] owner holding f_pi_target, chained on f_pi_chain ret=0 errno=0 cpu=0
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| owner holding f_pi_target, chained on f_pi_chain ret=0 errno=0 cpu=0
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.425  2459  2459 I GhostLock: PL|   [ckpt] route_done step=0 err=0 calls=1 success=1
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| [*]   [ckpt] route_done step=0 err=0 calls=1 success=1
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| witness: worker forked pid=8987 (reads /proc/kpageflags as root)
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| [*] witness: worker forked pid=8987 (reads /proc/kpageflags as root)
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| [T+12599ms]   PI route done
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| second write target=0xffffff80567c2b90 mode=2 (same page, no respray)
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| route slot=1 lock=ffffff8036286800 w0=ffffff8036286a00 task=ffffff8036286c00
+10-04 22:07:56.425  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.426  2459  2459 I GhostLock: PL| [*] [T+12599ms]   PI route done
+10-04 22:07:56.426  2459  2459 I GhostLock: PL| owner thread tid=8989 cpu=0
+10-04 22:07:56.426  2459  2459 I GhostLock: PL| 
+10-04 22:07:56.426  2459  2459 I GhostLock: PL| À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€À€

@@ -1,0 +1,5 @@
+10-04 15:16:40.545  3147  3147 I GhostLock: payload-log: 463 lines
+10-04 15:17:04.766  3147  3147 I GhostLock: payload-log: 463 lines
+10-04 15:17:29.017  3147  3147 I GhostLock: payload-log: 463 lines
+10-04 15:17:53.953  3147  3147 I GhostLock: payload-log: 463 lines
+10-04 15:18:19.070  3147  3147 I GhostLock: payload-log: 463 lines

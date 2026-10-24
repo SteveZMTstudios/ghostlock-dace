@@ -1,0 +1,1 @@
+kernel_panic,oops:_fatal_exception

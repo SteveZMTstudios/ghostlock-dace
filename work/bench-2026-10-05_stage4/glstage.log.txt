@@ -1,0 +1,73 @@
+===================== glstage Mon Oct  5 20:17:41 CST 2026 =====================
+===================== glstage Mon Oct  5 20:17:41 CST 2026 =====================
+[skip] already ran this boot -- exiting
+[env] uid=0 attr=u:r:kernel:s0 enforce=Permissive
+/data/local/tmp/glstage.sh[33]: uname: inaccessible or not found
+[env] kernel=
+---- magisk tmpfs ----
+/data/local/tmp/glstage.sh[51]: mount: inaccessible or not found
+[tmpfs] mount rc=127
+/data/local/tmp/glstage.sh[51]: mkdir: inaccessible or not found
+[tmpfs] mkdir rc=127
+/data/local/tmp/glstage.sh[52]: grep: inaccessible or not found
+/data/local/tmp/glstage.sh[53]: head: inaccessible or not found
+[protect] boot= init_boot= vbmeta= dtbo= recovery=
+[protect] VERDICT: FAILED (boot= init_boot=)
+[protect] control(must all be 0): userdata= persist= cache= metadata=
+---- domain probe ----
+/data/local/tmp/glstage.sh[74]: runcon: inaccessible or not found
+[domain] runcon magisk rc=127
+/data/local/tmp/glstage.sh[78]: head: inaccessible or not found
+/data/local/tmp/glstage.sh[98]: rm: inaccessible or not found
+---- (a) MAGISKTMP=/debug_ramdisk/.magisk runcon u:r:magisk:s0 /data/adb/magisk/magisk --daemon ----
+/data/local/tmp/glstage.sh[98]: can't create /data/local/tmp/d.a.out: Permission denied
+/data/local/tmp/glstage.sh[98]: sleep: inaccessible or not found
+/data/local/tmp/glstage.sh[98]: can't open /data/local/tmp/d.a.out: Permission denied
+[a] out=[]
+[a] procs:
+/data/local/tmp/glstage.sh[98]: grep: inaccessible or not found
+[a] sockets= tmpfs:
+/data/local/tmp/glstage.sh[98]: head: inaccessible or not found
+[a] magisk -v rc=127 bytes=82 out=[/data/local/tmp/glstage.sh[98]: /data/adb/magisk/magisk: inaccessible or not found]
+/data/local/tmp/glstage.sh[99]: rm: inaccessible or not found
+---- (b) MAGISKTMP=/debug_ramdisk/.magisk  /data/adb/magisk/magisk --daemon ----
+/data/local/tmp/glstage.sh[99]: can't create /data/local/tmp/d.b.out: Permission denied
+/data/local/tmp/glstage.sh[99]: sleep: inaccessible or not found
+/data/local/tmp/glstage.sh[99]: can't open /data/local/tmp/d.b.out: Permission denied
+[b] out=[]
+[b] procs:
+/data/local/tmp/glstage.sh[99]: grep: inaccessible or not found
+[b] sockets= tmpfs:
+/data/local/tmp/glstage.sh[99]: head: inaccessible or not found
+[b] magisk -v rc=127 bytes=82 out=[/data/local/tmp/glstage.sh[99]: /data/adb/magisk/magisk: inaccessible or not found]
+/data/local/tmp/glstage.sh[103]: rm: inaccessible or not found
+---- (c) MAGISKTMP=/debug_ramdisk/.magisk runcon u:r:magisk:s0 /debug_ramdisk/.magisk/magisk --daemon ----
+/data/local/tmp/glstage.sh[103]: can't create /data/local/tmp/d.c.out: Permission denied
+/data/local/tmp/glstage.sh[103]: sleep: inaccessible or not found
+/data/local/tmp/glstage.sh[103]: can't open /data/local/tmp/d.c.out: Permission denied
+[c] out=[]
+[c] procs:
+/data/local/tmp/glstage.sh[103]: grep: inaccessible or not found
+[c] sockets= tmpfs:
+/data/local/tmp/glstage.sh[103]: head: inaccessible or not found
+[c] magisk -v rc=127 bytes=83 out=[/data/local/tmp/glstage.sh[103]: /data/adb/magisk/magisk: inaccessible or not found]
+/data/local/tmp/glstage.sh[104]: rm: inaccessible or not found
+---- (d) MAGISKTMP=/debug_ramdisk/.magisk  /debug_ramdisk/.magisk/magisk --daemon ----
+/data/local/tmp/glstage.sh[104]: can't create /data/local/tmp/d.d.out: Permission denied
+/data/local/tmp/glstage.sh[104]: sleep: inaccessible or not found
+/data/local/tmp/glstage.sh[104]: can't open /data/local/tmp/d.d.out: Permission denied
+[d] out=[]
+[d] procs:
+/data/local/tmp/glstage.sh[104]: grep: inaccessible or not found
+[d] sockets= tmpfs:
+/data/local/tmp/glstage.sh[104]: head: inaccessible or not found
+[d] magisk -v rc=127 bytes=83 out=[/data/local/tmp/glstage.sh[104]: /data/adb/magisk/magisk: inaccessible or not found]
+---- (e) no MAGISKTMP, runcon magisk ----
+/data/local/tmp/glstage.sh[107]: can't create /data/local/tmp/d.e.out: Permission denied
+/data/local/tmp/glstage.sh[108]: sleep: inaccessible or not found
+/data/local/tmp/glstage.sh[109]: can't open /data/local/tmp/d.e.out: Permission denied
+[e] out=[]
+/data/local/tmp/glstage.sh[110]: grep: inaccessible or not found
+---- /cache/magisk.log ----
+/data/local/tmp/glstage.sh[112]: tail: inaccessible or not found
+===================== glstage done =====================

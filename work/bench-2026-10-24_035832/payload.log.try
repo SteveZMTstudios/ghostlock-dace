@@ -1,0 +1,16 @@
+10-24 04:09:48.122  5833  5833 I GhostLock: PL| <s> route=shizuku dry=false
+10-24 04:09:48.122  5833  5833 I GhostLock: PL| <s> payload=/data/app/~~Gg-5tiL_K9qNMqpIGj21eQ==/io.github.ghostlock.dace-F3iMGx9yEAANqyLv1ByF8g==/lib/arm/libghostlock64.so exists=true
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> Shizuku 服务端没有运行（权限已授予也没用）。启动方式：把 Shizuku 的 starter 当程序跑一次 —— adb shell <apk>/lib/arm/libshizuku.so（或在 Shizuku 应用里点“通过 ADB 启动”）。 服务端不在时无法用 shell 域跑载荷。
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> waiting for the Shizuku binder (push follows our foreground transition)...
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> error: the Shizuku binder did not arrive within 20s
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> recipe keys=34 (app env forwarded=0)
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> shizuku status=NOT_RUNNING
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> ping=false
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> uid=-1
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> version=-1
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> preV11=false
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> perm=-1
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> selinux=?
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> pkg=13.6.0.r1086.w3000.wear
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <s> error: Shizuku is not ready (NOT_RUNNING)
+10-24 04:09:48.123  5833  5833 I GhostLock: PL| <b> finished rc=-1

@@ -1,0 +1,17 @@
+10-03 23:55:49.788  3724  3724 I GhostLock: PL| [*] cpu pair: main=0 consumer=1
+10-03 23:55:49.788  3724  3724 I GhostLock: PL| [*] runtime home=/data/user_de/0/io.github.ghostlock.dace/files sock=/data/user_de/0/io.github.ghostlock.dace/files/glroot.sock su=/data/user_de/0/io.github.ghostlock.dace/files/su
+10-03 23:55:49.788  3724  3724 I GhostLock: PL| [*] runtime home=/data/user_de/0/io.github.ghostlock.dace/files script=/data/user_de/0/io.github.ghostlock.dace/files/.ghostlock_root.sh
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [*] [settle] churn metric = memfree-kB/s
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [*] [settle] waiting for <=2048 memfree-kB/s for 3 consecutive samples (min 3000ms, cap 60000ms, window 5000ms)
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [*] [settle] +5.0s memfree-kB/s=13642 calm<=2048 quiet=0/3
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [*] [settle] +10.0s memfree-kB/s=6374 calm<=2048 quiet=0/3
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [*] [settle] +15.0s memfree-kB/s=1004 calm<=2048 quiet=1/3
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [*] [settle] +20.0s memfree-kB/s=937 calm<=2048 quiet=2/3
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [*] [settle] +25.0s memfree-kB/s=771 calm<=2048 quiet=3/3
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [+] [settle] firing: memfree-kB/s=771 (calm<=2048) after 25000ms, 5 samples
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [-] perf_event_open failed errno=13
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [-] current task leak failed; forged waiter keeps init_task
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [*] kernel: 4.14.357-Alchemy
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [*] no external offsets match at /data/user_de/0/io.github.ghostlock.dace/files/offsets.json
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [!] no offsets for kernel: 4.14.357-Alchemy
+10-03 23:55:49.789  3724  3724 I GhostLock: PL| [bridge] runner exited rc=255 (raw status 65280)

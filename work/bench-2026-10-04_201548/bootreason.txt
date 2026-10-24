@@ -1,0 +1,1 @@
+no-reboot-during-run (bootreason here is stale: reboot,userrequested)

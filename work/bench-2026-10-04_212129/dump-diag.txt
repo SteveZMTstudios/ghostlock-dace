@@ -1,0 +1,1 @@
+10-04 21:27:12.429  3198  3198 I GhostLock: payload-log: 1260 lines

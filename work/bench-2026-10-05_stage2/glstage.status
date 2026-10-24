@@ -1,0 +1,6 @@
+stage=deploying
+stage=failed
+result=com.topjohnwu.magisk is not installed (or pm path failed)
+stage=deploying
+stage=failed
+result=com.topjohnwu.magisk is not installed (or pm path failed)

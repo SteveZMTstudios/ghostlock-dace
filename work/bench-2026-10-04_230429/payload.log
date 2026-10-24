@@ -1,0 +1,24 @@
+10-04 23:06:49.411  2269  2269 I GhostLock: PL| cpu pair: main=0 consumer=1
+10-04 23:06:49.412  2269  2269 I GhostLock: PL| 
+10-04 23:06:49.412  2269  2269 I GhostLock: PL| runtime home=/data/user_de/0/io.github.ghostlock.dace/files sock=/data/user_de/0/io.github.ghostlock.dace/files/glroot.sock su=/data/user_de/0/io.github.ghostlock.dace/files/su
+10-04 23:06:49.412  2269  2269 I GhostLock: PL| 
+10-04 23:06:49.412  2269  2269 I GhostLock: PL| runtime home=/data/user_de/0/io.github.ghostlock.dace/files script=/data/user_de/0/io.github.ghostlock.dace/files/.ghostlock_root.sh
+10-04 23:06:49.412  2269  2269 I GhostLock: PL| 
+10-04 23:06:49.412  2269  2269 I GhostLock: PL| [settle] churn metric = memfree-kB/s
+10-04 23:06:49.412  2269  2269 I GhostLock: PL| 
+10-04 23:06:49.412  2269  2269 I GhostLock: PL| [settle] waiting for <=2048 memfree-kB/s for 3 consecutive samples (min 3000ms, cap 60000ms, window 5000ms)
+10-04 23:06:49.412  2269  2269 I GhostLock: PL| 
+10-04 23:06:49.412  2269  2269 I GhostLock: PL| [settle] +5.0s memfree-kB/s=3636 calm<=2048 quiet=0/3
+10-04 23:06:49.412  2269  2269 I GhostLock: PL| 
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| cpu pair: main=0 consumer=1
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| 
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| runtime home=/data/user_de/0/io.github.ghostlock.dace/files sock=/data/user_de/0/io.github.ghostlock.dace/files/glroot.sock su=/data/user_de/0/io.github.ghostlock.dace/files/su
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| 
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| runtime home=/data/user_de/0/io.github.ghostlock.dace/files script=/data/user_de/0/io.github.ghostlock.dace/files/.ghostlock_root.sh
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| 
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| [settle] churn metric = memfree-kB/s
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| 
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| [settle] waiting for <=2048 memfree-kB/s for 3 consecutive samples (min 3000ms, cap 60000ms, window 5000ms)
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| 
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| [settle] +5.0s memfree-kB/s=3636 calm<=2048 quiet=0/3
+10-04 23:06:49.938  2269  2269 I GhostLock: PL| 

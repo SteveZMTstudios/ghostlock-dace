@@ -1,0 +1,8 @@
+attempt=1 outcome=PANIC(boot_id changed) t=5s fresh=1 last_stage=
+bootreason=kernel_panic,oops:_fatal_exception panicked=1
+host_mem_before_trim=MemFree:           11564 kB zone_free=2658 
+host_mem_after_trim=MemFree:           11564 kB zone_free=2658  (host trim disabled)
+host_mem_at_fire=MemFree:           12072 kB
+zone_free=3615
+state_line=[+] state pid=5305 ce=locked procs=508 memfree=212512 kB memavail=808900 kB swapfree=1273596 kB zone_free=53128 zone_managed=454244 pcp_sum=1015 pcp_max=332 batch=63 high=452 mm_struct=224/14/224 alloc_pages_per_s=28
+crash=attempt-1.ramoops: -> fatal pc = rt_mutex_adjust_prio_chain+0x4b8/0x14c0 (attributed by tid 8243);fault = 0000007fe58dbfbf (USER VA);attempt fatal pc fault; | 

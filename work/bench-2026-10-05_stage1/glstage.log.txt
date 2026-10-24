@@ -1,0 +1,77 @@
+===================== glstage Mon Oct  5 19:51:18 CST 2026 =====================
+[env] uid=0 attr=u:r:kernel:s0 enforce=Permissive checkreqprot=0
+[env] kernel=5.15.144-android13-8-gc8ae98590581-ab151 home=/data/local/tmp
+[protect] probe ok: BLKROSET is partition-scoped (userdata stayed ro=0)
+[protect] 55 partition(s) marked read-only, 0 refused
+[protect]   boot           ro=1
+[protect]   init_boot      ro=1
+[protect]   vendor_boot    ro=1
+[protect]   dtbo           ro=1
+[protect]   recovery       ro=1
+[protect]   vbmeta         ro=1
+[protect]   vbmeta_system  ro=1
+[protect]   super          ro=1
+[protect]   persist        ro=1
+[protect]   userdata       ro=0
+[protect]   cache          ro=1
+[protect]   metadata       ro=1
+[protect] VERDICT: boot+init_boot are read-only at the block layer -- accidental flash is blocked
+---- /data/adb before ----
+total 11
+drwx------  2 root   root   3452 2026-10-01 00:04 .
+drwxrwx--x 50 system system 4096 2026-10-05 19:50 ..
+ls: /data/adb/magisk/: No such file or directory
+[magisk] seeded /data/adb/magisk from /data/local/tmp/glm2
+[magisk] version: 30.7:MAGISK:R (30700)
+[magisk] magiskpolicy --magisk --live rc=0
+[magisk] chcon magisk_exec rc=0 -> u:object_r:magisk_exec:s0 /data/adb/magisk/magisk
+===================== glstage Mon Oct  5 19:53:42 CST 2026 =====================
+[env] uid=0 attr=u:r:kernel:s0 enforce=Permissive checkreqprot=0
+[env] kernel=5.15.144-android13-8-gc8ae98590581-ab151 home=/data/local/tmp
+[protect] probe ok: BLKROSET is partition-scoped (userdata stayed ro=0)
+[protect] 55 partition(s) marked read-only, 0 refused
+[protect]   boot           ro=1
+[protect]   init_boot      ro=1
+[protect]   vendor_boot    ro=1
+[protect]   dtbo           ro=1
+[protect]   recovery       ro=1
+[protect]   vbmeta         ro=1
+[protect]   vbmeta_system  ro=1
+[protect]   super          ro=1
+[protect]   persist        ro=1
+[protect]   userdata       ro=0
+[protect]   cache          ro=1
+[protect]   metadata       ro=1
+[protect] VERDICT: boot+init_boot are read-only at the block layer -- accidental flash is blocked
+---- /data/adb before ----
+total 23
+drwx------  6 root   root   3452 2026-10-05 19:51 .
+drwxrwx--x 50 system system 4096 2026-10-05 19:52 ..
+drwx------  2 root   root   3452 2026-10-05 19:51 magisk
+drwxrwxrwx  2 root   root   3452 2026-10-05 19:51 modules
+drwxrwxrwx  2 root   root   3452 2026-10-05 19:51 post-fs-data.d
+drwxrwxrwx  2 root   root   3452 2026-10-05 19:51 service.d
+total 2946
+drwx------ 2 root root    3452 2026-10-05 19:51 .
+drwx------ 6 root root    3452 2026-10-05 19:51 ..
+-rwxr-xr-x 1 root root    4095 2026-10-05 19:51 addon.d.sh
+-rw-r--r-- 1 root root    5518 2026-10-05 19:51 app_functions.sh
+-rwxr-xr-x 1 root root    7197 2026-10-05 19:51 boot_patch.sh
+-rwxr-xr-x 1 root root  154248 2026-10-05 19:51 bootctl
+-rwxr-xr-x 1 root root 1282828 2026-10-05 19:51 busybox
+-rwxr-xr-x 1 root root    3776 2026-10-05 19:51 init-ld
+-rwxr-xr-x 1 root root  256808 2026-10-05 19:51 magisk
+-rwxr-xr-x 1 root root  751684 2026-10-05 19:51 magiskboot
+-rwxr-xr-x 1 root root  165624 2026-10-05 19:51 magiskinit
+-rwxr-xr-x 1 root root  256104 2026-10-05 19:51 magiskpolicy
+-rwxr-xr-x 1 root root     612 2026-10-05 19:51 module_installer.sh
+-rwxr-xr-x 1 root root   70013 2026-10-05 19:51 stub.apk
+-rwxr-xr-x 1 root root    4762 2026-10-05 19:51 uninstaller.sh
+-rw-r--r-- 1 root root   20418 2026-10-05 19:51 util_functions.sh
+[magisk] using the already-installed runtime at /data/adb/magisk
+[magisk] version: 
+[magisk] magiskpolicy --magisk --live rc=0
+[magisk] chcon magisk_exec rc=0 -> u:object_r:magisk_exec:s0 /data/adb/magisk/magisk
+[magisk] runcon init --daemon rc=0
+[magisk] NO magiskd process found
+===================== glstage done =====================

@@ -1,0 +1,8 @@
+attempt=1 outcome=PANIC(boot_id changed) t=10s fresh=1 last_stage=[*] === W1: SELinux ===
+bootreason=kernel_panic,oops:_fatal_exception panicked=1
+host_mem_before_trim=MemFree:           12588 kB zone_free=1880 
+host_mem_after_trim=MemFree:           12588 kB zone_free=1880  (host trim disabled)
+host_mem_at_fire=MemFree:           11716 kB
+zone_free=3129
+state_line=[+] state pid=5195 ce=locked procs=441 memfree=185872 kB memavail=820348 kB swapfree=1280764 kB zone_free=46468 zone_managed=454244 pcp_sum=1050 pcp_max=342 batch=63 high=452 mm_struct=272/17/272 alloc_pages_per_s=40
+crash=attempt-1.ramoops: -> fatal pc = rt_mutex_adjust_prio_chain+0x4b8/0x14c0 (attributed by tid 10742);fault = 0000007fe22bcfbf (USER VA);attempt fatal pc fault; | 

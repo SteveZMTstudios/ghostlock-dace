@@ -1,0 +1,2 @@
+10-04 22:07:59.968  2459  2459 I GhostLock: boot: android.intent.action.LOCKED_BOOT_COMPLETED locked=true armed=false
+10-04 22:07:59.969  2459  2459 W GhostLock: boot: previous run never finished (stage='preparing') -- failure cue

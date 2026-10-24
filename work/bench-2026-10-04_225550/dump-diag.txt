@@ -1,0 +1,5 @@
+10-04 22:58:25.236  2098  2098 I GhostLock: payload-log: 203 lines
+10-04 22:58:25.582  2098  2098 I GhostLock: payload-log: 203 lines
+10-04 22:58:51.200  2098  2098 I GhostLock: payload-log: 203 lines
+10-04 22:59:42.306  2098  2098 I GhostLock: payload-log: 203 lines
+10-04 23:00:33.001  2098  2098 I GhostLock: payload-log: 203 lines

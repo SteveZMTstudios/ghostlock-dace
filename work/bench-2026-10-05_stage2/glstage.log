@@ -1,0 +1,130 @@
+===================== glstage Mon Oct  5 20:06:11 CST 2026 =====================
+[env] uid=0 attr=u:r:kernel:s0 enforce=Permissive checkreqprot=0
+[env] kernel=5.15.144-android13-8-gc8ae98590581-ab151
+---- BEFORE ----
+[fs] /debug_ramdisk           drwxr-xr-x 2 root root 4096 2009-01-01 08:00 /debug_ramdisk
+[fs] /debug_ramdisk/.magisk   ls: /debug_ramdisk/.magisk: No such file or directory
+[fs] /.magisk                 ls: /.magisk: No such file or directory
+[fs] /dev/.magisk             ls: /dev/.magisk: No such file or directory
+[before] procs matching 'magisk': 0
+[before] unix sockets matching 'magisk': 0
+---- magisk_from_app.sh --protect-boot --apply-policy --daemon --stages ----
+[*] assemble from app: pkg=com.topjohnwu.magisk uid=0 root=1 dest=/data/adb/magisk
+[!] com.topjohnwu.magisk is not installed (or pm path failed)
+[deploy] rc=1
+[protect] boot=0 init_boot=0 vbmeta=0 dtbo=0 recovery=0
+[protect] VERDICT: FAILED (boot=0 init_boot=0)
+[protect] control(must all be 0): userdata=0 persist=0 cache=0 metadata=0
+---- /data/adb ----
+total 23
+drwx------  6 root   root   u:object_r:adb_data_file:s0          3452 2026-10-05 19:51 .
+drwxrwx--x 50 system system u:object_r:system_data_root_file:s0  4096 2026-10-05 20:04 ..
+drwx------  2 root   root   u:object_r:adb_data_file:s0          3452 2026-10-05 19:51 magisk
+drwxrwxrwx  2 root   root   u:object_r:adb_data_file:s0          3452 2026-10-05 19:51 modules
+drwxrwxrwx  2 root   root   u:object_r:adb_data_file:s0          3452 2026-10-05 19:51 post-fs-data.d
+drwxrwxrwx  2 root   root   u:object_r:adb_data_file:s0          3452 2026-10-05 19:51 service.d
+---- /data/adb/magisk ----
+total 2946
+drwx------ 2 root root u:object_r:adb_data_file:s0     3452 2026-10-05 19:51 .
+drwx------ 6 root root u:object_r:adb_data_file:s0     3452 2026-10-05 19:51 ..
+-rwxr-xr-x 1 root root u:object_r:adb_data_file:s0     4095 2026-10-05 19:51 addon.d.sh
+-rw-r--r-- 1 root root u:object_r:adb_data_file:s0     5518 2026-10-05 19:51 app_functions.sh
+-rwxr-xr-x 1 root root u:object_r:adb_data_file:s0     7197 2026-10-05 19:51 boot_patch.sh
+-rwxr-xr-x 1 root root u:object_r:adb_data_file:s0   154248 2026-10-05 19:51 bootctl
+-rwxr-xr-x 1 root root u:object_r:adb_data_file:s0  1282828 2026-10-05 19:51 busybox
+---- (a) plain magisk --daemon, no magisk tmpfs ----
+[a] rc=0 out=[]
+[snap:a] procs:
+[snap:a] unix sockets: 0
+[snap:a] -c= -v=
+---- (b) create the magisk tmpfs, then plain --daemon ----
+mkdir: '/debug_ramdisk/.magisk': Read-only file system
+mount: 'tmpfs'->'/debug_ramdisk/.magisk': No such file or directory
+mkdir: '/debug_ramdisk/.magisk': Read-only file system
+ls: /debug_ramdisk/.magisk: No such file or directory
+[b] rc=0 out=[]
+[snap:b] procs:
+[snap:b] unix sockets: 0
+[snap:b] -c= -v=
+---- (c) runcon u:r:magisk:s0 magisk --daemon ----
+[c] rc=1 out=[runcon: Could not set context to u:r:magisk:s0: Invalid argument|]
+===================== glstage Mon Oct  5 20:06:23 CST 2026 =====================
+[env] uid=0 attr=u:r:kernel:s0 enforce=Permissive checkreqprot=0
+[env] kernel=5.15.144-android13-8-gc8ae98590581-ab151
+---- BEFORE ----
+[fs] /debug_ramdisk           drwxr-xr-x 2 root root 4096 2009-01-01 08:00 /debug_ramdisk
+[fs] /debug_ramdisk/.magisk   ls: /debug_ramdisk/.magisk: No such file or directory
+[fs] /.magisk                 ls: /.magisk: No such file or directory
+[fs] /dev/.magisk             ls: /dev/.magisk: No such file or directory
+[before] procs matching 'magisk': 0
+[before] unix sockets matching 'magisk': 0
+---- magisk_from_app.sh --protect-boot --apply-policy --daemon --stages ----
+[*] assemble from app: pkg=com.topjohnwu.magisk uid=0 root=1 dest=/data/adb/magisk
+[!] com.topjohnwu.magisk is not installed (or pm path failed)
+[deploy] rc=1
+[protect] boot=0 init_boot=0 vbmeta=0 dtbo=0 recovery=0
+[protect] VERDICT: FAILED (boot=0 init_boot=0)
+[protect] control(must all be 0): userdata=0 persist=0 cache=0 metadata=0
+---- /data/adb ----
+total 23
+drwx------  6 root   root   u:object_r:adb_data_file:s0          3452 2026-10-05 19:51 .
+drwxrwx--x 50 system system u:object_r:system_data_root_file:s0  4096 2026-10-05 20:04 ..
+drwx------  2 root   root   u:object_r:adb_data_file:s0          3452 2026-10-05 19:51 magisk
+drwxrwxrwx  2 root   root   u:object_r:adb_data_file:s0          3452 2026-10-05 19:51 modules
+drwxrwxrwx  2 root   root   u:object_r:adb_data_file:s0          3452 2026-10-05 19:51 post-fs-data.d
+drwxrwxrwx  2 root   root   u:object_r:adb_data_file:s0          3452 2026-10-05 19:51 service.d
+---- /data/adb/magisk ----
+total 2946
+drwx------ 2 root root u:object_r:adb_data_file:s0     3452 2026-10-05 19:51 .
+drwx------ 6 root root u:object_r:adb_data_file:s0     3452 2026-10-05 19:51 ..
+-rwxr-xr-x 1 root root u:object_r:adb_data_file:s0     4095 2026-10-05 19:51 addon.d.sh
+-rw-r--r-- 1 root root u:object_r:adb_data_file:s0     5518 2026-10-05 19:51 app_functions.sh
+-rwxr-xr-x 1 root root u:object_r:adb_data_file:s0     7197 2026-10-05 19:51 boot_patch.sh
+-rwxr-xr-x 1 root root u:object_r:adb_data_file:s0   154248 2026-10-05 19:51 bootctl
+-rwxr-xr-x 1 root root u:object_r:adb_data_file:s0  1282828 2026-10-05 19:51 busybox
+---- (a) plain magisk --daemon, no magisk tmpfs ----
+[a] rc=0 out=[]
+[snap:c] procs:
+[snap:c] unix sockets: 0
+[snap:c] -c= -v=
+---- logcat (Magisk) ----
+---- /cache/magisk.log ----
+tail: /cache/magisk.log: No such file or directory
+===================== glstage done =====================
+[snap:a] procs:
+/data/local/tmp/glstage.sh[83]: grep: inaccessible or not found
+[snap:a] unix sockets: 
+/data/local/tmp/glstage.sh[83]: tail: inaccessible or not found
+/data/local/tmp/glstage.sh[83]: tail: inaccessible or not found
+[snap:a] -c= -v=
+---- (b) create the magisk tmpfs, then plain --daemon ----
+/data/local/tmp/glstage.sh[89]: mkdir: inaccessible or not found
+/data/local/tmp/glstage.sh[90]: mount: inaccessible or not found
+/data/local/tmp/glstage.sh[91]: mkdir: inaccessible or not found
+/data/local/tmp/glstage.sh[93]: ls: inaccessible or not found
+/data/local/tmp/glstage.sh[94]: can't create /data/local/tmp/magiskd.b.out: Permission denied
+/data/local/tmp/glstage.sh[95]: tr: inaccessible or not found
+[b] rc=1 out=[]
+/data/local/tmp/glstage.sh[96]: sleep: inaccessible or not found
+[snap:b] procs:
+/data/local/tmp/glstage.sh[97]: grep: inaccessible or not found
+[snap:b] unix sockets: 
+/data/local/tmp/glstage.sh[97]: tail: inaccessible or not found
+/data/local/tmp/glstage.sh[97]: tail: inaccessible or not found
+[snap:b] -c= -v=
+---- (c) runcon u:r:magisk:s0 magisk --daemon ----
+/data/local/tmp/glstage.sh[101]: can't create /data/local/tmp/magiskd.c.out: Permission denied
+/data/local/tmp/glstage.sh[102]: tr: inaccessible or not found
+[c] rc=1 out=[]
+/data/local/tmp/glstage.sh[103]: sleep: inaccessible or not found
+[snap:c] procs:
+/data/local/tmp/glstage.sh[104]: grep: inaccessible or not found
+[snap:c] unix sockets: 
+/data/local/tmp/glstage.sh[104]: tail: inaccessible or not found
+/data/local/tmp/glstage.sh[104]: tail: inaccessible or not found
+[snap:c] -c= -v=
+---- logcat (Magisk) ----
+/data/local/tmp/glstage.sh[107]: tail: inaccessible or not found
+---- /cache/magisk.log ----
+/data/local/tmp/glstage.sh[109]: tail: inaccessible or not found
+===================== glstage done =====================

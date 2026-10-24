@@ -1,0 +1,62 @@
+===================== glstage Mon Oct  5 20:14:16 CST 2026 =====================
+[env] uid=0 attr=u:r:kernel:s0 enforce=Permissive checkreqprot=0
+[env] kernel=5.15.144-android13-8-gc8ae98590581-ab151
+---- magisk tmpfs ----
+[fs] /debug_ramdisk           drwxr-xr-x 2 root root 4096 2009-01-01 08:00 /debug_ramdisk
+[fs] /debug_ramdisk/.magisk   ls: /debug_ramdisk/.magisk: No such file or directory
+[fs] /.magisk                 ls: /.magisk: No such file or directory
+[fs] /dev/.magisk             ls: /dev/.magisk: No such file or directory
+[tmpfs] mount over /debug_ramdisk rc=0
+[tmpfs] mkdir rc=0
+total 0
+drwxrwxrwx 3 root root u:object_r:tmpfs:s0  60 2026-10-05 20:14 .
+drwxr-xr-x 3 root root u:object_r:tmpfs:s0  60 2026-10-05 20:14 ..
+drwxrwxrwx 2 root root u:object_r:tmpfs:s0  40 2026-10-05 20:14 device
+---- magisk_from_app.sh --protect-boot --apply-policy --daemon --stages ----
+[*] assemble from app: pkg=com.topjohnwu.magisk uid=0 root=1 dest=/data/adb/magisk
+[*] pm path failed; using on-disk apk /data/app/~~7fnDWLal5jzk8ayVGwWFjA==/com.topjohnwu.magisk-cQrfBk4lWEVnrDuZD0uxDg==/base.apk
+[*] apk=/data/app/~~7fnDWLal5jzk8ayVGwWFjA==/com.topjohnwu.magisk-cQrfBk4lWEVnrDuZD0uxDg==/base.apk (11613864 bytes)
+[*] apk version: 30.7 (30700)
+[*] abi=armeabi-v7a
+[*] installing into /data/adb/magisk
+[*] magisk -c = 30.7:MAGISK:R (30700)   (apk says 30.7 ... 30700)
+[*] env_check: missing=[] boot-only-missing=[] util_ver=MAGISK_VER='30.7' util_code=MAGISK_VER_CODE=30700
+[*] protecting boot partitions (blockdev --setro)
+[*]   RO: /dev/block/by-name/boot
+[*]   RO: /dev/block/bootdevice/by-name/boot
+[*]   RO: /dev/block/by-name/init_boot
+[*]   RO: /dev/block/bootdevice/by-name/init_boot
+[*]   RO: /dev/block/by-name/vbmeta
+[*]   RO: /dev/block/bootdevice/by-name/vbmeta
+[*]   RO: /dev/block/by-name/vbmeta_system
+[*]   RO: /dev/block/bootdevice/by-name/vbmeta_system
+[*]   RO: /dev/block/by-name/dtbo
+[*]   RO: /dev/block/bootdevice/by-name/dtbo
+[*]   RO: /dev/block/by-name/recovery
+[*]   RO: /dev/block/bootdevice/by-name/recovery
+[*] policy backed up -> /data/local/tmp/magisk-deploy-backup/policy.orig
+[*] magiskpolicy --help (probe)
+[*] applying live sepolicy patch
+[*] policy reloaded (magisk rules applied)
+[*] starting magiskd
+[*] magisk --daemon rc=1
+[*] magiskd processes: 0
+[*] stage --post-fs-data
+[*]   rc=1
+[*] stage --service
+[*]   rc=1
+[*] stage --boot-complete
+[*]   rc=1
+[*] post-fs-data.d scripts: 0
+[*] done
+[deploy] rc=0
+[protect] boot=1 init_boot=1 vbmeta=1 dtbo=1 recovery=1
+[protect] VERDICT: boot+init_boot read-only at the block layer -- a mis-click on Install/Uninstall fails with EPERM
+[protect] control(must all be 0): userdata=0 persist=0 cache=0 metadata=0
+---- domain probe ----
+[domain] runcon magisk rc=0 out=[]
+-rwxr-xr-x 1 root root u:object_r:shell_data_file:s0  256808 2026-10-05 20:14 /data/adb/magisk/magisk
+---- (a) plain magisk --daemon ----
+[a] rc=1 out=[Start daemon on magisk tmpfs|]
+===================== glstage Mon Oct  5 20:14:24 CST 2026 =====================
+[skip] already ran this boot -- exiting
