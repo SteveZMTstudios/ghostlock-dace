@@ -651,3 +651,74 @@ x9 = x10 = 8b090021f8e10109  ← node->rb_left 是垃圾
 `enforce=1`、`pid1=u:r:init:s0`、`pid2=u:r:kernel:s0`、`system_server=u:r:system_server:s0`、
 `self=u:r:shell:s0`、`setprop rc=0`、`dmg=0`（无 `called before initial load_policy`）。
 `ro.boot.bootreason = kernel_panic,oops:_fatal_exception`（本次崩溃导致的重启）。
+
+---
+
+# 2026-10-25 01:4x ★★★ app299：同配置两发两个崩点（抽签），而 W1 内部重试 3 次 = 3 个悬垂 waiter
+
+## 取证已修：累积拉取把 58 行变成 460 行
+
+`hot.sh` 现在每次轮询把新增尾部追加进 `rn-$TAG-pay.acc.log`（按字节偏移；文件变短则重置），
+结束时累积副本胜出。app299 因此拿到 **460 行**（app298 只有 58 行）。
+提交 `79b9456`。
+
+## app298 vs app299（同二进制 gl268probe、同配方 LEAK_MIN_VOTES=0）
+
+| | app298 | app299 |
+|---|---|---|
+| 崩点 | `rb_erase+0x24`（`lr=rt_mutex_adjust_prio_chain+0x5a4`） | `rt_mutex_adjust_prio_chain+0x1b0` |
+| `x27`（lock） | `ffffff8002897b30` = `__exittext_end+0x2d57c`，内核映像尾部垃圾 | `0`（NULL） |
+| 入口 | `__do_sys_sched_setattr → __sched_setscheduler` | 同族 |
+| 被 adjust 的 task | `ffffff8049f49200`（slab 上真实 task） | `ffffff8058ee6c00` |
+
+⇒ **同一配置两发两个崩点，崩点本身是抽签。** 三者（`+0x1b0`/`+0x1364`/`rb_erase`）同一根：
+CMP_REQUEUE_PI 的 EDEADLK 回滚把 rt_waiter 悬垂在 waiter 线程内核栈上（CVE 本体），
+之后任何一次 `sched_setattr → rt_mutex_adjust_pi` 走到它，读到 `lock` 的三种可能取值
+（0 / 别人的锁 / 内核映像垃圾）就分别崩在三个点。
+
+## ★ 域差异的具体机制（本轮最硬产出）
+
+app299 的 W1 段（累积日志）：
+
+```
+W1: SELinux attempt 1/5
+slot1 owner == slot0 owner (ffffff8002bc26c0); walk 2 will follow a stale PI link
+task override: fake_task=ffffff8002bc26c0 fake_task2=ffffff8002bc26c0   ← 两 slot 同一 init_task
+prepare_kernel_page retry 1/12  (新页 ffffff8028804000，仍是同一个 init_task)
+prepare_kernel_page retry 2/12  (新页 ffffff8046204000)
+prepare_kernel_page ok attempt=3 (新页 ffffff8063434000)
+heap spray done → 崩 +0x1b0
+```
+
+| | app 域 | shell 域（res287 3-0） |
+|---|---|---|
+| W1 的 slot0/slot1 | **同一个 init_task** | `ffffff8068edb600` / `ffffff8067253600`，**两个不同 leaked task** |
+| W1 prepare 重试 | **3 次** | **1 次**（`ok attempt=1`） |
+| W1 内部 CVE 触发次数 | 3 ⇒ 3 个悬垂 waiter | 1 |
+| `[slab] whole prepare` | **无**（`mm slab probe unreadable errno=13`） | 有（`mm 852->804 (-48) slabs 54->51`） |
+
+**根因链**：app 域 W1 在 enforcing 期跑 ⇒ (a) `perf_event_open` 被 SELinux 拒 ⇒ owner 池空
+⇒ 两个 route slot 都退到 init_task；(b) **读 `/proc/slabinfo` 被拒（errno=13）**
+⇒ slab 几何探测失效 ⇒ `prepare_good_kernel_page` 的页闸门更保守 ⇒ 重试 3 次。
+每重试一次 = 重新 spray + 重新触发一次 `CMP_REQUEUE_PI`（EDEADLK 回滚）= 在内核栈上多留一个
+悬垂 rt_waiter。第三次布防的 walk 踩到前两次的残骸 ⇒ `+0x1b0`。
+
+## 对"app 先走一次 W1 再往下"的准确回答
+
+方向对，但机制不是"分两次 exec"（app292 单发全链同样崩，已证伪）。是两件事叠加：
+
+1. **owner 供给断层**：W1 只能用 init_task（且两 slot 相同，日志明写 `walk 2 will follow a
+   stale PI link`）；shizuku 域 W1 一开始就有两个不同的 leaked task。
+2. **W1 内部重试放大**：每次 prepare 失败重试都新触发一次 CVE，留下新的悬垂 waiter，
+   而重试的诱因是 enforcing 期读不到 `/proc/slabinfo`。
+
+## 下一步（按可测性排序）
+
+1. **让 slab 探测在 app 域不依赖 `/proc/slabinfo`**：payload 已从设备实测得到
+   `MM_ORDER=2`（slabinfo `mm_struct 16 objs/4 pages`），可在 slabinfo 不可读时直接使用
+   编译期常量并跳过 slab 校验，把 W1 重试次数压回 1。判据：`prepare_kernel_page ok attempt=1`
+   且 `[slab] whole prepare` 行恢复（或打一条 `slab probe skipped (denied)`）。
+2. 若重试压到 1 后 app 域 W1 能稳定过，再回到 W2 的 owner 池问题（
+   `walk_seq+2 > g_owner_count` 的重建）。
+3. `LEAK_MIN_VOTES=0` 的配方改动本轮**未取得判据**（崩点在 W1，未走到池报告）；
+   下一发取得 `owner pool: N tasks` 后再决定是否保留。
