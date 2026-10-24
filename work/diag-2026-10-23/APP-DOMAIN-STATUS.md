@@ -416,3 +416,54 @@ W1 won 后同进程继续，permissive 使 leak 质量恢复（app291 phase B �
 
 另记：app 域 W1 attempts 是 `1/15` 而 shizuku 是 `1/5`（recipe 写 `GHOSTLOCK_MAX_ATTEMPTS=5`）
 ⇒ app 侧某处仍在覆盖它（`Jailbreak.runnerEnv`？），待核。
+
+---
+
+# 2026-10-24 22:0x ★★ 票数门实验：门生效，假设死
+
+补丁 0026（`work/_s7/work/PATCHES/0026-leak-vote-gate.patch`，构建 `gl268gate` 2487776 B
+= gl268 +384 B，帧几何 `0x2000+0x580` 不变，指纹差异只有 0026 新增两行）：
+
+```c
+const char *g = getenv("GHOSTLOCK_LEAK_MIN_VOTES");
+long thr = (g && *g) ? strtol(g, NULL, 0) : 256;
+if (thr > 0 && (long)best_cnt < thr) { pr_warning("leak vote gate: ..."); return 0; }
+```
+
+**实测（app293，单发 + 门）**：
+```
+leak vote gate: 86/1024 votes < 256 -- refusing this owner, caller falls back   ×3
+W1 mcast route enter walk#1 ... task=ffffff8002bc26c0        ← 回退 init_task（门生效）
+Write 1 complete / 5/5 permissive                            ← W1 仍成功
+W2 前 leak 大部分恢复：857/845/885/848/878 votes（少数 86/91 被门拒），owner pool: 3 tasks
+崩：rt_mutex_adjust_prio_chain+0x1364，x27=ffffff8002e73f30  ← init_task 同区（+2.7 MB）
+```
+
+## 判决
+
+1. **票数门工作正常**（拒绝 <256 票、回退 init_task、permissive 后 leak 恢复 800+）——
+   机制本身可复用。
+2. **“低票 owner 污染后续”假设被推翻**：W1 用 init_task（干净 owner）仍崩。
+   ⇒ app 域的崩**与 owner 是谁、置信度多少无关**。
+3. 崩点锁 `x27=ffffff8002e73f30` 落在**内核映像区**（init_task + 2.7 MB），不是我们的页锁
+   ⇒ 依然是“PI walk 走到一把不是我们的锁，树上挂着我们的 waiter”。
+
+## 已排除的假设（今天全部实测过）
+
+| 假设 | 判决 |
+|---|---|
+| seccomp 拦 perf | ❌ app 域 perf 866-899 votes、7 owner 池 |
+| 两阶段跨进程野指针 | ❌ 单发同样崩 |
+| 低票 owner 污染 | ❌ 回退 init_task 仍崩 |
+| W1 是墙 | ❌ 每发 W1 都一次落地 |
+
+## 剩下未分的域差异（都在进程环境，不在代码路径）
+
+uid 10096 vs 2000；SELinux `untrusted_app:s0:c96,c256,c512,c768` vs `shell:s0`；
+`oom_score_adj` 0 vs −1000；父进程 ExploitService vs shizuku server。
+
+**下一个可测变量**：app payload 进程的 **cgroup/cpuset**。`untrusted_app` 通常被放进
+受限的 cpuset/cpu cgroup，若 consumer 线程拿不到与 shizuku（shell，top-app cpuset）相同的
+CPU 时间，race 的 stamp/walk 时序就会错，正是“walk 走到非我们的锁”的成因。
+测法：payload 存活时读 `/proc/<pid>/cgroup`、`Cpus_allowed_list`、`oom_score_adj`，
+与 shizuku 发次同项对比。
