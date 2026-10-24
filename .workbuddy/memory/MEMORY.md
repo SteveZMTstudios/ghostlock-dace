@@ -128,6 +128,22 @@ dace 上真成功样本（base1/base2/rev3）全是 shell 域；app 域最好 = 
   `MainActivity` 的 `--ez use_upstream`、`ExploitService` 的上游分支与状态轮询分支。
 - 域差异若要处理，只能在 payload 内部按 `Seccomp==0` 跳过 W3，不得在 APK 层分叉。
 
+### ★ shizuku 域唯一验证到 magisk 的二进制 = gl268（PATCHES 0001–0014，**无 0015**）（2026-10-24）
+
+- 证据：s6/s7（提交 `58d8bbe`，series 2-0，`su -c id`=`u:r:magisk:s0`）跑的就是它；
+  `git ls-tree 58d8bbe:work/PATCHES/` 只有 0001–0014；10-23 12:25→16:47 无新构建；
+  用该提交的 PATCHES + 只读基线重建 ⇒ 与 `gl268` **逐字节相同**
+  （sha256 `cc06729bc47f195a`，2487392 B）。复跑（res287）全套判据再次满足：
+  `HIT` → `routed=1 (verified=1)` → `creds normalised uid=0` → `su -c id`=`u:r:magisk:s0` → `magiskd=2`。
+- **0015 之后的所有补丁（0016–0025）从未在 shizuku 域验证过。**
+  动共享配方/二进制前，先跑一发 shizuku 当闸门；app 域的实验只准用 env/域内开关。
+- **`second shot` 的 witness HIT/MISS 是 reclaim 抽签，不是回归**：
+  同二进制同配方，res286 五发全 MISS（slab/buddy），res287 第一发就 HIT。
+  判据：HIT 的页 `flags=0x8000 slab=0 buddy=0`（被 frag 占住）；
+  MISS = `slab=1`(0x8080) 或 `buddy=1`(0x0400)。一次 5/5 MISS **不许**改二进制/配方。
+- 顺带推翻旧结论：gl268 这条路上 W1 落 `target=…f8` 后 `dmg_sig=0`、标签全对
+  ⇒ "mcast W1 必清零 `initialized`（概率 1）"（da59bd4）在此路径上不成立，待单独核。
+
 ## 原则 0：取得任何进展必须在本地 git commit（2026-10-23 Steve 再次指出）
 
 每取得一次实质进展（新判据 / 新补丁 / 新的设备读数 / 新工具），**立刻**
