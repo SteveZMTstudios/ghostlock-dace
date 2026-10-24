@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!--
+      DARK, explicitly.  See colors.xml for why: the Light parent made the launch
+      screen white on a black watch.  Theme.Material.NoActionBar (no ".Light") is
+      the dark Material theme, and every surface that can appear before the first
+      Compose frame is pinned to black so the launch is seamless.
+    -->
+    <style name="Theme.GhostLock" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/gl_black</item>
+        <item name="android:colorBackground">@color/gl_black</item>
+        <item name="android:windowSplashScreenBackground">@color/gl_black</item>
+        <item name="android:navigationBarColor">@color/gl_black</item>
+        <item name="android:statusBarColor">@color/gl_black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+</resources>

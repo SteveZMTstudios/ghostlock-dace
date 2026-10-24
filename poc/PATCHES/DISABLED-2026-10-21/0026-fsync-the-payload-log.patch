@@ -1,0 +1,28 @@
+--- a/src/core/util.c
++++ b/src/core/util.c
+@@ -280,12 +280,25 @@
+            "/data/local/tmp");
+ }
+ 
++/* 0026: see gl_log_write() -- fsync the log after every line, except inside
++ * the route window (fops.c: a deep syscall there rewrites the stamped
++ * waiter).  Set to 0 by the route code around its stamp window. */
++int g_log_sync = 1;
++
+ static void gl_log_write(const char *buf, size_t n) {
+   if (!n || !g_log_path[0]) return;
+   int fd = open(g_log_path, O_WRONLY | O_CREAT | O_APPEND, 0666);
+   if (fd < 0) return;
+   ssize_t w = write(fd, buf, n);
+   (void)w;
++  /* 0026: fsync before close.  Without it the log only lives in the page
++   * cache, and a kernel panic drops every line that was not written back
++   * yet -- which is why the early shots (u11/u18/u21/u25) produced a 0-line
++   * payload.log: the run did not die "before the first log line", it died
++   * with its log still unwritten.  fsync() is a heavy path, so it is gated by
++   * g_log_sync (cleared around the route window, where fops.c warns that a
++   * deep syscall reaches below the frame that holds the stamped waiter). */
++  if (g_log_sync) fsync(fd);
+   close(fd);
+ }
+ 

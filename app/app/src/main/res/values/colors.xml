@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      A watch app is a dark app.  This theme used to be Theme.Material.Light,
+      i.e. a light theme, and on Android 12+ the system SPLASH panel takes its
+      colour from the theme's window background, which is why the launch screen
+      came up white on a black watch (reported by Steve 2026-10-08).  Both the
+      window background and the splash background are pinned to black here, so
+      there is no light frame at any point of the launch.
+    -->
+    <color name="gl_black">#FF000000</color>
+    <color name="gl_surface">#FF101010</color>
+</resources>

@@ -1,0 +1,67 @@
+--- a/src/core/util.c
++++ b/src/core/util.c
+@@ -1618,15 +1618,42 @@
+    * destructive, so both passes on one lock trips rt_mutex_top_waiter()'s
+    * BUG_ON(w->lock != lock) -- kernel/locking/rtmutex_common.h:118, measured
+    * 2026-10-15 (wq2/wq3).  Only slot 0 borrows the mm lock. */
+-  fake_lock = lock_mm_addr();
++  /* 0034: fake_lock goes back INSIDE the page we drew.
++   *
++   * Upstream (support/util.cpp:346, the only place fake_lock is ever assigned):
++   *     fake_lock = payload_base + LOCK_OFF;
++   * The leaked mm is used ONLY for `base = leaked & ~(ORDER_SIZE-1)` -- i.e. to
++   * locate the order-N slab block.  0003 moved the lock itself to
++   * `leaked_mm + 0x330`, which is a DIFFERENT page, and that page is ordinary
++   * slab/buddy memory whose lifetime we do not control.
++   *
++   * MEASURED (u35, all 11 walks, recipe with GHOSTLOCK_WITNESS_GATE=0):
++   *     walk#  page                 lock                 lock-page
++   *      1    0xffffff8029270000  0xffffff8029272330   cross-page +0x2330
++   *      2    0xffffff8063c10000  0xffffff8063c11330   cross-page +0x1330
++   *      5    0xffffff8028850000  0xffffff8028850b30   same page
++   *     11    0xffffff802bf28000  0xffffff802bf29b30   cross-page +0x1b30  <- crashed
++   * 8 of 11 walks had the lock on a different page from the payload page, and
++   * every offset (+0x730 .. +0x3f30) fits inside the order-2 block anyway --
++   * the page always had room for the lock; 0003 simply moved it out.
++   *
++   * WHY THE MOVE WAS WRONG.  `witness_check(page_base, ...)` only ever judges
++   * the PAYLOAD page (main.c:835), so once the lock left that page the whole
++   * witness gate answered a question nobody was asking: u35 walked a lock on a
++   * page the gate never inspected.  The gate judged the payload page MISS(buddy)
++   * 5 times out of 11 -- that is the reclaim losing the SHAPING page, a real
++   * and separate problem -- while the lock it was meant to protect sat
++   * elsewhere.
++   *
++   * The n=1 evidence that 0003 cites (one `lock override` line in the single
++   * recorded live-root log, rn-base1-app.log 2026-10-13) says that run passed; it
++   * does not say the mechanism is sound.  Upstream never does this.
++   */
++  fake_lock = payload_base + LOCK_OFF;
+   fake_w0 = payload_base + W0_OFF;
+   fake_task = payload_base + fake_task_off;
+-  pr_warning("lock override: fake_lock=%016zx (= %s + 0x330)\n",
+-             (size_t)fake_lock,
+-             (getenv("GHOSTLOCK_LOCK_SRC") &&
+-              strcmp(getenv("GHOSTLOCK_LOCK_SRC"), "initmm") == 0)
+-                 ? "init_mm(linear, rb_leftmost=0 by construction)"
+-                 : "leaked mm");
++  pr_warning("lock in-page: fake_lock=%016zx (= page + 0x%x)\n",
++             (size_t)fake_lock, (unsigned)LOCK_OFF);
+   /* slot 1: the second route tree in the same page (see LOCK2_OFF). */
+   fake_lock2 = payload_base + LOCK2_OFF;
+   fake_w02   = payload_base + W02_OFF;
+@@ -1921,8 +1948,12 @@
+       /* 0005 (shot r4): BOTH slots' locks now come from leaked mm_structs, so
+        * neither reads the page -- the walk never depends on the reclaim.  slot 1
+        * must still be a DIFFERENT lock (its own walk consumed slot 0's). */
+-      uintptr_t S_LOCK_SLOT = slot ? lock_mm_addr2() : fake_lock;
+-      uintptr_t S_LOCKP = S_LOCK_SLOT ? S_LOCK_SLOT : (payload_base + S_LOCK);
++      /* 0034: both slots take their lock from the page.  Upstream's own answer
++       * to "one walk is destructive" is TWO SLOTS IN THE SAME PAGE (LOCK_OFF /
++       * LOCK2_OFF), not two external mm_structs.  slot 1 keeps the distinct
++       * address it needs while staying inside the block we own. */
++      uintptr_t S_LOCK_SLOT = fake_lock;
++      uintptr_t S_LOCKP = slot ? (payload_base + S_LOCK) : fake_lock;
+       uintptr_t S_TASKP = slot ? (fake_task2 ? fake_task2 : waiter_task2)
+                                : fake_task;
+       uintptr_t S_W0P   = payload_base + S_W0;

@@ -1,0 +1,29 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -3548,7 +3548,25 @@ static void child_exit_on_alarm(int sig) {
+       }
+     }
+   }
+-  if (g_child_autoroot && gl_is_privileged()) child_root_payload();  /* never returns on success */
++  /* ROOT TRIGGER GATED ON uid == 0, NOT ON gl_is_privileged().
++   *
++   * gl_is_privileged() also returns 1 when /sys/fs/selinux/enforce can be
++   * opened for WRITE -- and under a permissive policy an untrusted_app gets
++   * that open on the mere strength of W1, i.e. seconds BEFORE the cred swap
++   * and with uid still 0xFFFFFF80.  That is what stole the child in run a40:
++   * the 1 s tick walked it into child_root_payload() with a non-root cred, it
++   * never returned to the command loop, the parent's 'C' probe went
++   * unanswered ("W2 uid probe: no answer within 3s") and the only workaround
++   * was GHOSTLOCK_CHILD_AUTOROOT=0 -- which then leaves a genuinely rooted
++   * child parked forever, because this tick is the ONLY unconditional root
++   * trigger in the child (the parent's 'X' requires getuid()==0 too, and
++   * 'P' merely parks).
++   *
++   * Upstream's criterion is exactly uid == 0 (victim_process.cpp:52 answers
++   * getuid(); cve_2026_43499_backend.cpp:220 writes cred once and demands 0).
++   * Gating on that keeps the probe answerable while the cred is still wrong
++   * and fires the moment W2 (+ its repair) actually landed. */
++  if (g_child_autoroot && getuid() == 0) child_root_payload();  /* never returns on success */
+   if (--g_oracle_ticks <= 0) _exit(99);
+   alarm(1);
+ }

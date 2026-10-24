@@ -1,0 +1,35 @@
+--- a/src/core/fops.c
++++ b/src/core/fops.c
+@@ -733,12 +733,13 @@
+      * calls sched_yield() (shallow) in this window, so the per-attempt
+      * diagnostics are printed here, on the NEXT attempt, and the window itself
+      * is pure user space. */
+-    pr_info("mcast route seq=%d walk#%d lock=%016zx prev_ret=%d prev_errno=%d "
+-            "calls=%d success=%d restamps=%ld self=%d cpu=%d\n",
+-            i, walk_id, fake_lock, prev_ret, prev_errno, calls_before,
+-            success_before, mcast_restamps - restamp_base,
+-            (int)syscall(SYS_gettid), sched_getcpu());
+-    log_sync();
++    /* 0032: the banner used to be printed HERE -- between the stamp and the
++     * walk.  A pr_info is a write(2) and log_sync() is an fsync(): both are
++     * deep kernel paths, and this file's own warning (see the consumer's
++     * sched_setattr comment) says exactly that such a path rewrites the stack
++     * words the stamp occupies.  u31 (gl258) with the fsync gated off still
++     * died inside the walk, because the write() was still there.  The banner
++     * is printed after the walk instead -- below. */
+ 
+     errno = 0;
+     int ret = setsockopt(fd, IPPROTO_IP, MCAST_BLOCK_SOURCE, stamp,
+@@ -842,6 +843,12 @@
+     if (calls <= calls_before || success <= success_before) continue;
+     /* consumer fired: the PI walk derefed the crafted waiter and stored */
+     g_log_sync = 1;   /* 0030: the walk is done, the log may be flushed */
++    pr_info("mcast route seq=%d walk#%d lock=%016zx prev_ret=%d prev_errno=%d "
++            "calls=%d success=%d restamps=%ld self=%d cpu=%d\n",
++            i, walk_id, fake_lock, prev_ret, prev_errno, calls_before,
++            success_before, mcast_restamps - restamp_base,
++            (int)syscall(SYS_gettid), sched_getcpu());
++    log_sync();
+     pr_info("mcast route won seq=%d walk#%d lock=%016zx\n", i, walk_id,
+             fake_lock);
+     route_ok = 1;

@@ -1,0 +1,34 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -1901,10 +1901,19 @@
+ /* Resolve the beacon path.  "1" means "put it next to the other payload
+  * artefacts" ($GHOSTLOCK_HOME), so a recipe can enable the beacon without
+  * knowing the device's app dir. */
++/* 0015: the beacon is only trustworthy -- and only harmless -- once W1 is
++ * done.  Measured 2026-10-21 00:13 (gl247, shot u8): with the beacon left on
++ * for the whole run the payload died BEFORE W1 (108 log lines, no W1 marker at
++ * all) -- the beacon thread writes the f2fs file every 100 ms and the
++ * writeback path reaches far below the frame that holds the stamped waiter.
++ * So the beacon is armed by the W2 stage only, and only while it verifies. */
++static int g_beacon_enable;
++
+ static const char *beacon_path(void) {
+   static char buf[512];
+   const char *p = getenv("GHOSTLOCK_UID_BEACON");
+   if (!p || !*p) return NULL;
++  if (!g_beacon_enable) return NULL;
+   if (strcmp(p, "1") == 0) {
+     const char *home = getenv("GHOSTLOCK_HOME");
+     if (!home || !*home) return NULL;
+@@ -5543,9 +5552,11 @@
+     /* Let the verifier read the child's caps, which is the parent-side verdict
+      * on the cred store (the child stops answering the uid pipe once rooted). */
+     g_verify_child_pid = child;
++    g_beacon_enable = 1;   /* 0015: the witness is armed for W2 only */
+     int got_root = retry_write_stage(
+         "W2: cred", w2_target, w2_mode, 15, 100000,
+         verify_w2_stage, &w2_context, 0);
++    g_beacon_enable = 0;
+     g_verify_child_pid = -1;
+     g_w2_second_scope = 0;
+     /* What the parent knows without asking anybody: did the cred store land?

@@ -1,0 +1,31 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -2090,11 +2090,17 @@
+    * costs two or three tiny writes for the whole run instead of one every
+    * 200 ms -- i.e. essentially the perturbation profile of the original
+    * (disabled) beacon while still carrying the answer. */
+-  const char *path = beacon_path();
+-  if (!path) return NULL;
++  /* 0021: the beacon thread must NOT exit while the gate is closed.  The
++   * gate (0015) exists so the beacon does not perturb W1, but 0015 put the
++   * check in beacon_path(), which this thread calls ONCE at startup -- so the
++   * thread returned immediately and the beacon file never existed, which is
++   * why u15 printed "W2 beacon: no landing seen (lead_ok=-1 lead_uid=-1)".
++   * Measured 2026-10-21 01:03 (u15). */
+   char last[320];
+   last[0] = 0;
+   for (;;) {
++    const char *path = beacon_path();
++    if (!path) { usleep(20000); continue; }   /* 0021: gated off (W1) */
+     int smode = -1, sfilters = -1;
+     self_seccomp_state(&smode, &sfilters);
+     /* BOTH comms, because they are different tasks: the LEADER's comm is the
+@@ -4296,7 +4302,7 @@
+   uint32_t child_uid = 9999;
+   if (pipe_read_bounded(stage->pipes->uid_r, &child_uid, sizeof(child_uid),
+                         400) != (int)sizeof(child_uid)) {
+-    pr_warning("W2 uid probe: no answer within 3s (expected whenever the child "
++    pr_warning("W2 uid probe: no answer (expected whenever the child "
+                "already went into the payload) -- using the parent-side CapEff "
+                "read instead of declaring failure\n");
+     if (verify_w2_beacon()) return 1;

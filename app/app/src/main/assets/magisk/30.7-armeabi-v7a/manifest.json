@@ -1,0 +1,161 @@
+{
+  "abi": "armeabi-v7a",
+  "env_check": {
+    "missing_files": [],
+    "version_strings_match": true
+  },
+  "files": {
+    "addon.d.sh": {
+      "elf_machine": null,
+      "from": "assets/addon.d.sh",
+      "interp": null,
+      "mode": "0755",
+      "sha256": "ab56d64e7d846defb99342be68be063c9471fc88b9245b51ce6f7ea24ff47024",
+      "size": 4095
+    },
+    "app_functions.sh": {
+      "elf_machine": null,
+      "from": "assets/app_functions.sh",
+      "interp": null,
+      "mode": "0755",
+      "sha256": "6c0acfadcfca72dcdc1a6bd37874ef0ef10ff793a19ead34a4b77e5b2ca13f0b",
+      "size": 5518
+    },
+    "boot_patch.sh": {
+      "elf_machine": null,
+      "from": "assets/boot_patch.sh",
+      "interp": null,
+      "mode": "0755",
+      "sha256": "20de7208d610a267aaafafe09846c4458a240ba51656d05252fc1c9c7e7ada8f",
+      "size": 7197
+    },
+    "bootctl": {
+      "elf_machine": 183,
+      "from": "assets/bootctl",
+      "interp": "/system/bin/linker64",
+      "mode": "0755",
+      "sha256": "36b977ecf13424091f3c8c6bb47e98bd318d7908e2070e417efe81a6460cdef6",
+      "size": 154248
+    },
+    "busybox": {
+      "elf_machine": 40,
+      "from": "lib/armeabi-v7a/libbusybox.so",
+      "interp": null,
+      "mode": "0755",
+      "sha256": "7edf6024ed2305dc7bc5d91bad6a8f0ebffbecdd41b8a861d0ced297a5ea1b6d",
+      "size": 1282828
+    },
+    "chromeos/futility": {
+      "elf_machine": 40,
+      "from": "assets/chromeos/futility",
+      "interp": null,
+      "mode": "0755",
+      "sha256": "2b18aabff02b5daf5b7efec3d33bfffb8721ba7bf24fde5882db7f61020e4e45",
+      "size": 548140
+    },
+    "chromeos/kernel.keyblock": {
+      "elf_machine": null,
+      "from": "assets/chromeos/kernel.keyblock",
+      "interp": null,
+      "mode": "0644",
+      "sha256": "4e708c9ec43ac4a5d718474c9431ba6b6da3e64a9dda6afd2853a9e9e3079ffb",
+      "size": 1208
+    },
+    "chromeos/kernel_data_key.vbprivk": {
+      "elf_machine": null,
+      "from": "assets/chromeos/kernel_data_key.vbprivk",
+      "interp": null,
+      "mode": "0644",
+      "sha256": "bc9e707a86e55a93f423e7bcdae4a25fd470b868e53829b91bbe2ccfbc6da27b",
+      "size": 1199
+    },
+    "init-ld": {
+      "elf_machine": 40,
+      "from": "lib/armeabi-v7a/libinit-ld.so",
+      "interp": null,
+      "mode": "0755",
+      "sha256": "84204214b18f020b9bd35306a1cac19245a386e3e069b4e35f6683fc096dc8cd",
+      "size": 3776
+    },
+    "magisk": {
+      "elf_machine": 40,
+      "from": "lib/armeabi-v7a/libmagisk.so",
+      "interp": "/system/bin/linker",
+      "mode": "0755",
+      "note": "copy of magisk32",
+      "sha256": "750da5f48869be0dd90ed268e06ae5c324008b3342fba0e501f52ec0ce8e3b32",
+      "size": 256808
+    },
+    "magisk32": {
+      "elf_machine": 40,
+      "from": "lib/armeabi-v7a/libmagisk.so",
+      "interp": "/system/bin/linker",
+      "mode": "0755",
+      "sha256": "750da5f48869be0dd90ed268e06ae5c324008b3342fba0e501f52ec0ce8e3b32",
+      "size": 256808
+    },
+    "magiskboot": {
+      "elf_machine": 40,
+      "from": "lib/armeabi-v7a/libmagiskboot.so",
+      "interp": null,
+      "mode": "0755",
+      "sha256": "0b19472b291ce9033c29a83155ff4c1b18be9d1d17d901d63e50f57436378762",
+      "size": 751684
+    },
+    "magiskinit": {
+      "elf_machine": 40,
+      "from": "lib/armeabi-v7a/libmagiskinit.so",
+      "interp": null,
+      "mode": "0755",
+      "sha256": "992245a7327481dff7a791b5b4db46d80b730c7aebfe992247d8bc785fc54c0b",
+      "size": 165624
+    },
+    "magiskpolicy": {
+      "elf_machine": 40,
+      "from": "lib/armeabi-v7a/libmagiskpolicy.so",
+      "interp": "/system/bin/linker",
+      "mode": "0755",
+      "sha256": "e5fafc1fa9486950ce9ba476f5723754d260014515ced72b4560238e6c560f3a",
+      "size": 256104
+    },
+    "module_installer.sh": {
+      "elf_machine": null,
+      "from": "assets/module_installer.sh",
+      "interp": null,
+      "mode": "0755",
+      "sha256": "bcf4b1d9913f3af17755569c853e0b5a75b8005f6a18eb3f86dadcc0e968c29d",
+      "size": 612
+    },
+    "stub.apk": {
+      "elf_machine": null,
+      "from": "assets/stub.apk",
+      "interp": null,
+      "mode": "0644",
+      "sha256": "f0230e0864be255d963befa929ae1c0bb85c4df3e3578bb6cecc3049b6881eb0",
+      "size": 70013
+    },
+    "uninstaller.sh": {
+      "elf_machine": null,
+      "from": "assets/uninstaller.sh",
+      "interp": null,
+      "mode": "0755",
+      "sha256": "74cabed92170d5871eb39d66355deee984c5bd2a3ce4d7b98c069c8e39144109",
+      "size": 4762
+    },
+    "util_functions.sh": {
+      "elf_machine": null,
+      "from": "assets/util_functions.sh",
+      "interp": null,
+      "mode": "0755",
+      "sha256": "efe385ffdb72c7fc9b5bcef4267acc4f68ad73b2ac02bb577328f77ea66643eb",
+      "size": 20418
+    }
+  },
+  "magisk_bin": "magisk32",
+  "magisk_ver": "30.7",
+  "magisk_ver_code": 30700,
+  "source_apk": "Magisk-v30.7.apk",
+  "warnings": [
+    "bootctl is 64-bit (interp=/system/bin/linker64) -- will NOT run on this 32-bit userspace"
+  ]
+}

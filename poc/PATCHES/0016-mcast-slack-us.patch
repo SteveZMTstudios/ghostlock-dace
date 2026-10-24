@@ -1,0 +1,43 @@
+--- a/src/core/fops.c
++++ b/src/core/fops.c
+@@ -645,6 +645,24 @@ void do_multicast_fake_lock_route(void) {
+           (uintptr_t)fake_lock, (uintptr_t)fake_task);
+   log_sync();
+ 
++  /* GHOSTLOCK_MCAST_SLACK_US = busy-wait this many microseconds AFTER the stamp
++   * and BEFORE the consumer is allowed to fire.  Pure userspace (cntvct_el0 +
++   * getenv/strtol), so it does not itself enter the kernel.
++   *
++   * Purpose: falsify the stamp-lifetime model in work/diag-2026-10-23/
++   * STAMP-LIFETIME.md.  A timer tick on this thread pushes 0x420 bytes
++   * (vector 0x150 + el1_interrupt 0x50 + gic 0x50 + handle_domain 0x40 +
++   * generic_handle_domain_irq 0x60 + arch_timer_handler 0x40 +
++   * tick_handle_periodic 0x40 + tick_periodic 0x30 + update_process_times 0x30 +
++   * scheduler_tick 0x70 + task_tick_fair 0x40), which fully covers the stamp at
++   * [0x250, 0x358].  HZ=250 => every 4 ms, so a 20 ms slack must destroy the
++   * stamp and make the walk read garbage at waiter->lock -- deterministically,
++   * not probabilistically.  Slack 0 keeps today's behaviour. */
++  long slack_us = 0;
++  {
++    const char *sl = getenv("GHOSTLOCK_MCAST_SLACK_US");
++    if (sl && *sl) slack_us = strtol(sl, NULL, 0);
++  }
+   int route_ok = 0;
+   int prev_ret = 0;
+   int prev_errno = 0;
+@@ -745,6 +763,15 @@ void do_multicast_fake_lock_route(void) {
+      * chain's own 0xa0 frame covers depth [0x420,0x4c0], which contains
+      * waiter+0x38 at 0x4b0, so the stamp is *always* clobbered in that mode --
+      * it can never show anything.) */
++    if (slack_us > 0) {
++      uint64_t freq = 0, t0 = 0, now = 0;
++      __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(freq));
++      __asm__ volatile("mrs %0, cntvct_el0" : "=r"(t0));
++      uint64_t want = (uint64_t)slack_us * freq / 1000000ULL;
++      do {
++        __asm__ volatile("mrs %0, cntvct_el0" : "=r"(now));
++      } while (now - t0 < want);
++    }
+     atomic_store(&punch_consume_go, i);
+     long rounds = mcast_restamp_rounds();
+     if (rounds <= 0) {

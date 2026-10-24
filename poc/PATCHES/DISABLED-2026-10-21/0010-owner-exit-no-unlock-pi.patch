@@ -1,0 +1,11 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -336,7 +336,6 @@
+   log_sync();
+   atomic_store(&owner_chain_done, 1);
+   while (!atomic_load(&owner_stop)) sleep(1);
+-  if (lock_target == 0)
+-    futex_op(&f_pi_target, FUTEX_UNLOCK_PI, 0, NULL, NULL, 0);
++  /* 0010: no UNLOCK_PI on exit -- u1 panicked in join() after route_done. */
+   return NULL;
+ }

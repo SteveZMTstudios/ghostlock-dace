@@ -1,0 +1,27 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -5880,7 +5880,10 @@ int run_exploit(int argc, char **argv) {
+     /* Chain succeeded: a root shell exists.  Restore SELinux RIGHT NOW, before
+      * anything else (handoff, W3, diagnostics) -- see the block comment on
+      * restore_selinux_through_root() for the 2026-10-02 hard-reset incident. */
+-    if (got_root) restore_selinux_through_root();
++    /* Do not restore the policy while W3 is still pending: in the app domain
++     * the child roots only after seccomp is gone, and a kernel-SID child under
++     * enforcing can neither use the inherited fds nor bind its channel. */
++    if (got_root && !process_has_seccomp()) restore_selinux_through_root();
+ 
+     /* PUBLISH ONLY WHAT WORKS.
+      *
+@@ -5890,7 +5893,11 @@ int run_exploit(int argc, char **argv) {
+      * gl_channel_probe for the AVC evidence: the shell domain is not granted
+      * sock_file write on shell_data_file, so this fails for a reason the tool
+      * can neither wait out nor repair from outside). */
+-    if (got_root) {
++    /* Same reason: before W3 nothing can have bound glroot.sock yet, so the
++     * probe would wait out its timeout and withdraw a su shim that WOULD work
++     * (measured a48: verdict printed before "W3 mode-only").  Leave the
++     * artefacts in place; the app-side handoff probes them after the run. */
++    if (got_root && !process_has_seccomp()) {
+       /* Probe the FILE channel first: it is the shape that survives enforcing,
+        * and it answers in ~50 ms, whereas the socket probe below would wait out
+        * its whole timeout for a connect() the policy is going to refuse. */

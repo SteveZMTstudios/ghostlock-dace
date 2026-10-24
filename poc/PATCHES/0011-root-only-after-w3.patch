@@ -1,0 +1,25 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -3551,3 +3551,21 @@
+-  if (g_child_autoroot && getuid() == 0) child_root_payload();  /* never returns on success */
++  /* ... AND ONLY ONCE SECCOMP IS GONE.
++   *
++   * The uid==0 gate above fixes WHO may root, not WHEN.  The cred repair
++   * (W2b) lands ~6 s after the W2 store, while W3 (the only stage that can
++   * clear TIF_SECCOMP / seccomp.mode) runs minutes later -- so a tick that
++   * fires on uid alone walks the child into child_root_payload() while the
++   * zygote filter is still installed.  That child is then gone from the
++   * command loop AND cannot mount anything, i.e. it reproduces the
++   * 2026-10-09 s24.2 dead end ("root but no root channel") and burns the one
++   * child the round gets.  Upstream orders it the other way round: W2 ->
++   * W3 -> exec (cve_2026_43499_backend.cpp), and their child is commanded
++   * after W3, never before.
++   *
++   * process_has_seccomp() reads /proc/self/status Seccomp: of the CHILD, so
++   * this is the child's own view, not the parent's guess.  In the shell /
++   * runas flow it is already 0 and the condition is a no-op -- the gate only
++   * delays the app domain until W3 actually landed. */
++  if (g_child_autoroot && getuid() == 0 && !process_has_seccomp())
++    child_root_payload();  /* never returns on success */
+   if (--g_oracle_ticks <= 0) _exit(99);
+   alarm(1);

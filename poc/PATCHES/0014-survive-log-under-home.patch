@@ -1,0 +1,20 @@
+--- a/src/core/util.c
++++ b/src/core/util.c
+@@ -276,8 +276,16 @@ void gl_log_open_from_env(void) {
+    *
+    * Every pr_* also lands here now, from inside the payload, with a plain
+    * write() into the page cache -- which survives the panic. */
++  /* ...but /data/local/tmp is shell_data_file: an untrusted_app can neither
++   * create nor append to it, so in the APP domain this fallback is a silent
++   * no-op and every pr_* still vanishes with the panic ring buffer.  Measured
++   * 2026-10-23: six consecutive app-domain panics, zero payload log lines --
++   * the file was never created.  Derive the path from GHOSTLOCK_HOME (the app
++   * always sets it, and it is the one directory the payload owns) and keep
++   * /data/local/tmp only for the adb/shell flow, which can write there. */
++  const char *home = getenv("GHOSTLOCK_HOME");
+   snprintf(g_log_path, sizeof g_log_path, "%s/.ghostlock_survive.log",
+-           "/data/local/tmp");
++           (home && *home) ? home : "/data/local/tmp");
+ }
+ 
+ static void gl_log_write(const char *buf, size_t n) {

@@ -1,0 +1,8 @@
+<6>[    6.161698][  T243] sps_bam_enable: sps:BAM 0x0000000001b04000 (va:0x0000000000000000) enabled: ver:0x27, number of pipes:16
+<0>[  287.221493][T22147] Internal error: Oops - BUG: 00000000f2000800 [#1] PREEMPT SMP
+<4>[  287.222287][T22147] CPU: 0 PID: 22147 Comm: libghostlock64. Tainted: G           OE     5.15.144-android13-8-gc8ae98590581-ab151 #1
+<4>[  287.222310][T22147] pc : rt_mutex_adjust_prio_chain+0x1364/0x14c0
+<4>[  287.222326][T22147] lr : max_tt_usecs+0x614e/0x1f8bf
+<4>[  287.222340][T22147] x29: ffffffc01fa43c20 x28: ffffffc02318bb18 x27: ffffff80684e5f30
+<4>[  287.222445][T22147] x2 : 0000000000000000 x1 : ffffff80684e5f38 x0 : ffffffc02318bb18
+<4>[  287.222457][T22147] Call trace:

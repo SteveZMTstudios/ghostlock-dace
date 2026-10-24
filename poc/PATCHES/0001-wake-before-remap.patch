@@ -1,0 +1,96 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -1091,6 +1091,27 @@
+   return NULL;
+ }
+ 
++/* One unconditional 250 ms load burst on four threads.
++ *
++ * Factored out of ensure_active_cpus() verbatim so that function's behaviour is
++ * byte-for-byte what gl226 had; the only new thing is that init_cpu_config() can
++ * now call the burst directly when the core it was TOLD to use is the one that
++ * is parked -- a question ensure_active_cpus() structurally cannot answer,
++ * because its own early-out is `na >= 2` and the idle mask here is exactly two
++ * cores.  Measured with work/probe-affinity in the shell domain the payload runs
++ * in: [0,1] -> [0,1,2,3] after one burst. */
++static void wake_spin_burst(void) {
++  atomic_int stop;
++  atomic_store(&stop, 0);
++  pthread_t th[4];
++  int nt = 0;
++  for (int i = 0; i < 4; i++)
++    if (pthread_create(&th[i], NULL, wake_spin, &stop) == 0) nt++;
++  usleep(250000);
++  atomic_store(&stop, 1);
++  for (int i = 0; i < nt; i++) pthread_join(th[i], NULL);
++}
++
+ /* This wearable shrinks cpu_active_mask when idle, so at startup the allowed
+  * (active) set can be a single CPU. The race needs main and consumer on
+  * DISTINCT cores, so wake the others with a short load burst, then re-sample.
+@@ -1104,15 +1125,7 @@
+       for (int c = 0; c < CPU_SETSIZE; c++)
+         if (CPU_ISSET(c, &allowed)) na++;
+     if (na >= 2) return;
+-    atomic_int stop;
+-    atomic_store(&stop, 0);
+-    pthread_t th[4];
+-    int nt = 0;
+-    for (int i = 0; i < 4; i++)
+-      if (pthread_create(&th[i], NULL, wake_spin, &stop) == 0) nt++;
+-    usleep(250000);
+-    atomic_store(&stop, 1);
+-    for (int i = 0; i < nt; i++) pthread_join(th[i], NULL);
++    wake_spin_burst();
+   }
+ }
+ 
+@@ -1157,6 +1170,48 @@
+    * shrinks again once the system goes idle, which is what broke the second W2
+    * route on 2026-10-02 21:5x -- see the hook's comment in utils.h). */
+   g_pin_wake_hook = ensure_active_cpus;
++
++  /* ---- THE ONE FIX ON TOP OF gl226 --------------------------------------
++   * ensure_active_cpus() cannot answer "is the core I was told to use still
++   * there?" because it early-outs on na >= 2, and the idle mask on this device
++   * is exactly TWO cores.  So a requested core that is merely parked is
++   * reported as absent one block below and thrown away.
++   *
++   * Measured 2026-10-20 01:12, shot b1 -- gl226 itself, with the recipe that
++   * produced the live Magisk, so this is the verified artefact failing:
++   *     [-] core 3 not active; remapping main -> 0
++   *     [*] cpu pair: main=0 consumer=2
++   * The line is only reachable when g_core_main == 3, so the recipe DID arrive
++   * (recipe delivery is reliable; `--es runner_env` is not, 2 of 9).  CPU 3 was
++   * simply parked, and main=0 with consumer=2 is the pair that never wins.
++   *
++   * work/probe-affinity measured what one 250 ms four-thread burst does to that
++   * mask, in the shell domain the payload actually runs in:
++   *     t0 initial:     allowed=[0,1] count=2
++   *     t1 after-burst: allowed=[0,1,2,3] count=4
++   *
++   * So: wake, re-sample, and only give up on the requested core after four
++   * tries.  Nothing else in this build is changed from gl226.
++   */
++  for (int attempt = 0; attempt < 4; attempt++) {
++    cpu_set_t want;
++    CPU_ZERO(&want);
++    if (sched_getaffinity(0, sizeof(want), &want) != 0) break;
++    if (CPU_ISSET(g_core_main, &want)) break;
++    {
++      char list[64];
++      int n = 0;
++      list[0] = 0;
++      for (int c = 0; c < CPU_SETSIZE && n < (int)sizeof(list) - 8; c++)
++        if (CPU_ISSET(c, &want)) n += snprintf(list + n, sizeof(list) - n,
++                                               "%s%d", n ? "," : "", c);
++      pr_warning("requested core %d parked (live mask [%s]); waking the others "
++                 "(try %d/4)\n", g_core_main, list, attempt + 1);
++    }
++    ensure_active_cpus();
++    wake_spin_burst();
++  }
++
+   cpu_set_t allowed;
+   CPU_ZERO(&allowed);
+   int avail[CPU_SETSIZE], na = 0;
