@@ -328,3 +328,44 @@ HIT            : flags=0x8000 slab=0 buddy=0 chead=1
 ⇒ 下一个可证伪的变量：**W2b 为什么拿不到 leaked mm**。查
 `candidates near init_task discarded` 的丢弃逻辑与 app 域 30 线程的关系
 （线程多 ⇒ 更多 syscall ⇒ 更多 `rt_mutex_adjust_pi` 触发点，与两发的崩点族一致）。
+
+---
+
+# 2026-10-24 20:4x ★★★ app 域崩点的窗口定位：spray 内部，锁/stamp 不一致
+
+## 定位过程（全部可复现）
+
+1. `set_pselect_write_mode()` 只是两个赋值（util.c:364-367）⇒ 不可能是崩点。
+2. `TIMER("  heap spray start")` 有**代打机制**（waiter 线程不能打日志，由 consumer 代打）
+   ⇒ app291 没打出这行**不代表没到 spray**，实际崩在 `prepare_good_kernel_page()` 内部。
+3. `prepare_good_kernel_page()` 的注释（fops.c:452）说它返回 **FRESH page + FRESH owners**
+   ⇒ 阶段内不复用旧锁，app290/app291 都崩在 spray 期间这一条上。
+4. app291 崩点的 `x27=ffffff804140a330` 在整个 payload.log 里**出现 0 次**
+   （phase A 也没有）⇒ 它是 spray 内部刚生成的新锁，日志打出之前就崩了。
+5. app 流 phase A 的 W1 指纹：`lock override: fake_lock=ffffff805c976f30 (= leaked mm + 0x330)`
+   + `task=ffffff8002bc26c0`（**init_task**，与 enforcing 期 leak 受限一致）。
+
+## 两发的共同点（同一个根因的两种表现）
+
+| | app290 | app291 |
+|---|---|---|
+| 崩在 | W2 的 spray 期间（`heap spray start` 已打出） | W2b 的 spray 期间（TIMER 未打出） |
+| PI walk 读到的 waiter->lock | `0`（NULL）⇒ `+0x1b0` | 另一把锁 ⇒ `+0x1364` `BUG_ON(w->lock != lock)` |
+| 阶段关系 | 踩到 phase A（W1）留下的悬垂 waiter | 踩到 W2 留下的悬垂 waiter |
+
+机制：CMP_REQUEUE_PI 的 EDEADLK 回滚把 `rt_waiter` 悬垂在 waiter 线程内核栈上
+（fops.c:400 原文 `rt_waiter@sp+0x98`，绝对深度 `[Ein+0x250, Ein+0x358]`），并留在那把锁的
+waiters 树上。**下一阶段的 spray 一布防（新的 CMP_REQUEUE_PI / 新锁），一次
+`rt_mutex_adjust_pi` 就会读到它**——此时它的 `lock` 字段要么还没写全（0），要么写着
+上一阶段的锁，于是分别得到 `+0x1b0` 与 `+0x1364` 两种崩点。
+
+## 假设（可证伪，代码级）
+
+**阶段切换时布防锁与 stamp 的 lock 槽不一致**：spray 用了新 leaked mm 的新锁入树，
+而 stamp 里 `lock` 槽还是上一阶段的值（或反之）。shizuku 单发流 W2 won → W2b 之间没有
+其他操作，全局 `fake_lock` 的更新时序"干净"；app 两阶段流在 W2 won 后还夹了一批
+perf leak（`827 candidates discarded`）和 owner pool 重建，把窗口拉长并引入竞争。
+
+**证伪/证实方法**：在阶段入口加一致性断言（布防 futex 地址 == stamp 的 lock 槽），
+或在阶段切换时显式重置全局 `fake_lock`；若 app 域崩点从 `+0x1364` 变成断言命中，
+假设成立。
