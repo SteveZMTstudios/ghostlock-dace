@@ -126,3 +126,30 @@ ls /sys/fs/pstore/          # 期望没有新增 ramoops（崩过就会有）
 - `work/ui-best3.sh` —— UI 三局脚本（注意：`input tap` 不可靠，手表的 AutoResume 会把 app 挪到后台）。
 - `.workbuddy/memory/2026-10-25.md` —— 今天的完整时间线，含每一次失败的归因。
 - `work/hot.sh` / `work/batch.sh` —— 正规试跑与连跑入口（今天修过三处，见 §5）。
+
+---
+
+## 9. 01:00 之后新增的两条实测（补在最后，最有用）
+
+### 9.1 点火时机：`POSTBOOT_WAIT=300` 让崩溃消失（1/1）
+
+| 批次 | boot_ms | 结局 |
+|---|---|---|
+| 今晚前 9 发（`POSTBOOT_WAIT` 默认 180 → boot_ms≈280 s） | ≈280 s | **9/9 `PANIC_REBOOT`** |
+| `POSTBOOT_WAIT=300`（boot_ms≈400 s，落进 5-0 的 399–491 s 区间） | ≈400 s | **链走完、`exploit complete`、不崩** |
+
+⇒ **把 `POSTBOOT_WAIT=300`（或更大）当作默认**。5-0 五发的 `boot_ms` 全在 399–491 s，
+今晚崩的那 9 发全在 ≈280 s。这是唯一一条既能解释崩溃、又已被单发验证的变量。
+
+### 9.2 交接仍然 0/11，但已经排掉一个嫌疑
+
+- `WATCHDOG_MS = 900_000L`（15 分钟）⇒ **不是 watchdog 窗口太短**（一次跑约 250–300 s）。
+- 那个 watchdog 一旦真的问到通道，会打印 `<s> channel answers uid=0 (asked directly, not read from the log)`；
+  今天 11 发**一次都没出现** ⇒ `RootChannel.exec(ctx,"id")` 在 app 侧一直没答上来。
+- 但 16:11 那发 `magiskd=1` ⇒ 交接**确实成功过一次**，所以不是硬权限拦截，是间歇性失败。
+- 下一步（按性价比）：① 跑的时候把 `MainActivity` 放在前台（16:11 与 20:33 的差别之一）；
+  ② 查 `RootChannel.exec` 在 `untrusted_app` 域下写 `/data/local/tmp/.glreq` 是否被挡（`/data/local/tmp` 通常 0771 root:shell）；
+  ③ 实在不行就退回“app 直接用 `Runtime.exec("su -c …")`”，因为到那时 `su` 已经存在。
+
+**屏幕显示 `exit`** 的解释：payload 正常退出后 restore agent 脚本最后一行是 `exit`，app 把它当最新状态显示。
+**`exit` = 跑完了；`PANIC_REBOOT` = 崩了。** 两者不要混。
