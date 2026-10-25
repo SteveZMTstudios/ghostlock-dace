@@ -41,6 +41,38 @@ import java.io.File
 object ShizukuJailbreak {
 
     private const val TAG = "GhostLock"
+
+    /**
+     * The payload's stdout as the UI can actually see it.
+     *
+     * WHY THIS EXISTS (measured 2026-10-25 13:2x): on this route the payload writes
+     * `/data/local/tmp/jailbreak/payload.log` as uid 2000 (10,225,302 bytes were sitting
+     * there after shot6), while the UI polls
+     * `/data/user_de/0/<pkg>/files/jailbreak/payload.log` as uid 10096 -- a different
+     * file that does not even exist on this route.  The binder tailer DOES receive every
+     * line, but its callback only forwarded them to logcat, so the log pane stayed empty
+     * and it read as "the log is not live".  It was never arriving anywhere visible.
+     *
+     * A bounded in-process ring holds the last 400 lines; JailbreakState prefers it over
+     * the file when it is non-empty.  No extra IO, no extra binder traffic -- these lines
+     * were already being delivered.
+     */
+    object UiLog {
+        private const val CAP = 400
+        private val lines = ArrayDeque<String>(CAP)
+
+        @Synchronized
+        fun add(line: String) {
+            if (lines.size >= CAP) lines.removeFirst()
+            lines.addLast(line)
+        }
+
+        @Synchronized
+        fun clear() = lines.clear()
+
+        @Synchronized
+        fun snapshot(): List<String> = ArrayList(lines)
+    }
     /** How long to wait for the server's binder push after a process start. */
     private const val BINDER_WAIT_MS = 20_000L
     private const val POLL_MS = 500L
@@ -59,6 +91,8 @@ object ShizukuJailbreak {
             Log.w(TAG, "shizuku run already in flight")
             return false
         }
+        // A new run means a new log; the ring must not carry the previous shot's tail.
+        UiLog.clear()
         val app = ctx.applicationContext
         job = scope.launch {
             runCatching { run(app, dry) }
@@ -312,6 +346,8 @@ object ShizukuJailbreak {
                 workDir = ShizukuRunner.DEFAULT_WORKDIR,
                 onLog = { line ->
                     emit(line)
+                    // Keep it where the UI can read it -- emit() only reaches logcat.
+                    UiLog.add(line)
                     // Deterministic progress markers, same strings the UI uses.
                     when {
                         line.contains("skipping W3") -> stage("w3-skipped")

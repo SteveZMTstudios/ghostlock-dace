@@ -196,7 +196,7 @@ object JailbreakState {
         val logFile = runCatching { ExploitService.payloadLogFile(ctx) }.getOrNull()
         // Cached: see logCache* above.  A miss costs one readLines(); a hit costs
         // two stat() calls, which is what makes this run every 1.5 s affordable.
-        val all = runCatching {
+        var all = runCatching {
             if (logFile != null && logFile.exists()) {
                 val size = logFile.length()
                 val mtime = logFile.lastModified()
@@ -211,6 +211,14 @@ object JailbreakState {
                 emptyList()
             }
         }.getOrDefault(emptyList())
+
+        // The shell route's payload writes /data/local/tmp/jailbreak/payload.log as uid 2000,
+        // which this process (uid 10096) cannot read -- measured 2026-10-25 13:2x: that file
+        // held 10,225,302 bytes while appPath("jailbreak/payload.log") did not exist at all.
+        // The binder ring is therefore the ONLY channel carrying those lines into this
+        // process; prefer it whenever it has content.
+        val fromBinder = ShizukuJailbreak.UiLog.snapshot()
+        if (fromBinder.isNotEmpty()) all = fromBinder
 
         val stage = status["stage"] ?: Jailbreak.stage(ctx)
         val result = status["result"] ?: Jailbreak.result(ctx)
