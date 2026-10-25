@@ -63,6 +63,13 @@ START_DAEMON=0
 RUN_STAGES=0
 RESTART_ZYGOTE=0
 PROTECT_BOOT=0
+# GHOSTLOCK_MAGISK_PROTECT_BOOT=1 (the recipe's key) must be honoured HERE.
+# It used to be honoured only by magisk.sh -- which the shizuku route never
+# calls (magisk-shim.log stayed at 10-23 while the handoff ran
+# magisk_from_app.sh + magisk-enable.sh) -- so on that route the boot freeze
+# NEVER RAN and every boot partition stayed writable (blockdev --getro = 0).
+# The env var and the flag are now the same thing.
+[ "${GHOSTLOCK_MAGISK_PROTECT_BOOT:-0}" = "1" ] && PROTECT_BOOT=1
 
 while [ $# -gt 0 ]; do
   case "$1" in

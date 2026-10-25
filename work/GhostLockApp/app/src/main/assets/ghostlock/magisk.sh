@@ -104,7 +104,9 @@ if [ -n "$PKG" ]; then
        MAGISK_APK="$APKOVR" \
        MAGISK_APPLY_POLICY=0 \
        MAGISK_DEPLOY_LOG="${MAGISK_DEPLOY_LOG:-$HD/magisk-deploy.log}" \
-       sh "$ASM" --pkg "$PKG" >>"$LOG" 2>&1; then
+       sh "$ASM" --pkg "$PKG" \
+         $([ "${GHOSTLOCK_MAGISK_PROTECT_BOOT:-0}" = "1" ] && echo --protect-boot) \
+       >>"$LOG" 2>&1; then
     die "assembler failed (see ${MAGISK_DEPLOY_LOG:-$HD/magisk-deploy.log})"
   fi
 elif [ -n "$BUNDLE" ] && [ -d "$BUNDLE/files" ]; then
