@@ -56,6 +56,9 @@
 !/work/*.sh
 !/work/*.py
 !/work/*.md
+# pulled payload logs are the only evidence that can be re-read after a panic;
+# keep the pulled copies (rn-native-*.log) but not the 2.6k raw logs.
+!/work/rn-native-*.log
 !/work/recipe
 !/work/PATCHES
 !/work/diag-2026-10-23
