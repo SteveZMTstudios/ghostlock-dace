@@ -36,9 +36,12 @@ tap_and_verify() {
     ensure_foreground || { echo "  tap: app never came to the foreground" >> "$OUT"; return 1; }
     adb $SER shell "input tap 155 361" >/dev/null 2>&1
     sleep 8
-    # pgrep excludes itself; `ps | grep` would count the grep.
-    if [ "$(adb $SER shell "pgrep -f libghostlock64 | wc -l" 2>/dev/null | tr -d '\r ')" != "0" ]; then return 0; fi
-    if adb $SER shell "grep -aq 'exploit start' $LOG" 2>/dev/null; then return 0; fi
+    # `pgrep -f libghostlock64` MATCHES THE SHELL THAT RAN IT (its own cmdline
+    # contains the pattern) -- that is how round 1 reported "payload started at
+    # +13s" while no log file and no payload existed.  Use the log file: the app
+    # truncates it per run, so its appearance is a signal nothing else can fake.
+    if adb $SER shell "test -f $LOG" 2>/dev/null; then return 0; fi
+    if [ "$(adb $SER shell "ps -A -o NAME= | grep -c '^libghostlock64'" 2>/dev/null | tr -d '\r ')" != "0" ]; then return 0; fi
     echo "  tap attempt $t: no payload started; last app log:" >> "$OUT"
     adb $SER shell "logcat -d -v time -t 120 2>/dev/null" 2>/dev/null | tr -d '\r' \
       | grep -ai "ghostlock" | tail -3 | cut -c1-150 >> "$OUT"
