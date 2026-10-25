@@ -212,13 +212,17 @@ object JailbreakState {
             }
         }.getOrDefault(emptyList())
 
-        // The shell route's payload writes /data/local/tmp/jailbreak/payload.log as uid 2000,
-        // which this process (uid 10096) cannot read -- measured 2026-10-25 13:2x: that file
-        // held 10,225,302 bytes while appPath("jailbreak/payload.log") did not exist at all.
-        // The binder ring is therefore the ONLY channel carrying those lines into this
-        // process; prefer it whenever it has content.
-        val fromBinder = ShizukuJailbreak.UiLog.snapshot()
-        if (fromBinder.isNotEmpty()) all = fromBinder
+        // Two sources, and taking the WRONG one silently truncates the pane:
+        //   * the file  -- emit() appends every line it forwards (complete history);
+        //   * the ring  -- the in-process copy, which starts EMPTY on every launch and
+        //                  therefore only ever holds what has arrived since.
+        // My first cut preferred the ring whenever it was non-empty, which replaced a
+        // 100+ line file with the three pre-payload lines and froze the pane at
+        // "<b> binding UserService".  Use whichever is LONGER, so a ring that is still
+        // filling up cannot hide the file, while a file that could not be written still
+        // falls back to the ring.
+        val fromRing = ShizukuJailbreak.UiLog.snapshot()
+        if (fromRing.size > all.size) all = fromRing
 
         val stage = status["stage"] ?: Jailbreak.stage(ctx)
         val result = status["result"] ?: Jailbreak.result(ctx)

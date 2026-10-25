@@ -184,7 +184,19 @@ object Jailbreak {
     /** True when it is safe to START an attempt (battery above the floor). */
     fun powerOk(ctx: Context): Boolean = powerState(ctx).level >= minBattery(ctx)
 
-    fun bundle(ctx: Context) = sp(ctx).getString(KEY_BUNDLE, null)
+    /**
+     * Which Magisk source the payload assembles from.
+     *
+     * A REAL manager on the device always wins: it is the user's own signed APK,
+     * `magisk_from_app.sh` reads it without modifying it, and nothing has to be shipped
+     * inside this APK at all.  The bundled copy (assets/magisk, 3.7 MB) is only the
+     * fallback for a device with no non-stub manager -- measured 2026-10-25: the only
+     * com.topjohnwu.magisk on this unit was the 70 KB stub (versionCode 1), which carries
+     * no magisk binary, so every run was unpacking the bundle.
+     */
+    fun bundle(ctx: Context): String? =
+        MagiskBundles.installedMagisk(ctx)?.let { MagiskBundles.APP_PREFIX + it }
+            ?: sp(ctx).getString(KEY_BUNDLE, null)
     fun setBundle(ctx: Context, id: String?) =
         sp(ctx).edit().putString(KEY_BUNDLE, id).apply()
 

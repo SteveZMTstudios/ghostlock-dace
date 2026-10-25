@@ -63,8 +63,13 @@ object ShizukuJailbreak {
 
         @Synchronized
         fun add(line: String) {
-            if (lines.size >= CAP) lines.removeFirst()
-            lines.addLast(line)
+            // The bridge coalesces ordinary lines into one binding call joined by '\n',
+            // so split here: the pane wants one entry per line, not one giant one.
+            for (l in line.split('\n')) {
+                if (l.isEmpty()) continue
+                if (lines.size >= CAP) lines.removeFirst()
+                lines.addLast(l)
+            }
         }
 
         @Synchronized

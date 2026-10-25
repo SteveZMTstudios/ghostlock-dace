@@ -354,6 +354,14 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
     private fun forward(logFile: File, callback: IShizukuCallback, status: IShizukuStatusCallback?) {
         var offset = 0L
         var partial = StringBuilder()
+        // Coalescing buffer -- see LOG_BATCH_LINES for why this exists.
+        val pending = ArrayList<String>()
+        fun flushBatch() {
+            if (pending.isEmpty()) return
+            val batch = pending.joinToString("\n")
+            pending.clear()
+            runCatching { callback.onLog(batch) }
+        }
         val raf = try {
             RandomAccessFile(logFile, "r")
         } catch (t: Throwable) {
@@ -386,11 +394,22 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
                             while (idx >= 0) {
                                 val line = partial.substring(0, idx)
                                 partial = StringBuilder(partial.substring(idx + 1))
-                                emit(line, callback, status)
+                                if (isMilestone(line)) {
+                                    // Release what is buffered FIRST, so the milestone
+                                    // cannot be overtaken by lines that arrived earlier.
+                                    flushBatch()
+                                    emit(line, callback, status)
+                                } else {
+                                    pending.add(line)
+                                    if (pending.size >= LOG_BATCH_LINES) flushBatch()
+                                }
                                 idx = partial.indexOf("\n")
                             }
                         }
                     } else {
+                        // Nothing new: the natural place to release the buffer, so a
+                        // quiet window costs at most one binder call per 120 ms.
+                        flushBatch()
                         Thread.sleep(120)
                     }
                 } catch (_: InterruptedException) {
@@ -418,6 +437,29 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
             t.contains("FAULT") || t.contains("panic") -> status?.onStatus("fault", t.take(60))
         }
     }
+
+    /**
+     * Lines that must not wait for the coalescing buffer: exactly the strings
+     * JailbreakState keys its stage on, plus the two the root handoff fires from.
+     */
+    private fun isMilestone(line: String): Boolean =
+        line.contains("write LANDED") || line.contains("doors open") ||
+            line.contains("exploit complete") || line.contains("skipping W3") ||
+            line.contains("FAULT") || line.contains("mcast route won") ||
+            line.contains("Write 1 complete") || line.contains("payload exited")
+
+    /**
+     * How many ordinary log lines travel in one binder call.
+     *
+     * WHY (measured 2026-10-25 13:3x): every line used to cost one SYNCHRONOUS binder
+     * call into the untrusted_app process.  W1's race window prints ~20 lines, so that
+     * process was woken ~20 times on cpu0 -- the same cpu the consumer thread is pinned
+     * to by GHOSTLOCK_CORE=3.  The payload's own log shows the damage through the
+     * `[ckpt] t+` samples, which count how long the walk took: 1 in 11 of 12 good runs,
+     * but 6-7 in the runs whose write never landed (W1 then retried and the retry died).
+     * Batching sends the same text for one wake-up per window instead of one per line.
+     */
+    private val LOG_BATCH_LINES = 40
 
     private companion object {
         const val TAG = "GhostLockSvc"
