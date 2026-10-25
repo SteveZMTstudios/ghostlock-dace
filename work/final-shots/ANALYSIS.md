@@ -82,3 +82,101 @@ shot2 的 5 次 attempt 形态（`0x8080 slab=1` / `0x0400 buddy=1`）与 res286
 2. **同 APK 形态对照**：用 release APK 跑 `hot.sh`（或把 UI 用的 APK 换回 debug），
    把「APK 形态」这一个变量单独切出来。
 3. 只有在 1、2 都做完、失败仍无法归因时，才允许谈概率。
+
+---
+
+# 追加（12:2x）：拿到设备上的持久 payload.log 之后，真正的判据浮出来了
+
+`/data/local/tmp/jailbreak/payload.log` 有 **10 173 032 字节 / 220 861 行**，包含今天全部运行。
+我上一轮只看 logcat（shot3/shot4 是 0 行）就下结论，这是错的。
+
+## 判据：W1 的写到底有没有落地
+
+| 局 | `[ckpt] enforce=0 -- write LANDED` | `W1: SELinux attempt 2/5` | 结果 |
+|---|---|---|---|
+| res287 | 4 | 0 | 赢 |
+| res288 | 4 | 0 | 赢 |
+| res289 | 4 | 0 | 赢 |
+| shot1 | 4 | 0 | 赢 |
+| **shot2** | 4 | **0** | 输（只在最后 witness 5×MISS） |
+| **shot4** | **0** | **1** | 崩 |
+
+**赢的 4 局全是 `LANDED=4 / attempt2=0`。** shot2 也是 4/0 —— 说明它的 W1、W2 cred、W2b
+全部一次落地，输在唯一一个已知抽签点（second shot 的 witness）。
+
+## shot4 的真实失败模式（不是抽签）
+
+```
+consumer FIRE seq=1 tid=8173 self=8175 cpu=0 calls_this=0
+consumer seq=1 setattr done ... ret=0 errno=0
+mcast route won seq=1 walk#1 lock=ffffff8061736b30
+mcast route done=1 calls=1 success=1 step=0 errno=0 restamps=87
+owner holding f_pi_target, chained on f_pi_chain ret=0 errno=0 cpu=3
+ [ckpt] t+0ms   enforce=1          ← 没有 LANDED
+ [ckpt] t+100ms enforce=1
+ ...
+ [ckpt] t+500ms enforce=1
+ [ckpt] route_done step=0 err=0 calls=1 success=1
+[T+4433ms] PI route done
+W1: SELinux attempt 2/5             ← 于是重试
+[T+4591ms] heap spray start
+lock override: fake_lock=ffffff806221af30
+task override: fake_task=ffffff804d944800 fake_task2=ffffff804d945a00
+→ 崩
+```
+
+这就是 memory 里那条铁律的实例：**`route won` / `done=1 calls=1 success=1` 都不等于写落地**，
+判据只有 `/sys/fs/selinux/enforce` 翻 0。shot4 三者齐全，`enforce` 一直是 1。
+
+机制上这意味着：consumer 的 `sched_setattr` 走完了 walk（`success=1`），但**没有走到我们的节点**
+（否则 `*(target)` 会被写成 `target-8`，enforce 必翻 0）。最可能的解释是：**在我们自己的
+consumer 之前，已经有别人的 `sched_setattr` 消费掉了树上那个 waiter**，于是我们的 walk 走了空树，
+"成功"返回而什么都没写。
+
+## 一个可量化的关联（尚不是判据）
+
+`restamps` ≈ walk 期间 consumer 的等待长度 ≈ 被外人插进来的窗口：
+
+| 局 | W1 的 restamps | 落地 |
+|---|---|---|
+| shot2 | 57 | ✅ |
+| res287 | 71 | ✅ |
+| **shot4** | **87** | ❌ |
+
+方向一致（等得越久越容易被插队），但 res287 的 71 也落地了，所以**不能当判据**，只能当线索。
+
+## shot2（5×MISS）反而证明前三级都健康
+
+```
+W1: SELinux attempt 1/5 → route won → Write 1 complete
+W2: cred  attempt 1/5 → walk#2 won → PI route done
+W2b: repair init_cred+4 attempt 1/5 → walk#3 won → W2b repair routed=1
+W2: real_cred (fresh page) attempt 1..5 → 全部 MISS(slab)/MISS(buddy) → REFUSING
+restore agent: ... SELinux restore through root FAILED → REBOOT NOW
+[T+139378ms] exploit complete
+```
+
+三次 walk 全部 attempt 1、全部落地，池一直是 7 tasks（没有触发重建）。
+唯一失败点是 second shot 的目标页归属：`0x8080 slab=1` / `0x0400 buddy=1`。
+**这个形态与 res286（10-24 唯一的那一负）逐字节同类**，属于 memory 已记录的 reclaim 抽签。
+
+## 因此「1 胜 3 负」拆成三件不同的事
+
+1. **shot2** = 已知的 witness 抽签（与 res286 同类，不改配置）。
+2. **shot4** = W1 的写没落地后被重试放大（`attempt 2` 那次崩）。这是**新形态，历史 6 局里没有**。
+3. **shot3** = W1 落地、W2 期间崩（pstore `+0x1364`，`x27=ffffff80684e5f30` 既不是 W1 的锁
+   `…736b30` 也不是 W2 的锁 `…21af30`），即别人锁的树上挂着我们的 waiter。
+
+所以真正"不对"的是 2 和 3，而它们都不是抽签：一个是**写没落地**，一个是**悬垂 waiter 挂到了
+别人的锁上**。两者共同的候选原因：app 热态下（trim 后只剩 171 MB，历史是 301–322 MB）系统里
+`sched_setattr`/`sched_setscheduler` 的并发更高，把我们的 waiter 提前消费或挂错。
+
+## 下一步（判据已写死）
+
+1. **W1 必须自己验证落地**，不能只认 `success=1`：若 `enforce` 未翻 0，**不要重试**——
+   重试就是再 spray 一次、再多一个悬垂 waiter（shot4 正是死在 attempt 2）。正确做法是
+   先确认树上那个 waiter 还在不在，不在就**换一把新锁再打**，而不是在同一进程里继续。
+2. 争用能否降低：payload 启动后把 app 的 binder tailer 停掉（UI 实时日志改 500 ms 批量），
+   减少 race 窗口内的 binder 往返。**这解释不了 shot2 的 MISS，但可能解释 2 和 3。**
+3. 若要区分"app 热态"与"APK 形态"，用 release APK 跑一次 hot.sh（`am force-stop` 冷启动）
+   即可把这两个变量分开。
