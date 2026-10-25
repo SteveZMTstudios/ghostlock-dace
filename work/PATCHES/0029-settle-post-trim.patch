@@ -1,0 +1,42 @@
+--- a/src/core/util.c
++++ b/src/core/util.c
+@@ -985,6 +985,39 @@
+   pr_success("[settle] firing: %s=%lld (best=%lld, floor=%lld) after %lldms, "
+              "%d samples%s\n", settle_metric_name(), rate, best, calm, spent,
+              samples, (spent >= max_ms ? " [CAP -- never found a quiet moment]" : ""));
++
++  /* THE MEMORY TRIM BELONGS HERE, NOT BEFORE exec (measured 2026-10-25 14:2x).
++   *
++   * ShizukuUserService.trimMemory() runs `am kill-all` about a second before exec and
++   * lifts MemFree to ~171 MB.  This gate then waits 90-180 s for the machine to go
++   * quiet, and the system refills that memory in the meantime -- by the time the gate
++   * fired, MemFree was back to 13 MB with loadavg 10.2.  The perf leak that follows
++   * then samples allocation hot spots instead of task_structs: 936 candidates were
++   * discarded as "near init_task" and the best address drew only 57/1024 votes, so the
++   * owner pool could not be filled and W2 died before its route ever ran.
++   *
++   * So trim again, ~1 s before the spray -- which is what the app-side comment always
++   * claimed the trim was for.  GHOSTLOCK_SETTLE_TRIM=0 disables it.
++   */
++  {
++    const char *t = getenv("GHOSTLOCK_SETTLE_TRIM");
++    if (!(t && *t && strcmp(t, "0") == 0)) {
++      pid_t p = fork();
++      if (p == 0) {
++        execl("/system/bin/am", "am", "kill-all", (char *)NULL);
++        _exit(127);
++      }
++      if (p > 0) {
++        int st = 0;
++        waitpid(p, &st, 0);
++        pr_info("[settle] post-settle trim: am kill-all rc=%d memfree=%lu kB\n",
++                WIFEXITED(st) ? WEXITSTATUS(st) : -1, meminfo_kb("MemFree"));
++      } else {
++        pr_warning("[settle] post-settle trim: fork failed: %m\n");
++      }
++      usleep(700 * 1000);
++    }
++  }
+ }
+ 
+ void diag_snap(const char *tag) {
