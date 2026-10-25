@@ -153,3 +153,38 @@ ls /sys/fs/pstore/          # 期望没有新增 ramoops（崩过就会有）
 
 **屏幕显示 `exit`** 的解释：payload 正常退出后 restore agent 脚本最后一行是 `exit`，app 把它当最新状态显示。
 **`exit` = 跑完了；`PANIC_REBOOT` = 崩了。** 两者不要混。
+
+### 9.3 ★★★ 交接 0/11 的根因（01:06 定位，两行代码）
+
+**症状**：屏幕上只显示到 `settle` 几行；`doors open` 之后什么都没有；`magiskd=0`。
+
+**根因**：shizuku 路给 payload 的 env 里**没有 `GHOSTLOCK_STATUS_FILE`**。
+
+证据链：
+1. `recipe.env:296-297` 那两行是**被注释掉的**：
+   `# GHOSTLOCK_STATUS_FILE = <HOME>/jailbreak/status`
+   `# GHOSTLOCK_PAYLOAD_LOG = <HOME>/jailbreak/payload.log`
+2. 只有 app 域那条路会设它：`ExploitService.kt:599`
+   `m["GHOSTLOCK_STATUS_FILE"] = homePath(ctx, "jailbreak/status").absolutePath`
+3. shizuku 路走的是 `ShizukuUserService`，它只补 8 个键（HOME/TMPDIR/…），**不含状态文件**，
+   而它自己的日志里就写着这句（`:182-185`）：
+   > GHOSTLOCK_STATUS_FILE / GHOSTLOCK_PAYLOAD_LOG, the blob never carried them,
+   > and the only symptom was an absent file
+4. 于是 `Jailbreak.stage(ctx)` 永远读不到 `stage=rooted`
+   ⇒ `fireHandoff()` 的唯一另一个触发器退化成“读日志的 tailer”
+   ⇒ tailer 在 payload 截断文件时静默卡死（`:320-329`）⇒ **交接永不触发**。
+   **屏幕只显示 settle** 是同一个 bug 的另一面：UI 也只能从那条 tailer 拿日志。
+
+**修法（2 行，不动 payload、不动 recipe）**：
+在 `shizuku/ShizukuUserService.kt` 补 env 的那一段（现在在 142-155 行，和
+`GHOSTLOCK_HOME`/`HOME`/`TMPDIR` 一起）加：
+```kotlin
+env["GHOSTLOCK_STATUS_FILE"] = File(wd, "jailbreak/status").absolutePath
+env["GHOSTLOCK_PAYLOAD_LOG"] = File(wd, "jailbreak/payload.log").absolutePath
+```
+并把 `wd` 换成 **app 自己的私有目录**（`ExploitService.statusFile(ctx).parentFile`），
+而不是 `/data/local/tmp` —— payload 是 root，能写进去；app 能读自己的目录；
+**这条链完全绕开 tailer 和 SELinux 的 `shell_data_file`**。
+
+**验收**：屏幕应出现 `stage=rooted` 之后的阶段；日志出现
+`<s> channel answers uid=0` 或 `<s> magisk handoff ok=true`；`magiskd=1`；`su -c id` = `u:r:magisk:s0`。
