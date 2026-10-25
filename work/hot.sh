@@ -77,7 +77,16 @@ say "== install (this build must be the 20:45 one) =="
 # binary while the log said nothing at all.  The release APK is signed with
 # the same debug key and carries the same payload, and installing it over the
 # running one keeps the app data -- and with it the Shizuku grant.
+# HOT_APK=release|debug picks the build explicitly; default is release.  The
+# 5-0 streak (10-23/24) ran the DEBUG build (no R8); today's shots ran the
+# release one (R8 + shrink).  That is a MEASURED difference nobody controlled
+# for, so it has to be selectable rather than implied by whichever APK happens
+# to be newest.
 pick_apk() {
+  case "${HOT_APK:-release}" in
+    debug)   echo "$W/GhostLockApp/app/build/outputs/apk/debug/app-debug.apk"; return ;;
+    release) echo "$W/GhostLockApp/app/build/outputs/apk/release/app-release.apk"; return ;;
+  esac
   for c in release/app-release.apk debug/app-debug.apk; do
     [ -f "$W/GhostLockApp/app/build/outputs/apk/$c" ] && { echo "$W/GhostLockApp/app/build/outputs/apk/$c"; return; }
   done
@@ -87,7 +96,12 @@ APK="$(pick_apk)"
 # The payload we are ABOUT to test, taken straight out of the APK.
 PAYLOAD_SHA=$(unzip -p "$APK" lib/armeabi-v7a/libghostlock64.so 2>/dev/null | sha256sum | cut -d' ' -f1)
 say "   apk=$(basename "$APK") payload=${PAYLOAD_SHA:0:16}"
-if ! adb $SER install -r "$APK" 2>&1 | tail -2 | grep -q Success; then
+# Abort on a REAL failure only.  `tail -2 | grep Success` is far too brittle:
+# right after a reboot adb prints a different shape and it aborted a legitimate
+# shot (batch pool0-2, 00:05:42).  Look for the error markers instead.
+INST_OUT=$(adb $SER install -r "$APK" 2>&1)
+echo "$INST_OUT" | tail -2
+if echo "$INST_OUT" | grep -qiE "Failure|Error|does not match newer|INSTALL_FAILED"; then
   say "FATAL: install failed -- aborting (a stale APK on the device tests the wrong binary)"
   exit 4
 fi
