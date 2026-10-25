@@ -98,5 +98,8 @@
 /work/GhostLockApp/.git.app-archive-2026-10-24/
 !/work/bench-*
 !/work/*.tsv
+# successful-shot archives (manifest + the exact APK that was fired)
+!/work/ARCHIVE
+!/work/ARCHIVE/**
 
 !/work/gl268
