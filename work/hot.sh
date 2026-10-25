@@ -5,6 +5,11 @@ export MSYS_NO_PATHCONV=1
 SER="-s C101X36101815"
 PKG=io.github.ghostlock.dace
 OVR="$1"; TAG="${2:-hot}"
+# A lone argument that is not KEY=VALUE is the tag, not an env override.
+case "$OVR" in
+  *=*) ;;
+  *) TAG="$OVR"; OVR="" ;;
+esac
 # Execution domain for the payload.  "shizuku" (uid 2000, u:r:shell:s0) is the
 # only domain that ever produced a live root here; "app" is the app's OWN domain
 # and is the hard case, because that is what a real one-tap flow must use.
@@ -38,7 +43,11 @@ case "$ROUTE" in shizuku|app) ;; *) echo "ROUTE must be shizuku|app (got '$ROUTE
 # NOTE the app parses runner_env as ONE line (`raw.substringBefore('#')`), so a
 # semicolon-separated list collapses into a single bogus key and NOTHING lands.
 # Pass one key per invocation; this default covers the one that matters.
-[ -z "$OVR" ] && OVR="GHOSTLOCK_CORE=3"
+# NO default override: GHOSTLOCK_CORE=3 is already one of the 29 keys in the
+# recipe (assets/ghostlock/recipe.env), and the app parses runner_env as ONE
+# line (raw.substringBefore('#')), so a second key there silently breaks
+# the first.  The knobs live in the recipe; the host passes nothing.
+: "${OVR:=}"
 # POSTBOOT_WAIT: seconds to sit idle AFTER boot_completed before unlocking and
 # firing.  Steve's hypothesis (2026-10-15): the watch's post-boot storm (deferred
 # app starts, sync, services) can run for minutes, and firing inside it costs the
