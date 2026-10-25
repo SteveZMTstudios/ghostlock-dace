@@ -61,7 +61,27 @@ LOG=/data/local/tmp/.ghostlock_native.log
 say() { echo "[$(date +%H:%M:%S)] $*"; }
 
 say "== install (this build must be the 20:45 one) =="
-adb $SER install -r "$W/GhostLockApp/app/build/outputs/apk/debug/app-debug.apk" 2>&1 | tail -2
+# WHICH APK.  The debug APK used to be installed here.  On 2026-10-25 22:43
+# that install failed with INSTALL_FAILED_UPDATE_INCOMPATIBLE and it only
+# LOOKED harmless: the stale debug APK still carried the OLD payload
+# (cc06729b = gl268), so a successful install would have tested the wrong
+# binary while the log said nothing at all.  The release APK is signed with
+# the same debug key and carries the same payload, and installing it over the
+# running one keeps the app data -- and with it the Shizuku grant.
+pick_apk() {
+  for c in release/app-release.apk debug/app-debug.apk; do
+    [ -f "$W/GhostLockApp/app/build/outputs/apk/$c" ] && { echo "$W/GhostLockApp/app/build/outputs/apk/$c"; return; }
+  done
+}
+APK="$(pick_apk)"
+[ -n "$APK" ] || { say "FATAL: no APK to install"; exit 4; }
+# The payload we are ABOUT to test, taken straight out of the APK.
+PAYLOAD_SHA=$(unzip -p "$APK" lib/armeabi-v7a/libghostlock64.so 2>/dev/null | sha256sum | cut -d' ' -f1)
+say "   apk=$(basename "$APK") payload=${PAYLOAD_SHA:0:16}"
+if ! adb $SER install -r "$APK" 2>&1 | tail -2 | grep -q Success; then
+  say "FATAL: install failed -- aborting (a stale APK on the device tests the wrong binary)"
+  exit 4
+fi
 adb $SER shell "stat -c '%y' \$(pm path $PKG|sed 's/package://')" | tr -d '\r'
 
 say "== clean boot =="
@@ -94,12 +114,22 @@ done
 # by checking the device afterwards.  A silent no-fire looks exactly like a
 # failed exploit, so make it impossible: re-install after the boot and abort
 # loudly if the package is still missing.
-APK="$W/GhostLockApp/app/build/outputs/apk/debug/app-debug.apk"
+APK="$APK"
 adb $SER install -r "$APK" 2>&1 | tail -1
 if ! adb $SER shell pm path $PKG 2>/dev/null | tr -d '\r' | grep -q "^package:"; then
   say "FATAL: $PKG missing after post-boot install -- aborting"; exit 4
 fi
-say "package present: $(adb $SER shell pm path $PKG | tr -d '\r')"
+# The payload ON THE DEVICE must be the one we built: pull the installed APK
+# and compare the payload inside it.  Without this, a stale install silently
+# tests yesterday's binary -- which is exactly what happened at 22:43.
+INST_PATH=$(adb $SER shell pm path $PKG 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -1)
+adb $SER pull "$INST_PATH" "$W/.installed.apk" >/dev/null 2>&1
+GOT_SHA=$(unzip -p "$W/.installed.apk" lib/armeabi-v7a/libghostlock64.so 2>/dev/null | sha256sum | cut -d' ' -f1)
+if [ -z "$GOT_SHA" ] || [ "$GOT_SHA" != "$PAYLOAD_SHA" ]; then
+  say "FATAL: the installed payload is not the one we built (want ${PAYLOAD_SHA:0:16}, got ${GOT_SHA:0:16}) -- aborting"
+  exit 5
+fi
+say "package present, payload on device = ${GOT_SHA:0:16}"
 
 # The loop above can also simply RUN OUT (60 polls = 300 s) while the device is
 # still stuck: measured 2026-10-20 15:36-15:40, the watch sat on the boot
