@@ -188,3 +188,26 @@ env["GHOSTLOCK_PAYLOAD_LOG"] = File(wd, "jailbreak/payload.log").absolutePath
 
 **验收**：屏幕应出现 `stage=rooted` 之后的阶段；日志出现
 `<s> channel answers uid=0` 或 `<s> magisk handoff ok=true`；`magiskd=1`；`su -c id` = `u:r:magisk:s0`。
+
+### 9.4 ★★★★ 01:20 发现：payload 是被 app 的 idle 看门狗掐死的，不是崩
+
+```
+01:20:04 W/GhostLockSvc: no payload output for 180s -- releasing the service
+01:20:04 I/GhostLockSvc: releasing the service (exit=null, terminal token seen=false)
+01:20:04 I/GhostLock: <b> payload exited code=1
+```
+同一时刻 payload 自己：`[T+36327ms] heap spray start` / `[spray] … ready`。
+
+⇒ **`ShizukuUserService.waitBounded(idleMs = 180_000)` 在 tailer 停读 180 s 后释放了 service
+并收掉进程**，而 payload 当时正活在 spray 阶段（settle 180 s + 链内 36 s ≈ 216 s）。
+`idleMs` 比“settle + 链首段”还短 ⇒ **只要 tailer 卡一次，健康的一发必被掐死**。
+
+**三个症状同一个因**（tailer 从 settle 之后停读）：
+1. 屏幕上只有 settle；2. `exited=1`；3. 交接/`magiskd` 根本没机会发生。
+
+**必须改的两处**（app 代码，按序）：
+1. **tailer 不要持有流**：每轮重新打开并按整文件读（或记住 inode+size，发现被截断就从 0 重读）。
+   payload 每发都会 `logFile.writeText("")` 截断，持流式的 tailer 必然卡死。
+2. **`waitBounded` 的 idle 判据不要只看“有没有新行”**：它把“读不到”等同“跑死了”。
+   最低限度：`idleMs` 必须 > settle_max(180 s) + 链首段(≈60 s)，即 **≥ 300 s**；
+   更好的做法是用 payload 的状态文件（`GHOSTLOCK_STATUS_FILE`，§9.3 已接线）判定存活。

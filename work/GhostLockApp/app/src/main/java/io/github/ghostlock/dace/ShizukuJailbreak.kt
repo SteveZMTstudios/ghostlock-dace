@@ -275,6 +275,16 @@ object ShizukuJailbreak {
                 )
             )
             env.putAll(ExploitService.payloadEnv)
+            // Status/log live in the APP's private dir: the payload (root) can
+            // write there and the app can read it without the log tailer, which
+            // stalls when the payload truncates its log -- measured 2026-10-26:
+            // 11 shots reached `exploit complete`, 0 reached `magiskd=1`.
+            run {
+                val st = ExploitService.statusFile(ctx)
+                env["GHOSTLOCK_STATUS_FILE"] = st.absolutePath
+                env["GHOSTLOCK_PAYLOAD_LOG"] =
+                    java.io.File(st.parentFile, "payload.log").absolutePath
+            }
             val envBlob = buildString {
                 for ((k, v) in env) append(k).append('=').append(v).append('\n')
             }
