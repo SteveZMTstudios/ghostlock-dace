@@ -211,3 +211,24 @@ env["GHOSTLOCK_PAYLOAD_LOG"] = File(wd, "jailbreak/payload.log").absolutePath
 2. **`waitBounded` 的 idle 判据不要只看“有没有新行”**：它把“读不到”等同“跑死了”。
    最低限度：`idleMs` 必须 > settle_max(180 s) + 链首段(≈60 s)，即 **≥ 300 s**；
    更好的做法是用 payload 的状态文件（`GHOSTLOCK_STATUS_FILE`，§9.3 已接线）判定存活。
+
+### 9.5 ★★★★ 01:33 `child is root!` 之后崩在 W2b —— 因为 W2b 是唯一一个「15 次盲试、无校验」的阶段
+
+**为什么拿到 root 还要走 W2b**：`child is root!` 只代表 `real_cred` 那对指针换成功了；
+W2b 修的是 `init_cred+8`，目的是让 root 在 restore 回 enforcing 之后仍然有效（`su` 才真能用）。
+它在 `main.c:5599` 是**无条件**的，没有任何配方键能跳过。
+
+**为什么偏偏崩在这里**：
+```c
+retry_write_stage("W2b: repair init_cred+8", rep, 1, 15, 100000, NULL, NULL, 1);
+                                                    ^^ 15 次        ^^^^ 无校验
+```
+注释自己写着「Every other stage already gets 15 respray attempts … The repair was the one
+stage with a single ticket」（曾经是 1 次，后来被抬到 15）。但本项目自己的铁律是
+**「一把锁只能 walk 一次」**、以及 **「every extra attempt is another spray」**：
+第 1 次 miss 之后，第 2–15 次就会去 walk 已经被消费/弄脏的 owner ⇒ `+0x1b0`。
+而且 `verify == NULL` ⇒ `stage_verify_ok()` 恒为 1 ⇒ **它分不清 hit 和 miss，只会把 15 次烧完**。
+
+⇒ **这是本次崩溃类的结构性缺陷**：W2b 是唯一「盲试 15 次」的阶段。
+下一步：把 W2b 的 attempts 降到 1–3（`child is root!` 已经成立，W2b 属于收尾），
+或者给它一个真校验（回读 `init_cred+8`）。**这是 payload 改动，必须按 §2 的尺寸判据重建并验一发。**
