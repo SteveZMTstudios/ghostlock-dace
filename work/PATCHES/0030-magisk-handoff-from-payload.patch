@@ -1,0 +1,121 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -6389,6 +6389,105 @@
+   snprintf(g_hook_path, sizeof(g_hook_path), "%s/glroot.hook.sh", g_home_dir);
+ }
+ 
++/* ---------------------------------------------------------------------------
++ * Magisk handoff ("last mile"), dispatched from a WATCHER THREAD.
++ *
++ * Upstream hands off by writing "G" to the rooted child and then polling for
++ * the manager's own marker (root_child_frontend.cpp / handoff_probe.cpp); our
++ * baseline already speaks that protocol (see the magisk markers it scans for).
++ * On dace the "G" path runs through the root script, and that script's channel
++ * check fires BEFORE the file channel is forked: measured 2026-10-25 20:36 it
++ * bailed with "gl: no live root channel in /data/local/tmp" and the poll then
++ * reported "root manager handoff pending" on a device with no `su` at all.
++ *
++ * This does the dispatch itself -- but NOT from inside run_exploit(): the route
++ * geometry is hard-coded against that function's frame (patches 0013/0018,
++ * greqs = S-0x358, rt_waiter = S-0x2f8).  One call added inside it moved
++ * run_exploit from 0x5978 to 0x597c bytes, and both gate shots after that hung
++ * at "mcast route enter walk#1" and rebooted the device with no pstore record.
++ * So the trigger is external: the root channel's own socket.  The listener is
++ * forked only once the chain is finished, so its appearance IS "doors open",
++ * and nothing is written into the hot path.
++ * ------------------------------------------------------------------------- */
++static void magisk_handoff_marker(const char *line) {
++  pr_info("%s\n", line);
++  FILE *lf = fopen(g_ksu_log_path, "a");
++  if (lf) {
++    fputs(line, lf);
++    fputc('\n', lf);
++    fclose(lf);
++  }
++}
++
++static void magisk_handoff_run(void) {
++  const char *asm_path = "/data/local/tmp/magisk_from_app.sh";
++  if (access(asm_path, R_OK) != 0) {
++    /* Not this route (the app-domain runner never stages it): leave the
++     * existing "pending" verdict alone rather than inventing a failure. */
++    return;
++  }
++  pid_t p = fork();
++  if (p == 0) {
++    setsid();
++    int dn = open("/dev/null", O_RDONLY);
++    if (dn >= 0) {
++      dup2(dn, 0);
++      close(dn);
++    }
++    /* --protect-boot is the recipe key's other half (from_app.sh reads both). */
++    execl("/system/bin/sh", "sh", asm_path, "--pkg", "com.topjohnwu.magisk",
++          "--protect-boot", (char *)NULL);
++    _exit(127);
++  }
++  if (p < 0) {
++    magisk_handoff_marker("[!] magisk handoff failed (fork)");
++    return;
++  }
++  int st = 0;
++  int rc = -3;
++  for (int i = 0; i < 240; i++) { /* 120 s: the assembler runs env_check */
++    if (waitpid(p, &st, WNOHANG) == p) {
++      rc = WIFEXITED(st) ? WEXITSTATUS(st) : -2;
++      break;
++    }
++    usleep(500000);
++  }
++  if (rc != 0) {
++    magisk_handoff_marker("[!] magisk handoff failed (assembler rc)");
++    return;
++  }
++  magisk_handoff_marker("[+] magisk handoff ready");
++  /* SELinux goes back to enforcing only AFTER the manager owns the policy:
++   * magiskpolicy --live has to load into the permissive policy first, and the
++   * restore re-applies it afterwards (upstream: "Module init re-enforces;
++   * policy reload keeps it working after enforcing is back").  The daemon is
++   * also re-parented by then, which is what lets it survive
++   * `setprop ctl.restart zygote`. */
++  if (check_selinux_off()) {
++    restore_selinux_through_root();
++    for (int i = 0; i < 50 && check_selinux_off(); i++) usleep(100000);
++    if (!check_selinux_off()) pr_success("enforce=1 (restored after the handoff)\n");
++    else pr_warning("enforce=0 (still permissive after the handoff)\n");
++  }
++}
++
++static void *magisk_handoff_watch(void *arg) {
++  (void)arg;
++  const char *home = getenv("GHOSTLOCK_HOME");
++  char sock[256];
++  snprintf(sock, sizeof sock, "%s/glroot.sock",
++           (home && *home) ? home : "/data/local/tmp");
++  for (int i = 0; i < 300; i++) { /* the chain gets 5 minutes to open doors */
++    if (access(sock, F_OK) == 0) break;
++    usleep(1000000);
++  }
++  if (access(sock, F_OK) != 0)
++    return NULL;
++  usleep(2000000); /* let the listener finish binding its fds */
++  magisk_handoff_run();
++  return NULL;
++}
++
+ int main(int argc, char **argv) {
+   /* LINE BUFFERING, unconditionally.
+    *
+@@ -6424,5 +6523,12 @@
+     return pagectl_main(argc, argv);
+   if (argc > 1 && strcmp(argv[1], "--connect") == 0)
+     return gl_connect_main(argc, argv);
++  /* The handoff lives outside run_exploit() on purpose -- see
++   * magisk_handoff_watch() for the 0x5978 -> 0x597c regression. */
++  {
++    pthread_t gl_handoff_th;
++    if (pthread_create(&gl_handoff_th, NULL, magisk_handoff_watch, NULL) == 0)
++      pthread_detach(gl_handoff_th);
++  }
+   return run_exploit(argc, argv);
+ }

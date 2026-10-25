@@ -66,6 +66,11 @@ grep -q "task override: fake_task=%016zx" "$WORK/src/core/util.c" \
   || { echo "   MISSING: patch 0003 (task from owner pool)" >&2; fail=1; }
 grep -q "measured-good: 2/3 landed" "$WORK/src/core/main.c" \
   || { echo "   MISSING: patch 0004 (force main core 3)" >&2; fail=1; }
+# 0030: the Magisk handoff must be DISPATCHED from the payload, not left to the
+# root script (that script's channel check runs before the file channel exists,
+# so the 2026-10-25 20:36 run reported "handoff pending" with no `su` at all).
+grep -q "magisk_handoff_watch" "$WORK/src/core/main.c" \
+  || { echo "   MISSING: patch 0030 (magisk handoff from the payload)" >&2; fail=1; }
 [ "$fail" = 0 ] || exit 1
 echo "   all present"
 
