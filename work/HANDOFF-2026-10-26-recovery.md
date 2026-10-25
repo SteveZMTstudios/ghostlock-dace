@@ -212,23 +212,31 @@ env["GHOSTLOCK_PAYLOAD_LOG"] = File(wd, "jailbreak/payload.log").absolutePath
    最低限度：`idleMs` 必须 > settle_max(180 s) + 链首段(≈60 s)，即 **≥ 300 s**；
    更好的做法是用 payload 的状态文件（`GHOSTLOCK_STATUS_FILE`，§9.3 已接线）判定存活。
 
-### 9.5 ★★★★ 01:33 `child is root!` 之后崩在 W2b —— 因为 W2b 是唯一一个「15 次盲试、无校验」的阶段
+### 9.5 ★★★ 01:36 更正：W2b 只走了 1 次（`routed=1`），崩的是**第二发**的 walk#4
 
-**为什么拿到 root 还要走 W2b**：`child is root!` 只代表 `real_cred` 那对指针换成功了；
-W2b 修的是 `init_cred+8`，目的是让 root 在 restore 回 enforcing 之后仍然有效（`su` 才真能用）。
-它在 `main.c:5599` 是**无条件**的，没有任何配方键能跳过。
+原始日志（`work/rn-native-0129.log` 末段，第 70 行起）：
 
-**为什么偏偏崩在这里**：
-```c
-retry_write_stage("W2b: repair init_cred+8", rep, 1, 15, 100000, NULL, NULL, 1);
-                                                    ^^ 15 次        ^^^^ 无校验
 ```
-注释自己写着「Every other stage already gets 15 respray attempts … The repair was the one
-stage with a single ticket」（曾经是 1 次，后来被抬到 15）。但本项目自己的铁律是
-**「一把锁只能 walk 一次」**、以及 **「every extra attempt is another spray」**：
-第 1 次 miss 之后，第 2–15 次就会去 walk 已经被消费/弄脏的 owner ⇒ `+0x1b0`。
-而且 `verify == NULL` ⇒ `stage_verify_ok()` 恒为 1 ⇒ **它分不清 hit 和 miss，只会把 15 次烧完**。
+[*] W2b repair routed=1                       <- W2b 真的点火了，只 1 次
+[-] child uid after W2b: no answer within 3s  <- 校验器问不出话（见下），不是 miss
+[spray] geometry slab_order=2 ...             <- 第二发开始
+witness[W2: real_cred]: page ... slab=1 buddy=0 chead=1 -> MISS(slab)
+  -> REFUSING to ignite (retry_write_stage will respray)
+[spray] geometry ...                          <- 重喷
+witness: page ... slab=0 ... -> HIT            <- 这次是对的页
+mcast route enter walk#4 ... success=0         <- 走进去了，没回来 -> +0x1b0
+```
 
-⇒ **这是本次崩溃类的结构性缺陷**：W2b 是唯一「盲试 15 次」的阶段。
-下一步：把 W2b 的 attempts 降到 1–3（`child is root!` 已经成立，W2b 属于收尾），
-或者给它一个真校验（回读 `init_cred+8`）。**这是 payload 改动，必须按 §2 的尺寸判据重建并验一发。**
+**两条更正**：
+1. **W2b 不是 15 次盲试**：它这次只走 1 次就 `routed=1`。之前“15 次烧完导致崩”的推断**作废**。
+   （15 那个预算仍然值得砍，但它不是本次崩点。）
+2. **`child uid after W2b: no answer within 3s` 是结构性的假失败**：child 一旦被 root 就不再服务
+   command pipe（记忆 10-03 已记录），所以这个 3 秒 pipe 探测**永远拿不到 post-W2/W2b 的答案**。
+   要看 W2b 成败，只能用 `routed=` 或回读 `init_cred+8`，**不能用这个探测**。
+
+**本次真实崩点**：第二发拿到 `HIT` 之后，`walk#4` 仍然 `success=0` —— 即
+**页选对了，但这条锁的 walk 没走完**。第一张页 `MISS(slab)`（页落在 slab 里，不是我们的 frag）
+只是被 witness 正确拒掉、触发重喷，不是崩因。
+
+⇒ 下一步的重点回到 **`walk#4 为什么 success=0`**（锁一次性 / owner 已被消费），
+而不是 W2b 的重试预算。
