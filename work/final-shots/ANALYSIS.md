@@ -180,3 +180,60 @@ restore agent: ... SELinux restore through root FAILED → REBOOT NOW
    减少 race 窗口内的 binder 往返。**这解释不了 shot2 的 MISS，但可能解释 2 和 3。**
 3. 若要区分"app 热态"与"APK 形态"，用 release APK 跑一次 hot.sh（`am force-stop` 冷启动）
    即可把这两个变量分开。
+
+---
+
+# 追加（12:3x–12:5x）：同配置再打两发，**2-0**，并且推翻我上一轮的两个判据
+
+配置完全不动：release APK（R8）+ gl268（`cc06729bc47f195a`）+ 29 键 recipe + UI 主按钮。
+每发都是 `adb reboot` 干净重启 → 起 shizuku server → `am start` → 手点 (161,405)。
+
+| 局 | 结果 |
+|---|---|
+| shot5 | ✅ 168 s，`su -c id` = `u:r:magisk:s0`，`magiskd=2` |
+| shot6 | ✅ 156 s，`su -c id` = `u:r:magisk:s0`，`magiskd=3` |
+
+## shot5 的形态（脏路径也能赢）
+
+```
+W1: SELinux attempt 1/5
+[slab] whole prepare  ×3        <- 页闸门拒了两次，三次 spray
+[T+8365ms] heap spray done
+mcast route enter walk#2        <- 编号从 walk#2 起步（不是 walk#1）
+owner pool exhausted (walk_seq=6 of 7) -- rebuilding   <- 池重建了
+mcast route won seq=1 walk#2 → Write 1 complete
+W2: cred walk#3 won → W2b walk#4 won (routed=1) → second shot HIT → exploit complete
+```
+
+**推翻我上一轮的两条**：
+
+1. **「池重建必崩」——错。** shot5 的 `walk_seq=6 of 7` 触发了重建，照样一路赢到底。
+   （我上一轮从 app293 推出来的"重建=在坏掉的内核里再打一次"没有实测依据。）
+2. **「`write LANDED` 是 W1 成功的判据」——错。** shot5 的 `write LANDED` 计数是 **0**，
+   但有 `Write 1 complete`，而且赢了。那行 `[ckpt] enforce=0 -- write LANDED before the join`
+   只在某些路径打印（shot4 走的是 "waiting for the walk" 的 ckpt 轮询路径）。
+
+**页闸门重试（多次 spray）也不等于 W1 重试**：shot5 三次 spray 但 `W1: SELinux attempt` 始终 1/5。
+
+## 修正后的判据（目前唯一站得住的）
+
+| 局 | W1 attempt | `Write 1 complete` | 结果 |
+|---|---|---|---|
+| shot5 | **1/5**（3 次 spray、池重建） | ✅ | 赢 |
+| shot6 | 1/5 | ✅ | 赢 |
+| shot1 | 1/5 | ✅ | 赢 |
+| res287/288/289 | 1/5 | ✅ | 赢 |
+| shot2 | 1/5 | ✅ | 输（只在 second shot 5×MISS，已知抽签） |
+| **shot4** | **2/5** | ❌ | 崩（重试那次） |
+| shot3 | 1/5 | ✅ | 崩在 W2（悬垂 waiter 挂到别人的锁） |
+
+⇒ **判据是「W1 是否在第一发就写出 `Write 1 complete`」**。写了 = 后续至少能走到 second shot；
+没写而进入 attempt 2 = 崩（shot4）。
+
+## 当前战绩
+
+今天 5 局：**3 胜 2 负**（shot1、shot5、shot6 胜；shot2 抽签、shot3 W2 崩、shot4 W1 重试崩 —— 实际是 6 局 3 胜 3 负）。
+历史 6 局：5 胜 1 负。
+合并 **8 胜 4 负**。
+
+**release APK + UI 按钮这条路径没有系统性退化** —— 连打两发全中，其中一发还是最脏的形态。
