@@ -1,0 +1,95 @@
+[02:12:13] == install (this build must be the 20:45 one) ==
+[02:12:13]    apk=app-release.apk payload=cc06729bc47f195a
+Performing Streamed Install
+Success
+2026-10-26 02:12:14.909999938 +0800
+[02:12:16] == clean boot ==
+[02:12:17] old boot=1af9f603-c996-463c-b5be-50292f429ac2
+[02:13:14] booted b3eafd6c-bf02-4932-a52e-419767c3a6be (100s)
+Success
+[02:13:43] package present, payload on device = cc06729bc47f195a
+[02:13:43] == sitting idle 180s after boot (Steve's hypothesis) ==
+255.41 597.99
+[02:16:44] == unlock (no PIN) ==
+[02:16:44] AFU:     Unlock time: +3m30s997ms ago
+enforce=1
+[02:16:44] == transport (route=shizuku) ==
+ 5274 shell        shizuku_server
+[02:16:52] == fire (ovr=[]) ==
+[02:20:45] RESULT=MAGISK after 180s id=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+enforce=0 magiskd=2
+== survive log: 2282 lines (pipe log: 360) ==
+-- survive tail (last 15) --
+
+[T+4564ms] Write 1 complete
+
+enforce sample 1/5: permissive
+
+enforce sample 2/5: permissive
+
+enforce sample 3/5: permissive
+
+enforce sample 4/5: permissive
+
+enforce sample 5/5: permissive
+
+SELinux stayed permissive across 5 samples
+
+== pstore readable this time (32 lines) ==
+<4>[  602.615377][T19886] CPU: 0 PID: 19886 Comm: libghostlock64. Tainted: G           OE     5.15.144-android13-8-gc8ae98590581-ab151 #1
+<4>[  602.615403][T19886] pc : queued_spin_lock_slowpath+0x308/0x3a0
+<4>[  602.615432][T19886] x29: ffffffc01df2bb90 x28: ffffffc0202b3b18 x27: ffffff80670d6730
+<4>[  602.615531][T19886] x2 : 0000000000000000 x1 : 000000001070065a x0 : ffffff8059414404
+<4>[  602.615543][T19886] Call trace:
+<4>[  602.615556][T19886]  rt_mutex_adjust_prio_chain+0x1384/0x14c0
+<4>[  602.615569][T19886]  rt_mutex_adjust_pi+0x174/0x318
+<0>[  602.615658][T19886] Code: 880c7d0a 35ffff8c 35fffe80 17ffffe0 (d42aa240) 
+== AVC that blocked it ==
+=== native: 360 lines ===
+[-] lock override: fake_lock=ffffff80414e3f30 (= leaked mm + 0x330)
+[-] task override: fake_task=ffffff8058d25a00 fake_task2=ffffff8036b14800 (real owner-pool tasks)
+[-] task override: fake_task=ffffff8058d25a00 fake_task2=ffffff8036b14800 (real owner-pool tasks)
+[*] witness[W2: cred]: no worker yet (child not rooted) -- page ffffff80414e0000 unverified
+[+]   [ckpt] enforce=0 -- write LANDED before the join
+[*] mcast route won seq=1 walk#2 lock=ffffff80414e3f30
+[*] W2b: repairing init_cred+4 (the cred swap's uid/gid collateral)
+[*] W2b: repair init_cred+4 attempt 1/5
+[*] === W2b: repair init_cred+4 === target=0xffffff8002b7cabc mode=1 leaf=1
+[-] lock override: fake_lock=ffffff80333c3f30 (= leaked mm + 0x330)
+[-] task override: fake_task=ffffff8045926c00 fake_task2=ffffff80444e3600 (real owner-pool tasks)
+[-] task override: fake_task=ffffff8045926c00 fake_task2=ffffff80444e3600 (real owner-pool tasks)
+[*] witness[W2b: repair init_cred+4]: no worker yet (child not rooted) -- page ffffff80333c0000 unverified
+[+]   [ckpt] enforce=0 -- write LANDED before the join
+[*] mcast route won seq=1 walk#3 lock=ffffff80333c3f30
+[*] W2b repair routed=1
+[-] child uid after W2b: no answer within 3s
+[*] W2 second owners: 7 fresh tasks from the pool
+[*] W2: real_cred (fresh page) attempt 1/5
+[*] === W2: real_cred (fresh page) === target=0xffffff806ba3f390 mode=2 leaf=0
+[-] lock override: fake_lock=ffffff8031033f30 (= leaked mm + 0x330)
+[-] task override: fake_task=ffffff8036590000 fake_task2=ffffff8036594800 (real owner-pool tasks)
+[-] task override: fake_task=ffffff8036590000 fake_task2=ffffff8036594800 (real owner-pool tasks)
+[*] witness[W2: real_cred (fresh page)]: page=ffffff8031030000 pfn=71030 flags=000000040000082c slab=0 buddy=0 chead=0 -> MISS(no-chead)
+[*] witness[W2: real_cred (fresh page)]:   window -4:582c -3:582c -2:0868 -1:582c +0:082c +1:0828 +2:0400 +3:0400 +4:0400 +5:586c +6:0800 (block=4 pages; neighbours are compound heads too)
+[*] witness[W2: real_cred (fresh page)]:   pagetype unreadable (worker could not parse /proc/pagetypeinfo)
+[-] witness[W2: real_cred (fresh page)]: page ffffff8031030000 is NOT ours -- REFUSING to ignite on it (retry_write_stage will respray)
+[-] W2: real_cred (fresh page) attempt 1 route failed; backing off
+[*] W2: real_cred (fresh page) attempt 2/5
+[*] === W2: real_cred (fresh page) === target=0xffffff806ba3f390 mode=2 leaf=0
+[-] lock override: fake_lock=ffffff80410f9f30 (= leaked mm + 0x330)
+[-] task override: fake_task=ffffff8038bb6c00 fake_task2=ffffff806ae08000 (real owner-pool tasks)
+[-] task override: fake_task=ffffff8038bb6c00 fake_task2=ffffff806ae08000 (real owner-pool tasks)
+[*] witness[W2: real_cred (fresh page)]: page=ffffff80410f8000 pfn=810f8 flags=0000000000008000 slab=0 buddy=0 chead=1 -> HIT
+[*] witness[W2: real_cred (fresh page)]:   pagetype unreadable (worker could not parse /proc/pagetypeinfo)
+[+]   [ckpt] enforce=0 -- write LANDED before the join
+[*] mcast route won seq=1 walk#4 lock=ffffff80410f9f30
+[-] second shot (fresh page) routed=1 (verified=1)
+[+] W2 witness: beacon lead_uid=0 -- child_task really is uid 0 (independent of the route)
+[GLROOT] payload: doors open
+=== tail ===
+[GLROOT] payload: doors open
+[GLROOT] shell up
+uid=0(root) gid=0(root) groups=0(root) context=u:r:kernel:s0
+enforce=Permissive
+srw-rw-rw- 1 root root 0 2026-10-26 02:20 /data/local/tmp/glroot.sock
+[-] ORACLE child exit: exited=1 code=0 signalled=0 sig=0
