@@ -1,0 +1,128 @@
+# 项目交接 / 复原说明 — 2026-10-26 00:45
+
+> **给接下来接手的人（或三个月后的 Steve）**：这份文件是“复原这个项目”的唯一入口。
+> 它写于 2026-10-26 00:45，之前一整天的实验记录见 `.workbuddy/memory/2026-10-25.md`。
+
+---
+
+## 1. 一句话状态
+
+TicWatch Pro 5（`dace`，BL 锁定，5.15.144，纯 32 位用户空间 + arm64 内核）的
+**会话级 Magisk 一键 root**：payload 侧**已经能走通整条链并拿到 root**（见 §3 证据），
+但**当前设备条件下 8/8 发崩在 `rt_mutex_adjust_prio_chain+0x1b0`**，
+且 **app 侧的 Magisk 交接（最后一 Mile）不可靠**——这是目前唯一的未修缺陷。
+
+---
+
+## 2. 复原所需的三样东西（都在 git 里）
+
+| 东西 | 位置 | 说明 |
+|---|---|---|
+| **已证明的二进制** | `work/gl268`（`cc06729b…`，2,487,392 B） | shizuku 域唯一验证到 `u:r:magisk:s0` 的那一份 |
+| **当前候选二进制** | `work/gl276`（`8f1243d5…`，2,488,104 B） | = 0001–0014 + 0017 + 0018 + 0025 |
+| **构建入口** | `bash work/build_payload.sh <name>` | 基线 `work/GL226-PROVENANCE/`（只读），补丁在 `work/PATCHES/` |
+
+**构建判据（唯一可信的）**：`llvm-nm -S <bin> | grep -w run_exploit`
+- gl268 = `0x5978`；gl276 = `0x597c`。
+- **`run_exploit()` 体内加任何代码都会动这个尺寸，而 route 几何硬编码在它的帧上** ⇒ 一动就可能全线崩。
+  要复现 gl268：把 `PATCHES/0017|0018|0025` 移进 `PATCHES/DISABLED-*/`。
+
+**配方**：`work/GhostLockApp/app/src/main/assets/ghostlock/recipe.env`（29 键）。
+关键键：`GHOSTLOCK_CORE=3`（承重）、`GHOSTLOCK_OWNER_POOL=1`、`GHOSTLOCK_MCAST_ATTEMPTS=3`、
+`GHOSTLOCK_MAX_ATTEMPTS=5`、`GHOSTLOCK_WITNESS_GATE=1`、`GHOSTLOCK_SETTLE_MAXMS=180000`。
+**app 只认 `runner_env` 的第一个键**，所以临时覆盖一次只能给一个键。
+
+---
+
+## 3. 已经证明成立的事实（都有日志/哈希）
+
+1. **整条链能走通并拿到 root**：`work/ARCHIVE/s30-2026-10-25_1611-root/`
+   （16:11 一发，`su -c id` = `uid=0(root) … context=u:r:magisk:s0`，`magiskd=1`，无 panic）。
+2. **W2 落地可被独立见证**：20:33 那发 `payload creds normalised to uid=0 gid=0`、
+   `real_cred store verified: child real_cred uid 2000 -> 0`（×2）、`W2 witness: beacon lead_uid=0`。
+   ⇒ 不再依赖 route 的自述。
+3. **`+0x1b0` 不是今天改动引入的**：回退到与 gl268 **逐字节相同**的二进制后照样崩
+   （`cmp` 通过，设备上 APK 内 .so 哈希核对过）。
+4. **boot 分区可被内核级冻结**：`blockdev --setro` 在本机 `rc=0`、读不受影响、`--setrw` 可恢复
+   （防 Magisk Install 写 boot；但 `from_app.sh` 里 `GHOSTLOCK_MAGISK_PROTECT_BOOT` 的执行链没端到端验证）。
+
+---
+
+## 4. 未解决的三件事（按优先级，都别重新发明）
+
+1. **app 侧交接触发器**（最高优先级，纯 app 代码）：
+   `ShizukuJailbreak.kt:320-329` 自己记着这个 failure mode——它读 payload 日志的 tailer 会在
+   payload 截断文件时**静默卡死**，于是 `doors open` 触发器永不触发。20:33 与今晚全部失败都出自这里。
+   **修法**：把触发改成“直接问通道要 `id`”（`RootChannel.exec(ctx,"id",…)` 返回 uid=0 即触发），
+   不读日志。**不要把交接搬进 payload 主流程**——今晚试过，见 §5。
+2. **`+0x1b0` 的第二个子类**：`x27` 是**垃圾值**（对齐错 FSC=0x21），不是 0。
+   `x27=0` 那一类已由补丁 0018 修掉（10-24 记录：gl273 `--w1-only` 五发零崩溃）；
+   今晚 8 发崩的都是垃圾值那一类，**未修**。
+3. **落地率**：今晚 6 发可测的 settle 全部 `after 180000ms, 36 samples [CAP -- never found a quiet]`。
+   **下一步命令**（不碰代码）：
+   ```
+   POSTBOOT_WAIT=600 bash work/hot.sh mcast-quiet-1
+   ```
+   依据：settle 在 180 s 里一次都没 quiet ⇒ 开机后 6 分钟机器仍在忙，而我们自己是噪声源之一
+   （hot.sh 每 5 s 全量 `logcat -b all -d`、Shizuku manager 在跑、app tailer 在轮询）。
+
+---
+
+## 5. 今晚踩过的坑（照抄，别再踩）
+
+- **不要用 `| tail` 截断 `hot.sh` 的输出**——它自己的 `RESULT=` 和 40 行摘要会被吃掉。
+- **不要包自己的 `adb reboot`**——`hot.sh` 自己会做 clean boot，会重启两次。
+- **payload 的 survivable log 是跨发追加的**：读数必须按最后一个 `exploit start` 切段
+  （今晚我因此把上一发的 settle 当成本发的，差点得出错误结论）。
+- **`run_exploit()` 体内不要加代码**：帧尺寸一变，route 几何就错（见 §2 判据）。
+- **route 窗口内不要有文件 syscall**：beacon 线程就是因为这个被关掉的（`main.c:2110-2116`）。
+  把交接做成 main() 里的 watcher 线程也不行——它每秒 `access()` 一样在窗口里。
+- **`hot.sh` 的安装守卫只认真错误**（`Failure`/`INSTALL_FAILED`），
+  不要用 `tail -2 | grep Success`（今晚它挡掉过一发合法的）。
+- **`hot.sh` 装 release APK**，且装完会 pull 设备上的 APK 比对其内 .so 哈希；
+  `HOT_APK=debug` 可切回 debug 包（5-0 那几发用的是 debug 包，但该变量已被数据排除，见 §6）。
+
+---
+
+## 6. 已被数据排除的假设（别再提）
+
+| 假设 | 反证 |
+|---|---|
+| `attempts=3` 是崩溃主因 | `GHOSTLOCK_MCAST_ATTEMPTS=1` 生效（日志 `attempts=1`）照样崩 |
+| owner 选择（池 vs init_task） | 0025 强制的 init_task 被后续建池覆盖；`OWNER_POOL=0` 只换了 slot2，仍崩 |
+| debug / release app 包是变量 | 同一 app 同一 payload：20:33 满分一发、23:09 崩一发 |
+| settle 是否 CAP 决定成败 | **未证实**（我本想用 20:33 佐证，复核失败，见 §5 第三条） |
+
+---
+
+## 7. 怎么打（复原后第一天就该这么跑）
+
+```bash
+# 单发（正规入口，它自己等 boot/解锁/起 shizuku/点火/判定/拉日志）
+bash work/hot.sh <tag>
+POSTBOOT_WAIT=600 bash work/hot.sh <tag>          # 想先让机器静下来
+
+# 连发（1 负继续，2 负停手回滚——项目自己的纪律）
+bash work/batch.sh "<GHOSTLOCK_KEY=VALUE>" <tag> 3
+bash work/batch.sh - <tag> 3                        # 不加覆盖，纯基线
+
+# 验收判据（唯一算数的）
+adb shell "su -c id"        # 期望 uid=0(root) … context=u:r:magisk:s0
+adb shell "ps -A | grep -c magiskd"   # 期望 1
+ls /sys/fs/pstore/          # 期望没有新增 ramoops（崩过就会有）
+```
+
+**设备当前状态**：`enforce=1`、`u:r:shell:s0`、无 magiskd、无 payload 进程；
+装的 APK 内 payload = `work/gl276`（`8f1243d5`）。要回到“已证明”状态就把 gl268 装回去
+（`cp work/gl268 work/GhostLockApp/app/src/main/jniLibs/armeabi-v7a/libghostlock64.so`
+→ `cd work/GhostLockApp && ./gradlew assembleRelease` → `adb install -r -d`）。
+
+---
+
+## 8. 交接时我留下的东西
+
+- `work/ARCHIVE/s30-2026-10-25_1611-root/` —— 唯一一次完整成功的存档（MANIFEST + APK + 配方 + 日志 + 哈希）。
+- `work/ledger.sh` / `work/SHOT-LEDGER.tsv` —— 把历史日志整理成表（含 boot_ms/settle/witness/结果）。
+- `work/ui-best3.sh` —— UI 三局脚本（注意：`input tap` 不可靠，手表的 AutoResume 会把 app 挪到后台）。
+- `.workbuddy/memory/2026-10-25.md` —— 今天的完整时间线，含每一次失败的归因。
+- `work/hot.sh` / `work/batch.sh` —— 正规试跑与连跑入口（今天修过三处，见 §5）。
