@@ -216,7 +216,13 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
         //   * 15 min absolute             -> give up and free the service
         // We never kill it: the channel listener is a separate setsid'd process
         // and the payload may still be finishing.
-        val rc = waitBounded(proc, timeoutMs = 900_000L, idleMs = 180_000L, tailer = tailer)
+        // idleMs must exceed settle_max (180 s) + the first stretch of the chain,
+        // because "no new log line" means "the tailer stopped reading", NOT
+        // "the payload died": the tailer holds a stream that the payload
+        // truncates at the start of every run.  Measured 2026-10-26 01:20 with
+        // 180 s -- a healthy payload was released mid-spray (T+36 s of the
+        // chain, ~216 s wall clock) and the run ended as `exited=1`.
+        val rc = waitBounded(proc, timeoutMs = 900_000L, idleMs = 420_000L, tailer = tailer)
         // let the tailer drain what the child wrote last
         Thread.sleep(250)
         tailer.interrupt()
