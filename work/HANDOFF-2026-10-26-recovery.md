@@ -313,3 +313,21 @@ payload 退出后往 `.glreq` 写请求，`.glstate` 仍是旧 nonce、`.glout` 
 ### 落地时必须先做的检查
 `run_exploit` 的函数尺寸必须保持不变（`llvm-nm -S work/gl<NAME> | grep -w run_exploit`，
 今天证明只要你在这个函数里加一行，route 就整片崩）。本补丁应只改 listener 与清理路径，不碰它。
+
+### 11.1 Steve 的定案（2026-10-26 18:05）——按这个实现，别自创
+
+| 项 | 规格 |
+|---|---|
+| UI 开关 | **"拆掉 root 通道（省后台）"**，**默认开 = 拆**；关掉才留 |
+| env | 与开关对应（建议 `GHOSTLOCK_CHANNEL_TEARDOWN=1/0`，默认 1） |
+| 保留时的入口 | `debug_su`，或 `/data/local/tmp/debug_su` |
+| 能力限制 | **只有 root + `-c`**：不接受切用户/切组（无 `-u/-g/-s`，无 `user` 位置参数） |
+| 自毁 | 会话里执行 `debug_su drop` ⇒ 销毁这条管道（kill listener + unlink 通道文件 + 删 `su`/`debug_su`） |
+| 拆除点 | `main.c` 的 `gl_purge_artifacts()`（`:2580` 起），文件表 `su / glroot.info / glroot.sock / gl / .glreq / .glout / .glstate / .gllive / .glpid` |
+| listener 存活 | `prctl(PR_SET_PDEATHSIG, 0)`；`signal(SIGHUP/SIGTERM, SIG_IGN)`；空闲 30 min 自退 |
+
+**注意**：payload 已经会落一个 `$HOME/su` 垫片（同一张表里），rescue 模式要**保留它**——
+`debug_su -c '<cmd>'` 可以直接转发给它；`debug_su drop` 才是新逻辑。
+
+**实现约束**（今天用血换的）：只改 `gl_purge_artifacts` / listener / 新增脚本，
+**不要碰 `run_exploit`**；建完先 `llvm-nm -S | grep -w run_exploit` 核对尺寸。
