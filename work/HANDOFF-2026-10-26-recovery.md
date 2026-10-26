@@ -331,3 +331,30 @@ payload 退出后往 `.glreq` 写请求，`.glstate` 仍是旧 nonce、`.glout` 
 
 **实现约束**（今天用血换的）：只改 `gl_purge_artifacts` / listener / 新增脚本，
 **不要碰 `run_exploit`**；建完先 `llvm-nm -S | grep -w run_exploit` 核对尺寸。
+
+### 11.2 实测：rescue 分支跑了，但 listener 仍被 `kill -9`（2026-10-26 18:44）
+
+**成功的部分**（都已验证）：
+- `GHOSTLOCK_CHANNEL_TEARDOWN=0` 真的送到了 payload —— 日志出现
+  `[*] file channel: rescue mode -- outliving this run (30 min cap); debug_su is the way in`；
+- 通道文件活过了整场：`.gllive` / `.glstate` 在 payload 退出后仍在（18:44）；
+- `debug_su` 已由 app stage 到 `/data/local/tmp/debug_su`（1933 B）；
+- `debug_su -u 0 id` 被正确拒绝（只认 `-c` 与 `drop`）。
+
+**失败的部分**：`debug_su -c id` → `no answer in 12 s`；`.glstate` 冻在 18:44；
+`ps` 里出现 `[libghostlock64.]`（僵尸）。
+
+**根因（精确到行）**：`main.c:1465`，payload 生成的 root 脚本里：
+```sh
+(sleep 8; kill -9 $LPID 2>/dev/null) &
+```
+**8 秒后 SIGKILL 掉 listener**。SIGKILL 不可屏蔽 ⇒ 之前的 `PDEATHSIG` / `SIGHUP` / `SIGTERM` 处理对它无效。
+
+**修法**：这一句要受 `GHOSTLOCK_CHANNEL_TEARDOWN` 控制 —— teardown=1（默认）照旧 8 秒后杀；
+teardown=0 时**不杀**（改由 listener 自己的 30 min `alarm()` 收尾，`debug_su drop` 也能提前收）。
+该字符串在 `write_root_script()` 里，**不在 `run_exploit` 内**，但仍须重建后核对
+`llvm-nm -S | grep -w run_exploit` 是否仍为 `0x5978`。
+
+**顺带记下另一个真 bug（已修）**：`--es runner_env` 在 shizuku 路**从来没被应用**
+（`runnerEnvOverrides()` 只被 app 域的 `runnerEnv()` 用）。已在 `ShizukuJailbreak` 里补上，
+顺序放在偏好之后（per-run 覆盖必须赢）。这一条也解释了今晚若干次"覆盖没生效"的困惑。
