@@ -205,21 +205,11 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
         // payload for the whole run, so it is the only one guaranteed to be
         // there at `doors open`.
         val handoffOnce = java.util.concurrent.atomic.AtomicBoolean(false)
-        // WAIT ON A STAT, NOT ON THE LOG.  Reading the payload's log from a
-        // second thread during the run is exactly the perturbation this port
-        // bans (see main.c:2110-2116: the beacon thread was disabled because
-        // "deep syscalls ... land right in the route window").  `.glstate` is
-        // written by the channel listener the moment it binds -- i.e. the same
-        // event as `doors open` -- and a stat costs nothing.  mtime must be
-        // from THIS run: the file survives from the previous one.
-        val stateFile = java.io.File(workDirPath ?: "/data/local/tmp", ".glstate")
-        val runStartMs = System.currentTimeMillis()
         Thread({
-            val deadline = runStartMs + 900_000L
+            val deadline = System.currentTimeMillis() + 900_000L
             while (!handoffOnce.get() && System.currentTimeMillis() < deadline) {
-                Thread.sleep(3_000L)
-                if (handoffOnce.get()) break
-                if (stateFile.isFile && stateFile.lastModified() >= runStartMs) {
+                val txt = runCatching { logFile.readText() }.getOrDefault("")
+                if (txt.contains("doors open") || txt.contains("root channel USABLE")) {
                     if (handoffOnce.compareAndSet(false, true)) {
                         callback.onLog("<s> service handoff: the channel is up, summoning Magisk")
                         val out = runCatching {
@@ -234,6 +224,7 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
                         status?.onStatus("magisk", if (up) "up" else "failed")
                     }
                 }
+                Thread.sleep(2_000L)
             }
         }, "ghostlock-handoff").apply {
             isDaemon = true
@@ -403,7 +394,6 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
      */
     private fun forward(logFile: File, callback: IShizukuCallback, status: IShizukuStatusCallback?) {
         var offset = 0L
-        var headSig = 0L
         var partial = StringBuilder()
         // Coalescing buffer -- see LOG_BATCH_LINES for why this exists.
         val pending = ArrayList<String>()
@@ -430,27 +420,6 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
                     // payload's own mirror had already gone on to `doors open`
                     // and `exploit complete`.  Every line after the truncation
                     // was lost, which also made the doors-open trigger miss.
-                    // The length test below alone MISSES the fast case: the
-                    // payload truncates and immediately rewrites far past our old
-                    // offset, so `len < offset` never becomes true and the reader
-                    // sits on a stale offset forever.  Measured 2026-10-26: every
-                    // run's screen stopped at `[settle]` while the payload had
-                    // already printed `doors open` + `exploit complete`, and this
-                    // same stall tripped the service's "no payload output for
-                    // 180 s" release.  Probing the first 64 bytes catches a
-                    // replacement no matter how fast the rewrite is.
-                    if (len >= 64L) {
-                        f.seek(0L)
-                        val hb = ByteArray(64)
-                        val hn = f.read(hb)
-                        var h = 0L
-                        for (i in 0 until hn) h = h * 31 + hb[i]
-                        if (headSig != 0L && h != headSig) {
-                            offset = 0L
-                            partial = StringBuilder()
-                        }
-                        headSig = h
-                    }
                     if (len < offset) {
                         offset = 0L
                         partial = StringBuilder()
