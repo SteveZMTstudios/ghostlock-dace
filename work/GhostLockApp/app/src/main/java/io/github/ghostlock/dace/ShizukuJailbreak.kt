@@ -275,6 +275,7 @@ object ShizukuJailbreak {
                 )
             )
             env.putAll(ExploitService.payloadEnv)
+            runCatching { env.putAll(Jailbreak.runnerEnvOverrides(ctx)) }
             // Status/log live in the APP's private dir: the payload (root) can
             // write there and the app can read it without the log tailer, which
             // stalls when the payload truncates its log -- measured 2026-10-26:
