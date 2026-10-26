@@ -1,59 +1,19 @@
 #!/system/bin/sh
-# debug_su -- rescue channel.
-#
-# Talks to the root shell the PAYLOAD already obtained, so it works when the
-# Magisk handoff failed, and even if Magisk was removed afterwards.  It is NOT a
-# su replacement: only `-c <command>` is accepted -- no user/group switching, no
-# `-u/-g/-s`, no bare `debug_su <user>`.
-#
-#   debug_su -c 'id'        run one command as root
-#   debug_su drop           destroy the pipe and remove this script
-#
-# Available only when the app's "tear the root channel down" switch is OFF
-# (GHOSTLOCK_CHANNEL_TEARDOWN=0) and a run has already opened the channel; the
-# listener caps itself at 30 minutes idle.
-H=${GHOSTLOCK_HOME:-/data/local/tmp}
-REQ=$H/.glreq
-OUT=$H/.glout
-ST=$H/.glstate
-PIDF=$H/.glpid
-
-die() { echo "debug_su: $*" >&2; exit 126; }
-
-[ -f "$ST" ] || die "no rescue channel ($ST missing -- is the teardown switch off and a run finished?)"
-
-if [ "$1" = "drop" ]; then
-    printf 'drop.%s\n__drop__\n' "$$" > "$REQ" 2>/dev/null
-    sleep 1
-    # The listener handles SIGALRM by unlinking the channel and exiting; that is
-    # the whole "drop" protocol, no extra command in the payload.
-    [ -f "$PIDF" ] && kill -ALRM "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null
-    rm -f "$REQ" "$OUT" "$ST" "$H/.gllive" "$PIDF" "$H/glroot.sock"
-    rm -f "$0" 2>/dev/null
-    echo "debug_su: channel dropped"
+# debug_su -c '<cmd>'   |   debug_su drop
+H=/data/local/tmp
+if [ "$1" = drop ]; then
+    kill -ALRM "$(cat $H/.glpid 2>/dev/null)" 2>/dev/null
+    rm -f $H/.glreq $H/.glout $H/.glstate $H/.gllive $H/.glpid $H/glroot.sock "$0"
     exit 0
 fi
-
-[ "$1" = "-c" ] || die "usage: debug_su -c '<command>' | debug_su drop"
-shift
-cmd="$*"
-[ -n "$cmd" ] || die "empty command"
-
-nonce="dbg.$$.$(date +%s)"
-printf '%s\n%s\n' "$nonce" "$cmd" > "$REQ" 2>/dev/null || die "cannot write $REQ"
-
+[ "$1" = -c ] && shift || { echo "usage: debug_su -c '<cmd>' | debug_su drop" >&2; exit 2; }
+n="$(date +%s).$$.1"
+printf '%s\n%s\n' "$n" "$*" > $H/.glreq || exit 1
 i=0
-while [ $i -lt 60 ]; do
-    line=$(cat "$ST" 2>/dev/null)
-    case "$line" in
-        "$nonce "*)
-            rc=${line#"$nonce "}
-            rc=${rc%% *}
-            cat "$OUT" 2>/dev/null
-            exit "${rc:-0}"
-            ;;
-    esac
-    i=$((i + 1))
-    sleep 0.2
+while [ $i -lt 100 ]; do
+    set -- $(cat $H/.glstate 2>/dev/null)
+    [ "$1" = "$n" ] && { cat $H/.glout; exit "${2:-0}"; }
+    i=$((i+1)); sleep 0.1
 done
-die "no answer in 12 s -- the channel is not alive"
+echo "debug_su: no answer" >&2
+exit 1
