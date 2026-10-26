@@ -275,13 +275,6 @@ object ShizukuJailbreak {
                 )
             )
             env.putAll(ExploitService.payloadEnv)
-            // PER-RUN OVERRIDES MUST WIN, and this route never applied them:
-            // runnerEnvOverrides() was only used by runnerEnv() (the app route),
-            // so `--es runner_env 'KEY=VALUE'` was silently ignored on the
-            // shizuku route.  Measured 2026-10-26 18:19: GHOSTLOCK_CHANNEL_
-            // TEARDOWN=0 passed here had no effect while the same key works on
-            // the app route.  Applied AFTER the preferences for that reason.
-            runCatching { env.putAll(Jailbreak.runnerEnvOverrides(ctx)) }
             // Status/log live in the APP's private dir: the payload (root) can
             // write there and the app can read it without the log tailer, which
             // stalls when the payload truncates its log -- measured 2026-10-26:
@@ -367,14 +360,9 @@ object ShizukuJailbreak {
                 envBlob = envBlob,
                 workDir = ShizukuRunner.DEFAULT_WORKDIR,
                 onLog = { line ->
-                    // The service batches up to LOG_BATCH_LINES lines into ONE
-                    // callback (onLog(batch.joinToString("\n"))).  Handing that
-                    // to UiLog as a single entry is exactly why the screen looked
-                    // frozen at `[settle]` while logcat had the entire run: one
-                    // row per batch instead of one row per line.  Split first;
-                    // the `when` below keeps matching on the whole batch, which
-                    // is fine because it uses contains(), not equals().
-                    line.split('\n').forEach { if (it.isNotEmpty()) { emit(it); UiLog.add(it) } }
+                    emit(line)
+                    // Keep it where the UI can read it -- emit() only reaches logcat.
+                    UiLog.add(line)
                     // Deterministic progress markers, same strings the UI uses.
                     when {
                         line.contains("skipping W3") -> stage("w3-skipped")

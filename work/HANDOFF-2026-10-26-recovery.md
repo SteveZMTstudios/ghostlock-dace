@@ -358,3 +358,42 @@ teardown=0 时**不杀**（改由 listener 自己的 30 min `alarm()` 收尾，`
 **顺带记下另一个真 bug（已修）**：`--es runner_env` 在 shizuku 路**从来没被应用**
 （`runnerEnvOverrides()` 只被 app 域的 `runnerEnv()` 用）。已在 `ShizukuJailbreak` 里补上，
 顺序放在偏好之后（per-run 覆盖必须赢）。这一条也解释了今晚若干次"覆盖没生效"的困惑。
+
+## 12. 基线产物 vs 源码：仓库已回不到 7-0 那份（2026-10-27 01:0x）
+
+### 问题
+无法用任何 git 提交复现 s33（02:16）成功那发所用的 app 二进制。
+
+### 证据（都可机械复核）
+1. **R8 输出是确定性的**：同一份源码两次 `clean assembleRelease` → `classes.dex` 都是
+   `6aa37e1ec3ea`。所以 dex 哈希**可以**当 app 层的身份判据。
+2. s33 存档的 dex = `790142f05ef0`；当前源码（`f1d62d1` + runner_env 一行）构建 = `6aa37e1e` ⇒ **不同**。
+3. 试过 `97817bd`、`37980d5`，以及 clean 构建，都得不到 `790142f0`。
+4. **字符串常量层面两者一致**：`GHOSTLOCK_STATUS_FILE`=1、`KEEP_PERMISSIVE`=1、`SETTLE`=6。
+   标识符（`suExec`/`channelTeardown`/`runnerEnvOverrides`）在 release dex 里被 R8 改名，计数恒为 0，**不能**作判据。
+5. **payload `.so` 全部一致**：`cc06729bc47f195a`（= gl268）⇒ PoC 二进制确实是同一个，差异只在 app 层。
+
+### 结论
+s33 是用**未提交的工作树**构建的，那部分 app 代码从未进 git。
+⇒ 任何"回到某个提交 = 回到基线"的说法都不成立（今晚我据此改了好几轮，全部无效）。
+
+### 可复现的基线 = 产物本身
+`work/ARCHIVE/s33-2026-10-26_0216-plain/app-release.apk`（dex `790142f0`，payload `cc06729b`），
+**四次验证**：02:16、16:53（s34）、17:08（s35）、**01:06（base2，40 秒）**。
+
+### 当前源码相对基线多出来的东西（= "不一致"的全部）
+| 提交 | 内容 |
+|---|---|
+| `68adea8` | `suExec`；软重启走 `su`；boot 冻结（step 2b）；`setenforce 1`（step 2c） |
+| `f1d62d1` | `ok = magiskd>=1 && suOk`（判据收紧） |
+| `ed793fb`→回退 | 救援通道（已撤） |
+
+这些都在 `doors open` **之后**执行，属于 bring-up 命令里的额外步骤。
+
+### 一个反常但重要的观测
+`base2`（基线产物）从点火到 `RESULT=MAGISK` 只用 **40 秒** ⇒ settle 那 3 分钟**不是必付**的，
+机器安静时它会立刻放行。所以"settle 打满 7/12"是那批运行的状态，不是它的固有行为。
+
+### 待办
+把 s36 的三项能力（SELinux 复位 / boot 只读 / 判据收紧）改成**基线产物之上的可选补丁**，
+每项单独测落地率——因为每一项都在 `doors open` 之后增加了实际动作。

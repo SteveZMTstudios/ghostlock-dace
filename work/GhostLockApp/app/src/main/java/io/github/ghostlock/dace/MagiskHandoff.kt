@@ -127,14 +127,6 @@ object MagiskHandoff {
         //    app's 0700 dir -- and it is 0777, so we can plant here.
         val enable = stage(ctx, "ghostlock/magisk-enable.sh", home, "magisk-enable.sh")
         val asm = stage(ctx, "ghostlock/from_app.sh", home, "magisk_from_app.sh")
-        // Rescue entry point.  Inert while the channel is torn down (there is no
-        // .glstate to talk to); with GHOSTLOCK_CHANNEL_TEARDOWN=0 it is the way
-        // back in after the payload exits.  stage() already deals with a stale
-        // shell-owned copy, which is what made ./debug_su fail with EACCES.
-        stage(ctx, "ghostlock/debug_su", home, "debug_su")?.setExecutable(true, false)
-        // Root is the only one that can chmod a shell-owned leftover, and the
-        // handoff below runs as root: make debug_su executable there too.
-
         if (enable == null) {
             return Outcome(false, home, "cannot stage magisk-enable.sh into ${home.absolutePath}")
         }
@@ -227,7 +219,6 @@ object MagiskHandoff {
             append("; echo \"enforce_before=\$(getenforce)\"")
             append("; setenforce 1 2>&1 || echo 1 > /sys/fs/selinux/enforce 2>&1")
             append("; echo \"enforce_after=\$(getenforce)\"")
-            append("; chmod 755 \"\$H/debug_su\" 2>/dev/null; echo \"debug_su_chmod=\$?\"")
             append("; echo '-- (3) verdict --'")
             append("; echo \"magiskd=$(ps -A -o NAME,LABEL 2>/dev/null | grep -c magiskd)\"")
             append("; \"\$M/magisk\" -v")

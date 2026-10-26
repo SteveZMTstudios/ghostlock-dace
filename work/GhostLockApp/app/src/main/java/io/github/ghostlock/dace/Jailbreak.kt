@@ -80,11 +80,6 @@ object Jailbreak {
      * impossible at the kernel level.
      */
     fun protectBoot(ctx: Context) = sp(ctx).getBoolean(KEY_PROTECT_BOOT, true)
-
-    /** Rescue channel: true (default) = tear the root pipe down after a run. */
-    fun channelTeardown(ctx: Context) = sp(ctx).getBoolean("channel_teardown", true)
-    fun setChannelTeardown(ctx: Context, on: Boolean) =
-        sp(ctx).edit().putBoolean("channel_teardown", on).apply()
     fun setProtectBoot(ctx: Context, v: Boolean) =
         sp(ctx).edit().putBoolean(KEY_PROTECT_BOOT, v).apply()
 
