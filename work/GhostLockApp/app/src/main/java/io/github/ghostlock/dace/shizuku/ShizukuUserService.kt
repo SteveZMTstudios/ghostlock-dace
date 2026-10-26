@@ -195,41 +195,6 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
             isDaemon = true
             start()
         }
-        // ---- THE LAST MILE, run HERE ---------------------------------------
-        // The handoff used to fire only from the app's process.  If that process
-        // was not alive when the channel came up, nothing wrote `.glreq` and the
-        // handoff silently never happened: measured 2026-10-26 twice -- 02:16
-        // worked (magisk-handoff.log 02:20), 11:2x did not (all three channel
-        // files still 02:23) although the payload had already printed
-        // `exploit complete` + `root channel USABLE`.  THIS process owns the
-        // payload for the whole run, so it is the only one guaranteed to be
-        // there at `doors open`.
-        val handoffOnce = java.util.concurrent.atomic.AtomicBoolean(false)
-        Thread({
-            val deadline = System.currentTimeMillis() + 900_000L
-            while (!handoffOnce.get() && System.currentTimeMillis() < deadline) {
-                val txt = runCatching { logFile.readText() }.getOrDefault("")
-                if (txt.contains("doors open") || txt.contains("root channel USABLE")) {
-                    if (handoffOnce.compareAndSet(false, true)) {
-                        callback.onLog("<s> service handoff: the channel is up, summoning Magisk")
-                        val out = runCatching {
-                            io.github.ghostlock.dace.MagiskHandoff.runFromService(
-                                workDirPath ?: "/data/local/tmp",
-                                env["GHOSTLOCK_MANAGER_APK"],
-                                env["GHOSTLOCK_MANAGER_UID"]?.toIntOrNull(),
-                            )
-                        }.getOrNull()
-                        callback.onLog("<s> service handoff: " + (out?.takeLast(240) ?: "no answer"))
-                        val up = out?.contains("u:r:magisk:s0") == true
-                        status?.onStatus("magisk", if (up) "up" else "failed")
-                    }
-                }
-                Thread.sleep(2_000L)
-            }
-        }, "ghostlock-handoff").apply {
-            isDaemon = true
-            start()
-        }
         // ---- BOUNDED WAIT, and this is not a nicety --------------------------
         // The payload does NOT exit once the doors are open.  Measured
         // 2026-10-12 15:24 on the app route: `[GLROOT] payload: doors open` at

@@ -218,59 +218,6 @@ object MagiskHandoff {
 
     // ------------------------------------------------------------- staging
 
-    /**
-     * The same bring-up, callable WITHOUT a Context — i.e. from the Shizuku
-     * user service, which owns the payload for the whole run.
-     *
-     * Why (2026-10-26): the trigger used to live only in the app's process.
-     * When that process was not alive at the moment the channel came up,
-     * nothing wrote `.glreq` and the handoff silently never happened —
-     * measured twice: 02:16 worked (`magisk-handoff.log` 02:20), 11:2x did not
-     * (all three channel files still 02:23) while the payload had already
-     * printed `exploit complete` + `root channel USABLE`.
-     */
-    fun runFromService(homePath: String, apk: String?, managerUid: Int?): String? {
-        val home = File(homePath)
-        val enable = File(home, "magisk-enable.sh")
-        val asm = File(home, "magisk_from_app.sh").takeIf { it.isFile }
-        if (!enable.isFile) return "no magisk-enable.sh in $homePath"
-        val q = { s: String -> "'" + s.replace("'", "'\\''") + "'" }
-        val transcript = File(home, "magisk-handoff.log")
-        val cmd = buildString {
-            append("H=").append(q(home.absolutePath))
-            append("; M=").append(MAGISK_HOME)
-            append("; L=").append(q(transcript.absolutePath))
-            append("; EN=").append(q(enable.absolutePath))
-            append("; ASM=").append(q(asm?.absolutePath ?: ""))
-            append("; APK=").append(q(apk ?: ""))
-            append("; { echo \"== svc handoff $(date +%H:%M:%S) uid=$(id -u) enforce=$(getenforce) ==\"")
-            append("; if [ ! -x \"\$M/magiskpolicy\" ]; then ")
-            append("if [ -n \"\$APK\" ] && [ -f \"\$APK\" ] && [ -n \"\$ASM\" ]; then ")
-            append("MAGISKBIN=\"\$M\" MAGISK_DEPLOY_LOG=\"\$H/magisk-deploy.log\" sh \"\$ASM\" --apk \"\$APK\"")
-            append("; else echo '!! no manager apk path'; fi; fi")
-            append("; \"\$M/magiskpolicy\" --magisk --live; echo \"policy_rc=\$?\"")
-            append("; GHOSTLOCK_MAGISK_HOME=\"\$M\" sh \"\$EN\"; echo \"enable_rc=\$?\"")
-            if (managerUid != null && managerUid > 0) {
-                append("; MAGISKTMP=/debug_ramdisk \"\$M/magisk\" --sqlite ")
-                append("\"INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) ")
-                append("VALUES ($managerUid,2,0,1,1);\" 2>&1 | tail -1")
-            }
-            // SELinux goes back to enforcing ONLY here: by now magiskpolicy has
-            // loaded into the permissive policy and magiskd owns the files.  This
-            // is the "交接后还原" that used to never happen (the payload's own
-            // restore agent ran before the channel existed and gave up).
-            append("; echo \"enforce_before=\$(getenforce)\"")
-            append("; setenforce 1 2>&1 || echo 1 > /sys/fs/selinux/enforce 2>&1")
-            append("; echo \"enforce_after=\$(getenforce)\"")
-            append("; echo \"magiskd=$(ps -A -o NAME 2>/dev/null | grep -c magiskd)\"")
-            append("; \"\$M/magisk\" -v; su -c id 2>&1 | head -1")
-            append("; } >\"\$L\" 2>&1; tail -c 900 \"\$L\"")
-        }
-        val r = RootChannel.execIn(home, cmd, CHANNEL_TIMEOUT_MS)
-            ?: return "channel did not answer the service handoff"
-        return r.out.trim()
-    }
-
     private fun stage(ctx: Context, asset: String, home: File, name: String): File? {
         // WHY THIS IS NOT A ONE-LINER.  /data/local/tmp is 0777 but NOT sticky,
         // and it is shared with the adb shell: a copy of these scripts left
