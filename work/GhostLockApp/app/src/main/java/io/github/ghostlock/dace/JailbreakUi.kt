@@ -264,6 +264,28 @@ object JailbreakActions {
     private const val TAG = "GhostLock"
 
     /**
+     * Run one command through `su`.
+     *
+     * After a successful handoff this is the ONLY path that still works: the
+     * payload's file channel dies with the run, and the payload's own SELinux
+     * restore fails on dace ("SELinux restore through root FAILED (enforce=0
+     * checkreqprot=1)"), while `su` is u:r:magisk:s0 and can do both.
+     * Null means "su is not usable right now".
+     */
+    fun suExec(cmd: String, timeoutMs: Long = 8000): String? = runCatching {
+        val p = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+        runCatching { p.outputStream.close() }
+        val out = p.inputStream.bufferedReader().readText()
+        runCatching { p.errorStream.close() }
+        if (!p.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            p.destroyForcibly()
+            null
+        } else {
+            out
+        }
+    }.getOrNull()
+
+    /**
      * Start the payload NOW, in this process, without rebooting.
      *
      * This is the flow the UI should offer by default: the watch is already
@@ -332,6 +354,14 @@ object JailbreakActions {
      */
     fun softReboot(ctx: Context): Boolean {
         val cmd = "(sleep 1; setprop ctl.restart zygote) >/dev/null 2>&1 &"
+        // TRY `su` FIRST.  The channel only exists while the payload is alive,
+        // and the payload exits (rc=0) as soon as the run is over -- which is
+        // exactly when the user presses this button.  That is why it used to
+        // answer "no root channel" and do nothing at all.
+        suExec(cmd, 4_000)?.let {
+            Log.i(TAG, "softReboot: accepted via su")
+            return true
+        }
         val r = RootChannel.exec(ctx, cmd, 6_000)
         Log.i(TAG, "softReboot: accepted=${r != null} rc=${r?.rc} out=${r?.out?.trim()}")
         return r != null

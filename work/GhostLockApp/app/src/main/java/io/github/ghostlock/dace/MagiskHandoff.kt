@@ -211,6 +211,17 @@ object MagiskHandoff {
         if (ok) {
             Jailbreak.setStage(ctx, "magisk-up")
             Jailbreak.setResult(ctx, "已召唤 Magisk ${ver ?: ""}".trim())
+            // ---- RESTORE SELINUX, through `su`, right here -------------------
+            // The payload's own restore agent runs BEFORE the file channel
+            // exists on this route and gives up ("SELinux restore through root
+            // FAILED (enforce=0 checkreqprot=1)"), so every successful run so
+            // far ended Permissive -- measured twice today (s34, s35).  `su` is
+            // u:r:magisk:s0 and can set it; the in-app "restore SELinux" switch
+            // finally controls something.
+            if (Jailbreak.selinuxRestore(ctx)) {
+                val g = JailbreakActions.suExec("setenforce 1; getenforce")
+                Log.i(TAG, "handoff: restore SELinux -> ${g?.trim()}")
+            }
         }
         Log.i(TAG, "handoff: ok=$ok ver=$ver rc=${r.rc} :: ${out.replace('\n', '|').take(300)}")
         return Outcome(ok, home, out)

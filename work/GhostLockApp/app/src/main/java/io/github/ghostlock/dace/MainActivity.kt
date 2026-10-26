@@ -420,9 +420,15 @@ class MainActivity : ComponentActivity() {
      * is not there" would just lose the current state for nothing.
      */
     private fun softRebootNow() {
-        if (!RootProbe.probe(this).rooted) {
-            log("soft reboot refused: no live root channel")
-            Notif.post(this, "软重启已取消：当前没有可用的 root 通道", fullScreen = false)
+        // `su` FIRST.  After a handoff the payload's file channel is already gone
+        // (the payload exits rc=0 at the end of the run) while `su` stays, and
+        // RootProbe can also report not-rooted for a session that is fine.  The
+        // old guard was `!probe.rooted -> refuse`, so the button did nothing at
+        // exactly the moment it was useful.
+        val suLive = JailbreakActions.suExec("id -u", 3_000)?.trim()?.toIntOrNull() == 0
+        if (!suLive && !RootProbe.probe(this).rooted) {
+            log("soft reboot refused: neither su nor the root channel answers")
+            Notif.post(this, "软重启已取消：没有可用的 root（su 与通道都无应答）", fullScreen = false)
             return
         }
         log("soft reboot requested (restarts zygote, keeps the kernel root)")
