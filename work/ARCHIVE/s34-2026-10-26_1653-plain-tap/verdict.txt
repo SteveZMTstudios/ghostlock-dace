@@ -1,0 +1,6 @@
+uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0
+Permissive
+30.7:MAGISK:R
+u:object_r:system_file:s0 addon.d.sh
+u:object_r:system_file:s0 app_functions.sh
+u:object_r:system_file:s0 boot_patch.sh
