@@ -259,3 +259,29 @@ build-gl276.log: FATAL: patch did not apply: …/0017-mcast-latency-instrument.p
 
 **要测 0017/0018/0025，先得把 0015/0016 一起放回 `PATCHES/`**（因为 0017 依赖它们），
 然后重建、用 `llvm-nm -S | grep run_exploit` 记尺寸、再装。**不要再拿 gl275/gl276 当基线。**
+
+## 10. 最后一 Mile 搬到 service（2026-10-26 11:3x，提交 `cacd8ba`）
+
+**为什么搬**：触发原先只活在 app 进程里。实测两发（同一命令、同一 APK）：
+02:16 成功（`magisk-handoff.log` 02:20 被写），11:2x 失败（三个通道文件全停在 02:23，
+`magisk-handoff.log` 也没动）——而 payload 已经打印 `exploit complete` + `root channel USABLE`。
+⇒ **不是交接执行失败，是触发根本没发生**：app 进程在那个时间点不在。
+
+**搬到哪**：`ShizukuUserService` —— 它是 payload 的父进程，整场都在，uid 2000，
+而且它本来就在读 payload 的 stdout。
+
+三处改动：
+1. `MagiskHandoff.runFromService(homePath, apk, managerUid)`：不需要 Context 的入口，
+   用 `RootChannel.execIn` 发同一条 bring-up 命令；**并且第一次在 `magiskpolicy --live` +
+   `magisk-enable.sh` 之后做 `setenforce 1`**（即"交接后还原 SELinux"，之前从来没人做，
+   因为 payload 自带的 restore agent 跑在通道建立之前就放弃了）。
+2. `ShizukuUserService.runJailbreak`：起一个 `ghostlock-handoff` 线程，每 2 s 读一次日志，
+   看到 `doors open` / `root channel USABLE` 就调 `runFromService`（只调一次）。
+3. `ShizukuJailbreak`：把 `magisk-enable.sh` + `from_app.sh` stage 到 work dir，
+   并通过 env 传 `GHOSTLOCK_MANAGER_APK` / `GHOSTLOCK_MANAGER_UID`
+   （这两个是唯一必须由 PackageManager 解析的事实）。
+
+**状态**：代码已提交并装进设备（APK 3,407,483 B，payload 仍是 `cc06729b`）；
+**但截至 11:40 还没有一发走到 `doors open`**（11:36 那发在点火瞬间把设备带下去了），
+所以这条新路径**尚未被验证**。验收判据：`magisk-handoff.log` 出现
+`== svc handoff` 行 + `enforce_after=Enforcing` + `magiskd=1` + `su -c id` = `u:r:magisk:s0`。
