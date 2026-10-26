@@ -324,18 +324,6 @@ object ShizukuJailbreak {
                         emit("<s> root window open -- summoning the Magisk session")
                         stage("magisk", "handoff")
                         val h = runCatching { MagiskHandoff.run(ctx) }.getOrNull()
-                    // RESCUE daemon: spawned only AFTER the handoff command has
-                    // returned.  The first version spawned it at `doors open`,
-                    // i.e. deep syscalls (a .glreq write + a poll loop) inside
-                    // the exact window W1/W2 just opened -- the perturbation this
-                    // port bans, and the only delta between the 6-0 run and the
-                    // PANIC/TERMINAL streak that followed.
-                    if (rescueWanted && rescueFired.compareAndSet(false, true)) {
-                        val cmd = "(setsid sh " + ShizukuRunner.DEFAULT_WORKDIR +
-                            "/rescue_daemon.sh >/dev/null 2>&1 &)"
-                        val r = runCatching { RootChannel.exec(ctx, cmd, 6_000) }.getOrNull()
-                        emit("<s> rescue daemon: started=" + (r != null))
-                    }
                         if (h != null) {
                             emit("<s> magisk handoff ok=${h.ok} home=${h.home?.absolutePath ?: "-"}")
                             h.detail.lines().filter { it.isNotBlank() }.takeLast(16)
@@ -392,14 +380,7 @@ object ShizukuJailbreak {
                     // row per batch instead of one row per line.  Split first;
                     // the `when` below keeps matching on the whole batch, which
                     // is fine because it uses contains(), not equals().
-                    // Split ONLY for the UI.  emit() is logcat, and one write
-                    // PER LINE is exactly what LOG_BATCH_LINES exists to
-                    // prevent ("woken ~20 times on cpu0 -- the same cpu the
-                    // consumer thread is pinned to", 6-7 of 12 runs dying
-                    // there).  Splitting both was my regression: the screen
-                    // needs per-line entries, logcat must stay batched.
-                    line.split('\n').forEach { if (it.isNotEmpty()) UiLog.add(it) }
-                    emit(line)
+                    line.split('\n').forEach { if (it.isNotEmpty()) { emit(it); UiLog.add(it) } }
                     // Deterministic progress markers, same strings the UI uses.
                     when {
                         line.contains("skipping W3") -> stage("w3-skipped")
@@ -412,6 +393,21 @@ object ShizukuJailbreak {
                             // at the exit code, and the route that actually
                             // reaches doors therefore never handed off.
                             fireHandoff()
+                            // RESCUE daemon, spawned HERE and not inside the
+                            // payload: `doors open` means the channel is root
+                            // and answering, which is all the daemon needs.  It
+                            // then outlives both the payload and the handoff.
+                            // Keying this on `exploit complete` never fired: that
+                            // line is not in the log when the run ends via the
+                            // restore agent (grep -c = 0, measured 21:43).
+                            if (rescueWanted && rescueFired.compareAndSet(false, true)) {
+                                scope.launch {
+                                    val cmd = "(setsid sh " + ShizukuRunner.DEFAULT_WORKDIR +
+                                        "/rescue_daemon.sh >/dev/null 2>&1 &)"
+                                    val r = runCatching { RootChannel.exec(ctx, cmd, 6_000) }.getOrNull()
+                                    emit("<s> rescue daemon: started=" + (r != null))
+                                }
+                            }
                         }
                         line.contains("FAULT") -> stage("fault", line.take(120))
                     }
