@@ -284,6 +284,28 @@ object ShizukuJailbreak {
                 env["GHOSTLOCK_STATUS_FILE"] = st.absolutePath
                 env["GHOSTLOCK_PAYLOAD_LOG"] =
                     java.io.File(st.parentFile, "payload.log").absolutePath
+                // The service runs the last mile now (it is the only process that
+                // lives through the whole run) and it has no Context, so hand it
+                // the two staged scripts plus the manager's apk/uid -- the only
+                // two facts that need PackageManager.
+                runCatching {
+                    val pm = ctx.packageManager
+                    MagiskBundles.installedMagisk(ctx)?.let { p ->
+                        pm.getPackageInfo(p, 0).applicationInfo?.sourceDir?.let {
+                            env["GHOSTLOCK_MANAGER_APK"] = it
+                        }
+                        env["GHOSTLOCK_MANAGER_UID"] = pm.getApplicationInfo(p, 0).uid.toString()
+                    }
+                    val wd = java.io.File(ShizukuRunner.DEFAULT_WORKDIR)
+                    for ((asset, name) in listOf(
+                        "ghostlock/magisk-enable.sh" to "magisk-enable.sh",
+                        "ghostlock/from_app.sh" to "magisk_from_app.sh",
+                    )) {
+                        val dst = java.io.File(wd, name)
+                        ctx.assets.open(asset).use { i -> dst.outputStream().use { o -> i.copyTo(o) } }
+                        dst.setExecutable(true, false)
+                    }
+                }
             }
             val envBlob = buildString {
                 for ((k, v) in env) append(k).append('=').append(v).append('\n')
