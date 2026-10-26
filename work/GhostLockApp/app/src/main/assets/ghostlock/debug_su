@@ -1,20 +1,19 @@
 #!/system/bin/sh
 # debug_su -c '<cmd>'   |   debug_su drop
-# Talks to the rescue daemon the app started at `exploit complete`, not to the
-# payload (which is gone by then).  Root only, -c only -- `drop` removes it.
-H=/data/local/tmp; R=$H/.dbgreq; O=$H/.dbgout; S=$H/.dbgstate
+H=/data/local/tmp
 if [ "$1" = drop ]; then
-    [ -f $H/.dbgpid ] && kill -9 "$(cat $H/.dbgpid)" 2>/dev/null
-    rm -f $R $O $S $H/.dbgpid $H/.dbgout.tmp "$0"; exit 0
+    kill -ALRM "$(cat $H/.glpid 2>/dev/null)" 2>/dev/null
+    rm -f $H/.glreq $H/.glout $H/.glstate $H/.gllive $H/.glpid $H/glroot.sock "$0"
+    exit 0
 fi
 [ "$1" = -c ] && shift || { echo "usage: debug_su -c '<cmd>' | debug_su drop" >&2; exit 2; }
-[ -f $H/.dbgpid ] || { echo "debug_su: no rescue daemon (teardown switch on?)" >&2; exit 1; }
 n="$(date +%s).$$.1"
-printf '%s\n%s\n' "$n" "$*" > $R
+printf '%s\n%s\n' "$n" "$*" > $H/.glreq || exit 1
 i=0
 while [ $i -lt 100 ]; do
-    set -- $(cat $S 2>/dev/null)
-    [ "$1" = "$n" ] && { cat $O; exit "${2:-0}"; }
+    set -- $(cat $H/.glstate 2>/dev/null)
+    [ "$1" = "$n" ] && { cat $H/.glout; exit "${2:-0}"; }
     i=$((i+1)); sleep 0.1
 done
-echo "debug_su: no answer" >&2; exit 1
+echo "debug_su: no answer" >&2
+exit 1

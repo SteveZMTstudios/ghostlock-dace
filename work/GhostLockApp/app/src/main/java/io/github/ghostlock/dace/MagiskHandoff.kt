@@ -132,7 +132,6 @@ object MagiskHandoff {
         // back in after the payload exits.  stage() already deals with a stale
         // shell-owned copy, which is what made ./debug_su fail with EACCES.
         stage(ctx, "ghostlock/debug_su", home, "debug_su")?.setExecutable(true, false)
-        stage(ctx, "ghostlock/rescue_daemon.sh", home, "rescue_daemon.sh")
         // Root is the only one that can chmod a shell-owned leftover, and the
         // handoff below runs as root: make debug_su executable there too.
 
