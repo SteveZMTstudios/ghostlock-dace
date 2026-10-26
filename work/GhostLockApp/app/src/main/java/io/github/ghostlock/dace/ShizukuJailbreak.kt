@@ -311,6 +311,12 @@ object ShizukuJailbreak {
             // and answering uid=0, and NOT ONE handoff line was ever logged --
             // no `<b> payload exited code=` either, which is the same fact.
             val fired = java.util.concurrent.atomic.AtomicBoolean(false)
+            val rescueFired = java.util.concurrent.atomic.AtomicBoolean(false)
+            // The per-run override must win here too: reading only the stored
+            // preference is why the first attempt never started the daemon
+            // (measured 21:31: exploit complete logged, no .dbgpid).
+            val rescueWanted = (Jailbreak.runnerEnvOverrides(ctx)["GHOSTLOCK_CHANNEL_TEARDOWN"]
+                ?: if (Jailbreak.channelTeardown(ctx)) "1" else "0") == "0"
             var handoffJob: Job? = null
             val fireHandoff = {
                 if (!dry && fired.compareAndSet(false, true)) {
@@ -387,6 +393,21 @@ object ShizukuJailbreak {
                             // at the exit code, and the route that actually
                             // reaches doors therefore never handed off.
                             fireHandoff()
+                            // RESCUE daemon, spawned HERE and not inside the
+                            // payload: `doors open` means the channel is root
+                            // and answering, which is all the daemon needs.  It
+                            // then outlives both the payload and the handoff.
+                            // Keying this on `exploit complete` never fired: that
+                            // line is not in the log when the run ends via the
+                            // restore agent (grep -c = 0, measured 21:43).
+                            if (rescueWanted && rescueFired.compareAndSet(false, true)) {
+                                scope.launch {
+                                    val cmd = "(setsid sh " + ShizukuRunner.DEFAULT_WORKDIR +
+                                        "/rescue_daemon.sh >/dev/null 2>&1 &)"
+                                    val r = runCatching { RootChannel.exec(ctx, cmd, 6_000) }.getOrNull()
+                                    emit("<s> rescue daemon: started=" + (r != null))
+                                }
+                            }
                         }
                         line.contains("FAULT") -> stage("fault", line.take(120))
                     }
