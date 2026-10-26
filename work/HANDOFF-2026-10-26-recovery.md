@@ -285,3 +285,31 @@ build-gl276.log: FATAL: patch did not apply: …/0017-mcast-latency-instrument.p
 **但截至 11:40 还没有一发走到 `doors open`**（11:36 那发在点火瞬间把设备带下去了），
 所以这条新路径**尚未被验证**。验收判据：`magisk-handoff.log` 出现
 `== svc handoff` 行 + `enforce_after=Enforcing` + `magiskd=1` + `su -c id` = `u:r:magisk:s0`。
+
+## 11. 救援通道（debugsu）：Steve 2026-10-26 17:58 提出，**尚未实现**
+
+### 为什么需要
+Magisk 交接是今天最不稳的一环（也是 app 侧唯一还会失败的一环）。交接失败时，
+我们凿出来的那条 root shell **必须还在**——否则"意外没给 Magisk"就等于一无所有。
+**注意不能靠 Magisk 自己授权（循环依赖），也不能假定 Magisk 一直在（可能中途被卸载）。**
+
+### 实测：今天没有救援通道
+payload 退出后往 `.glreq` 写请求，`.glstate` 仍是旧 nonce、`.glout` 为空 ⇒ listener 已死。
+
+### 销毁点（已定位）
+`main.c` 的 `init_runtime_paths()` **会 purge 掉 `.gllive/.glpid/glroot.sock` —— 也就是通道本身**
+（该函数自己的注释在 `:6180` 附近写明这一点）。所以通道不是"自己退出"，是被清理掉的。
+
+### 设计（补丁 0032，待实现）
+1. 新增 env `GHOSTLOCK_RESCUE=1`（由 UI 开关控制，默认开）：
+   - listener 里 `prctl(PR_SET_PDEATHSIG, 0)`、`signal(SIGHUP/SIGTERM, SIG_IGN)`；
+   - rescue 开启时**不 unlink** `.gllive/.glpid/glroot.sock`；
+   - 空闲 30 min 后自行退出并 purge（避免永久留后门）。
+2. 附带 `debugsu` 包装脚本（asset）：`debugsu <cmd>` = 写 `.glreq` / 轮询 `.glstate` / 打 `.glout`，
+   让 shell 或 app 都能一句话用到这条 root 通道。
+3. **验收**：跑完一发（payload 已退出）→ `debugsu id` 应回 `u:r:magisk:s0`；
+   再 `magisk --remove-modules` 或手动停 magiskd 后重复一次，仍应成功 ⇒ 证明它不依赖 Magisk。
+
+### 落地时必须先做的检查
+`run_exploit` 的函数尺寸必须保持不变（`llvm-nm -S work/gl<NAME> | grep -w run_exploit`，
+今天证明只要你在这个函数里加一行，route 就整片崩）。本补丁应只改 listener 与清理路径，不碰它。
