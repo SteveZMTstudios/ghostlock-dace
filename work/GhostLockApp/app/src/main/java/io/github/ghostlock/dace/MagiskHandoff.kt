@@ -183,6 +183,22 @@ object MagiskHandoff {
             //     inodes match, without which magiskd rejects every client.
             append("; echo '-- (2) bring-up: magisk-enable.sh --'")
             append("; GHOSTLOCK_MAGISK_HOME=\"\$M\" sh \"\$EN\"; echo \"enable_rc=\$?\"")
+            // (2b) FREEZE THE BOOT PARTITIONS, HERE.
+            //
+            // from_app.sh already implements this, but it only runs when the
+            // runtime is ABSENT (`if [ ! -x $M/magiskpolicy ]`).  Once Magisk is
+            // installed the assembler is skipped for ever, so --protect-boot
+            // never executed: magisk-deploy.log is 0 bytes and every boot
+            // partition stayed writable.  This must not depend on the assembler.
+            if (Jailbreak.protectBoot(ctx)) {
+                append("; echo '-- (2b) freezing boot partitions --'")
+                append("; for part in boot init_boot vbmeta vbmeta_system dtbo recovery; do ")
+                append("for dev in /dev/block/by-name/\$part /dev/block/bootdevice/by-name/\$part; do ")
+                append("[ -e \"\$dev\" ] || continue; ")
+                append("blockdev --setro \"\$dev\" 2>&1 && echo \"  RO: \$dev\" || echo \"  FAIL: \$dev\"; ")
+                append("done; done")
+                append("; echo \"boot_ro=\$(blockdev --getro /dev/block/by-name/boot 2>&1)\"")
+            }
             // The manager's own su policy (Allow = 2; v30.7's enum is
             // Query=0 Deny=1 Allow=2 Restrict=3, and until=0 never expires).
             // magisk-enable.sh tries this with `dumpsys package`, which cannot
@@ -193,6 +209,16 @@ object MagiskHandoff {
                 append("VALUES ($managerUid,2,0,1,1);\" 2>&1 | tail -1; echo \"manager_policy_rc=\$?\"")
             }
             // 4d. verdict, in the terms the milestone used.
+            // (2c) RESTORE SELINUX HERE, INSIDE THE CHANNEL COMMAND.
+            // This runs as root through the payload's channel.  Doing it from the
+            // app with `su` does NOT work: Magisk's policy table is per-UID and
+            // the handoff only writes the manager's UID, so `su` from our own
+            // untrusted_app is denied silently (measured 17:38: su -c getenforce
+            // from adb = Permissive, and the app's restore never took effect).
+            append("; echo '-- (2c) restore SELinux --'")
+            append("; echo \"enforce_before=\$(getenforce)\"")
+            append("; setenforce 1 2>&1 || echo 1 > /sys/fs/selinux/enforce 2>&1")
+            append("; echo \"enforce_after=\$(getenforce)\"")
             append("; echo '-- (3) verdict --'")
             append("; echo \"magiskd=$(ps -A -o NAME,LABEL 2>/dev/null | grep -c magiskd)\"")
             append("; \"\$M/magisk\" -v")
@@ -205,23 +231,22 @@ object MagiskHandoff {
         val out = r.out.trim()
         val ver = Regex("""(\d+\.\d+):MAGISK:(\S+)""").find(out)?.value
         val suOk = Regex("""\buid=0\b.*context=u:r:magisk:s0""").containsMatchIn(out)
-        val ok = suOk || ver != null
+        // `magisk -v` prints the version stored in the binary/DB and does so even
+        // when magiskd is dead, so it must not be able to declare success on its
+        // own (it used to: `ok = suOk || ver != null`).  A live session needs
+        // BOTH: the daemon is running AND it actually serves root.
+        val magiskd = Regex("""magiskd=(\d+)""").find(out)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val ok = magiskd >= 1 && suOk
         // Tell the UI in the same vocabulary the run's own status uses, so the
         // chip and the screens need no special case.
         if (ok) {
             Jailbreak.setStage(ctx, "magisk-up")
             Jailbreak.setResult(ctx, "已召唤 Magisk ${ver ?: ""}".trim())
-            // ---- RESTORE SELINUX, through `su`, right here -------------------
-            // The payload's own restore agent runs BEFORE the file channel
-            // exists on this route and gives up ("SELinux restore through root
-            // FAILED (enforce=0 checkreqprot=1)"), so every successful run so
-            // far ended Permissive -- measured twice today (s34, s35).  `su` is
-            // u:r:magisk:s0 and can set it; the in-app "restore SELinux" switch
-            // finally controls something.
-            if (Jailbreak.selinuxRestore(ctx)) {
-                val g = JailbreakActions.suExec("setenforce 1; getenforce")
-                Log.i(TAG, "handoff: restore SELinux -> ${g?.trim()}")
-            }
+            // The SELinux restore is NOT done here: it runs inside the channel
+            // command as step (2c), as root.  Doing it from the app with `su`
+            // cannot work -- Magisk's policy table is per-UID and only the
+            // manager's UID is written, so our own untrusted_app is denied
+            // silently (measured 17:38).
         }
         Log.i(TAG, "handoff: ok=$ok ver=$ver rc=${r.rc} :: ${out.replace('\n', '|').take(300)}")
         return Outcome(ok, home, out)
