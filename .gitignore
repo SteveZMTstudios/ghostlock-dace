@@ -103,3 +103,18 @@
 !/work/ARCHIVE/**
 
 !/work/gl268
+
+# --- 2026-10-27: second engine (CVE-2026-98260) ---
+!/work/engine
+!/work/engine/**/*.c
+!/work/engine/**/*.h
+!/work/engine/**/*.md
+!/work/engine/**/*.sh
+# upstream reference material (source only; no binaries)
+!/work/refs
+!/work/refs/**/*.c
+!/work/refs/**/*.md
+
+# built probes
+work/engine/**/probe
+work/engine/**/*.elf
