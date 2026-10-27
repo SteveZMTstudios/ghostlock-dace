@@ -15,7 +15,7 @@
 
 | # | 签名 | 含义 | 状态 | 最近一次 |
 |---|---|---|---|---|
-| A1 | `pc : rt_mutex_adjust_prio_chain+0x1b0`，`x27 = 0` | `ldar w8,[x27]` = `waiter->lock` 读到 0：stamp 没送到，或被 tick/深调用覆盖 | **未修** | 2026-10-27 q1（gl33）、g2 |
+| A1 | `pc : rt_mutex_adjust_prio_chain+0x1b0`，`x27 = 0` | `ldar w8,[x27]` = `waiter->lock` 读到 0：stamp 没送到，或被 tick/深调用覆盖 | **未修** | 2026-10-27 q1（gl33）、g2；**注意 r1 的日志里也有一份 A1 的 pstore，但那是 q1 的旧现场**（`T19086`、uptime 127），不是 r1 崩 |
 | A2 | `pc : rt_mutex_adjust_prio_chain+0x1364`，`brk #0x800` | `BUG_ON(w->lock != lock)`：从 `lock->waiters` 走到的节点不是我们的 waiter | **未修** | 2026-10-27 g2 |
 | A3 | `pc : rt_mutex_adjust_prio_chain+0x4b8` | 同一把锁被第二次 walk（`initmm` 模式必现） | **未修**；`LOCK_SRC=initmm` 因此只适合单次 walk（10-25 判定） | 10-25 |
 | A4 | `pc : rt_mutex_adjust_prio_chain+0x600`，`x12` 来自 rbtree 遍历 | 读 `waiter->prio` 时 `x12` 不是 waiter | 未修 | 2026-10-27 e1-a4 |
@@ -42,7 +42,17 @@
 | `owner pool: nothing leaked -- falling back to init_task` | 池空的下游症状（app 域 enforcing 下 `perf_event_open` 被拒） |
 | 软重启后设备重启 | **harness**：连发时下一发的 clean boot 撞进 zygote 重启窗口。已加 framework 门控 |
 
-## D. 当前基线（用于"消失/新增"的对照）
+## D. 每发记录（滚动追加，最近在上）
+
+| 时间 | tag | payload/recipe | 结果 | 族 | 备注 |
+|---|---|---|---|---|---|
+| 22:26 | r1 | gl33 / MAX_ATTEMPTS=15 / settle=0 | **MAGISK 50 s** | — | **W2 cred 用了 3 次**（attempt 1/2 `route won` 但 `child uid=2000`，第 3 次才 `child is root!`）⇒ "route won ≠ 落地" 当场复现；W2b 后 `child uid: no answer within 3s`（已知）；`waited 8900ms for the cred pair` 后 normalised；restore 成功 `enforce=1 checkreqprot=0`，`magiskd=3` |
+| 21:47 | q4 | gl33 / MAX_ATTEMPTS=5 | TERMINAL | B2 | `W2: real_cred … attempt 5/5` 后 `cred pair never closed (cred=0 real=2000)` ⇒ 这就是把上限从 5 提到 15 的直接依据 |
+| 21:39 | q2 | gl33 / 5 | MAGISK 70 s | — | |
+| 21:33 | q1 | gl33 / 5 | PANIC | A1 | x27=0 |
+| 21:04 | p1 | gl33 / 5 | MAGISK 45 s | — | cond 57/58、58/58；pool 7 全不同 |
+
+## E. 当前基线（用于"消失/新增"的对照）
 
 - payload `7f21e9a7b5154892`（gl33 = 12 个原补丁 + 0033），dex `4c8c47b18f263100`
 - 2026-10-27 gl33 的 6 发：MAGISK ×3（p1 45 s / q2 70 s / m? ）、PANIC A1 ×1（q1）、TERMINAL B2 ×1（q4）、被打断 ×1（q3）
