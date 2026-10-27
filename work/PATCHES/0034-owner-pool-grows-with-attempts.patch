@@ -1,0 +1,49 @@
+--- a/src/core/common.h
++++ b/src/core/common.h
+@@ -224,7 +224,10 @@
+ extern uintptr_t fake_task2;
+ void select_route_slot(int slot);
+ extern uintptr_t g_route_owner[2];
+-extern uintptr_t g_owner_pool[8];
++/* 24 slots: the pool must grow with GHOSTLOCK_MAX_ATTEMPTS (patch 0034).
++ * With 8 slots a 15-attempt stage ran out mid-run -- "owner pool exhausted
++ * (walk_seq=8 of 7) -- rebuilding" (measured 2026-10-27 r3). */
++extern uintptr_t g_owner_pool[24];
+ extern int g_owner_count;
+ extern int g_walk_seq;
+ void set_route_owners(uintptr_t slot0_owner, uintptr_t slot1_owner);
+--- a/src/core/util.c
++++ b/src/core/util.c
+@@ -415,7 +415,7 @@
+  * slot 0 and slot 1 of every page are covered, and consecutive pages get fresh
+  * ones.  Zero entries mean "no pool": fall back to the old behaviour.
+  * ------------------------------------------------------------------------ */
+-uintptr_t g_owner_pool[8] = { 0 };
++uintptr_t g_owner_pool[24] = { 0 };
+ int g_owner_count = 0;
+ int g_walk_seq = 0;
+ 
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -1780,7 +1780,11 @@
+  * must stay alive or its address stops being a valid lock owner.
+  * ------------------------------------------------------------------------ */
+ #define GL_OWNER_LEAKS 4
+-#define GL_OWNER_LEAKS_MAX 6
++/* Bounded by the array in common.h/util.c.  Was 6, which capped the pool at
++ * 7 (6 leaked + the current task) -- enough for a 5-attempt recipe, not for
++ * 15: r3 hit "owner pool exhausted (walk_seq=8 of 7) -- rebuilding" and every
++ * rebuild leaks six more tasks mid-run. */
++#define GL_OWNER_LEAKS_MAX 18
+ static volatile int g_owner_thread_done;
+ 
+ static void *gl_owner_leaker(void *arg) {
+@@ -1846,7 +1850,7 @@
+     if (!g_owner_pool[g_owner_count]) continue;   /* leak failed, try another */
+     g_owner_count++;
+   }
+-  if (g_leaked_current && g_owner_count < 8) {
++  if (g_leaked_current && g_owner_count < 24) {
+     g_owner_pool[g_owner_count++] = g_leaked_current;
+   }
+   /* init_task is a LAST RESORT, not a filler.
