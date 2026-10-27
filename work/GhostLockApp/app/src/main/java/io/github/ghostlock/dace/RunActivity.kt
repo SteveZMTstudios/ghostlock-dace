@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -150,6 +151,39 @@ class RunActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Three dots that blink in sequence while [active].
+ *
+ * A plain coroutine + state flip, not an animation API: when the UI thread
+ * freezes (panic, deadlock) the coroutine stops and the dots stop, which is the
+ * only in-screen proof that the process is still alive.  It lives inside the
+ * title row, so it never steals a line from the log below.
+ */
+@Composable
+private fun RunningDots(active: Boolean) {
+    if (!active) return
+    var phase by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(220)
+            phase = (phase + 1) % 3
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        repeat(3) { i ->
+            Box(
+                modifier = Modifier
+                    .padding(start = if (i == 0) 5.dp else 2.dp)
+                    .size(3.dp)
+                    .background(
+                        Color(0xFF64B5F6).copy(alpha = if (i == phase) 1f else 0.2f),
+                        CircleShape
+                    )
+            )
+        }
+    }
+}
+
 @Composable
 fun WearRunScreen() {
     val uiState by JailbreakState.state.collectAsStateWithLifecycle()
@@ -227,12 +261,23 @@ fun WearRunContent(
                             }
                             .padding(vertical = 3.dp, horizontal = 4.dp)
                     ) {
-                        Text(
-                            text = if (isConfirmingStop) "再次点击以停止" else "GhostLock Run",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isConfirmingStop) Color(0xFFEF5350) else Color.White
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = if (isConfirmingStop) "再次点击以停止" else "GhostLock Run",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isConfirmingStop) Color(0xFFEF5350) else Color.White
+                            )
+                            // Blink only while the run is live.  Inside the title
+                            // ROW on purpose: costs zero height, so no log line
+                            // is pushed off screen.  If the UI thread dies the
+                            // blink stops -- that freeze IS the crash signal,
+                            // and the log below stays readable.
+                            RunningDots(uiState.running)
+                        }
 
                         // Status Header Summary
                         // Same three-state label as the home screen; see Selinux.kt.
