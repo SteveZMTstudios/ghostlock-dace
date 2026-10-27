@@ -1,0 +1,79 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -1928,15 +1928,45 @@
+   size_t dsz = 4096 * 32;
+   uint64_t pos = hdr->data_tail;
+   uintptr_t cands[1024]; int nc = 0;
++  /* IP-CONDITIONED candidates (patch 0033, 2026-10-27).
++   *
++   * WHY: the vote below ORs all 32 general-purpose registers together, so a
++   * kernel STATIC that syscalls load on every entry out-votes `current`, and a
++   * stranger's task can win outright.  arm64 keeps `current` in SP_EL0 while in
++   * kernel mode, and three cheap syscalls move it into a register right after
++   * entry -- and none of the three crosses a page, so `ip & 0xfff` identifies
++   * the window without knowing the KASLR slide:
++   *
++   *   __arm64_sys_getpid   +0x14  mrs x0,  SP_EL0   -> x0   [0xef0,0xf40)
++   *   __arm64_sys_gettid   +0x14  mrs x0,  SP_EL0   -> x0   [0x400,0x42c)
++   *   __arm64_sys_getppid  +0x18  mrs x19, SP_EL0   -> x19  [0xdd8,0xe4c)
++   *
++   * Measured 2026-10-27 (work/engine/taskleak): three windows, three pages, two
++   * registers, all agreeing on one value per object, and different objects
++   * giving different values.  When enough in-window samples agree, that value
++   * IS this task's task_struct and it is returned without consulting the vote. */
++  uintptr_t cc[256]; int ncc = 0, cc_x0 = 0, cc_x19 = 0;
+   while (pos < head && nc < 1024) {
+     struct perf_event_header *ev = (void *)(base + (pos % dsz));
+     if (ev->size == 0) break;
+     if (ev->type == PERF_RECORD_SAMPLE) {
+       char *p = (char *)ev + sizeof(*ev);
+-      p += 8; /* skip IP */
++      uint64_t ip = *(uint64_t *)p; p += 8;
+       uint64_t abi = *(uint64_t *)p; p += 8;
+       if (abi == 1 || abi == 2) {
+         uint64_t *regs = (uint64_t *)p;
++        unsigned lo = (unsigned)(ip & 0xfffULL);
++        int wr = -1;
++        if (lo >= 0xef0 && lo < 0xf40) wr = 0;        /* getpid  */
++        else if (lo >= 0x400 && lo < 0x42c) wr = 0;   /* gettid  */
++        else if (lo >= 0xdd8 && lo < 0xe4c) wr = 19;  /* getppid */
++        if (wr >= 0) {
++          uint64_t cv = regs[wr] | (0x0fULL << 56);
++          if (in_direct_map(cv) && !(cv & 7) && ncc < 256) {
++            cc[ncc++] = (uintptr_t)cv;
++            if (wr == 19) cc_x19++; else cc_x0++;
++          }
++        }
+         for (int i = 0; i < 32 && nc < 1024; i++) {
+           uint64_t v = regs[i];
+           /* the tag nibble replaces bits 56-59; 0xf restores the canonical VA */
+@@ -1949,6 +1979,29 @@
+     pos += ev->size;
+   }
+   hdr->data_tail = head; munmap(buf, msz); close(fd);
++  if (ncc >= 8) {
++    uintptr_t cbest = 0; int cbest_cnt = 0, cdistinct = 0;
++    for (int i = 0; i < ncc; i++) {
++      int c = 0;
++      for (int j = 0; j < ncc; j++) if (cc[j] == cc[i]) c++;
++      if (c > cbest_cnt) { cbest_cnt = c; cbest = cc[i]; }
++    }
++    for (int i = 0; i < ncc; i++) {
++      int seen = 0;
++      for (int j = 0; j < i; j++) if (cc[j] == cc[i]) { seen = 1; break; }
++      if (!seen) cdistinct++;
++    }
++    pr_info("perf task(cond): 0x%016zx (%d/%d in-window votes, %d distinct, "
++            "x0=%d x19=%d)\n", cbest, cbest_cnt, ncc, cdistinct, cc_x0, cc_x19);
++    /* >=75% of the in-window samples must name the same address.  Below that we
++     * do not know which window (if any) was hit by an unrelated function that
++     * shares its page offset, so the old vote gets the decision instead. */
++    if (cbest && cbest_cnt * 4 >= ncc * 3) {
++      pr_info("perf task(cond): accepted (>=75%% agree)\n");
++      return cbest;
++    }
++    pr_info("perf task(cond): split -- falling back to the 32-register vote\n");
++  }
+   if (!nc) return 0;
+   uintptr_t best = 0; int best_cnt = 0; int skipped = 0;
+   uintptr_t itl = (uintptr_t)SLIDE_INIT_TASK;
