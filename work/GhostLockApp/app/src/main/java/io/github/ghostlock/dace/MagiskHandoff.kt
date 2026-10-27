@@ -204,15 +204,20 @@ object MagiskHandoff {
             append("; echo \"magiskd=\$(\$T ps -A -o NAME,LABEL 2>/dev/null | grep -c magiskd)\"")
             append("; \$T \"\$M/magisk\" -v")
             append("; \$T su -c id 2>&1 | head -1")
-            // POST-STEPS, DETACHED ON PURPOSE (2026-10-27).
+            append("; } >\"\$L\" 2>&1; tail -c 900 \"\$L\"")
+            // POST-STEPS, DETACHED -- AND AFTER THE GROUP CLOSES.
             //
-            // 2b (12 synchronous `blockdev --setro`) and 2c (`setenforce 1`)
-            // used to run BEFORE the verdict -- i.e. in front of the
-            // measurement, and 2c flips SELinux in the very window where the
-            // payload has already zeroed `selinux_state.initialized`.  Neither
-            // step is needed to PRODUCE root, so they now run after the verdict,
-            // detached, and log to their own file: the transcript and the app's
-            // return value stay honest even if they are slow or fail.
+            // `cmd &; }` is a SYNTAX ERROR in sh: a brace group is parsed as a
+            // unit, so a stray `;` after `&` made the WHOLE handoff command
+            // unparseable -- nothing ran, not even the first echo, and the
+            // transcript silently kept the previous run's content (shot g1,
+            // 2026-10-27 12:01; Steve spotted the unexpected semicolon).  The
+            // `&` therefore belongs at the very end, outside the group.
+            //
+            // 2b (12 synchronous `blockdev --setro`) and 2c (`setenforce 1`) do
+            // not produce root, and 2c flips SELinux in the window where the
+            // payload has already zeroed `selinux_state.initialized`; keeping
+            // them behind the verdict keeps the measurement honest.
             append("; ( echo '-- (2b) freezing boot partitions --'")
             if (Jailbreak.protectBoot(ctx)) {
                 append("; for part in boot init_boot vbmeta vbmeta_system dtbo recovery; do ")
@@ -228,7 +233,6 @@ object MagiskHandoff {
             append("; setenforce 1 2>&1 || echo 1 > /sys/fs/selinux/enforce 2>&1")
             append("; echo \"enforce_after=\$(getenforce)\"")
             append(" ) >>\"\$H/protect.log\" 2>&1 &")
-            append("; } >\"\$L\" 2>&1; tail -c 900 \"\$L\"")
         }
         val r = RootChannel.execIn(home, cmd, CHANNEL_TIMEOUT_MS)
             ?: return Outcome(false, home, "channel did not answer the handoff command")
