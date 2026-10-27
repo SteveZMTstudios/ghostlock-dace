@@ -404,7 +404,7 @@ s33 是用**未提交的工作树**构建的，那部分 app 代码从未进 git
 | R8 确定性（同树两次 clean build） | 两次均 `1318a582` ⇒ 确定性成立 |
 | `5f0fbff` 重建 vs s33 | `1318a582` ≠ `790142f0` |
 | 把 `gl268` 放回 `jniLibs/` 再建（payload 本靠此进包） | dex 仍 `1318a582`，payload 为 `cc06729b` ⇒ 与 payload 无关 |
-| s33 → HEAD 的 app 层全部差异 | 5 文件 **+96/−4**（`JailboxUi` suExec / `MagiskHandoff` setenforce+判据 / `MainActivity` 软重启 / `ShizukuJailbreak` +1 行 / `debug_su`） |
+| s33 → HEAD 的 app 层全部差异 | 5 文件 **+96/−4**（`JailbreakUi` suExec / `MagiskHandoff` setenforce+判据 / `MainActivity` 软重启 / `ShizukuJailbreak` +1 行 / `debug_su`） |
 
 **结论**：s33 不含任何本仓库没有的行为（子集关系是硬证据）；对不上的只有 R8 少保留的
 347 个类型描述符 ⇒ 当时的**依赖/类路径解析**与现在不同，**不是"未提交的源码"**。
