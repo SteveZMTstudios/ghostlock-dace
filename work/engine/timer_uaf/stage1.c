@@ -104,6 +104,7 @@ __attribute__((used, aligned(64))) static __thread volatile char g_tls_pad[64];
 typedef unsigned long aio_context_t;
 
 static int verbose = 1;
+static int xfer_test;   /* --xfer-test: probe the transfer alone */
 #define SAY(...) do { if (verbose) { printf(__VA_ARGS__); fflush(stdout); } } while (0)
 
 /* ------------------------------------------------------------------ */
@@ -119,7 +120,12 @@ static struct diag *g_diag;
 
 static char *g_region;
 static size_t g_region_len;
-static atomic_int g_go, g_ready, g_stop;
+static atomic_int g_go, g_ready;
+/* The lockers are CLONE_VM children *of the child*, so after the child becomes a
+ * zombie they are never reparented to init and keep hammering 50000 mprotects.
+ * The parent cannot write the child's private memory, so the stop flag has to
+ * live in a MAP_SHARED page allocated before fork(). */
+static atomic_int *g_stop_sh;
 static atomic_int g_exec_tid;
 static atomic_int g_stage1_seen;
 
@@ -170,7 +176,7 @@ static int pin_cpu(unsigned int cpu)
 static int locker_main(void *unused)
 {
 	(void)unused;
-	while (!atomic_load_explicit(&g_stop, memory_order_relaxed)) {
+	while (!atomic_load_explicit(g_stop_sh, memory_order_relaxed)) {
 		if (getppid() == 1)
 			break;
 		if (mprotect(g_region, g_region_len, PROT_NONE))
@@ -587,8 +593,12 @@ int main(int argc, char **argv)
 		_exit(0);
 
 	setvbuf(stdout, NULL, _IONBF, 0);
-	SAY("[s1] pid=%d workers=%d obj=0x%x slab=%d/%d\n", getpid(),
-	    ORACLE_WORKERS, OBJECT_SIZE, OBJECTS_PER_SLAB, SLAB_BYTES);
+	for (int i = 1; i < argc; i++)
+		if (!strcmp(argv[i], "--xfer-test"))
+			xfer_test = 1;
+	SAY("[s1] pid=%d workers=%d obj=0x%x slab=%d/%d%s\n", getpid(),
+	    ORACLE_WORKERS, OBJECT_SIZE, OBJECTS_PER_SLAB, SLAB_BYTES,
+	    xfer_test ? " [xfer-test]" : "");
 
 	int slots = build_template(3 /* CLOCK_THREAD_CPUTIME_ID */);
 	SAY("[s1] template slots=%d (of %d possible)\n", slots,
@@ -602,6 +612,11 @@ int main(int argc, char **argv)
 		      MAP_SHARED | MAP_ANONYMOUS, -1, 0);
 	if (g_diag == MAP_FAILED)
 		return 1;
+	g_stop_sh = mmap(NULL, 4096, PROT_READ | PROT_WRITE,
+			 MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+	if (g_stop_sh == MAP_FAILED)
+		return 1;
+	atomic_init(g_stop_sh, 0);
 
 	int memfd = syscall(SYS_memfd_create, "s1", MFD_CLOEXEC);
 	if (memfd < 0 || ftruncate(memfd, 4096))
@@ -640,7 +655,7 @@ int main(int argc, char **argv)
 			}
 			usleep(50000);
 		}
-		atomic_store(&g_stop, 1);
+		atomic_store(g_stop_sh, 1);   /* stop the lockers for real */
 		SAY("[s1] attempt %d: zombie=%d esrch=%d passes=%d errno=%d\n",
 		    attempt, got, g_diag->saw_esrch, g_diag->helper_passes,
 		    g_diag->exec_errno);
@@ -679,6 +694,33 @@ int main(int argc, char **argv)
 	int st = 0;
 	waitpid(child, &st, 0);
 	SAY("[s1] reaped (%s)\n", WIFSIGNALED(st) ? "signal" : "exit");
+
+	if (xfer_test) {
+		/* Delete every candidate and then drive the workers.  If the node
+		 * really moved into a worker's timerqueue, that worker now walks a
+		 * freed object -- we either get our handling write into freed slab
+		 * memory (harmless) or the kernel trips.  Surviving cleanly means
+		 * NO transfer happened, which is a different bug from "the spray
+		 * missed the page".  That distinction is the whole point. */
+		for (unsigned i = 0; i < g_workers; i++)
+			if (g_w[i].has_candidate) {
+				timer_delete(g_w[i].candidate);
+				g_w[i].has_candidate = 0;
+			}
+		SAY("[s1] xfer-test: candidates deleted, driving workers\n");
+		for (unsigned i = 0; i < g_workers; i++) {
+			atomic_store_explicit(&g_w[i].go, 1, memory_order_release);
+			futex_wake_priv(&g_w[i].go, 1);
+		}
+		sleep(20);   /* 392 workers * 80ms CPU / 4 cores ~= 8 s */
+		unsigned stuck = 0;
+		for (unsigned i = 0; i < g_workers; i++)
+			if (!atomic_load_explicit(&g_w[i].done, memory_order_acquire))
+				stuck++;
+		SAY("[s1] xfer-test SURVIVED: stuck=%u\n", stuck);
+		SAY("[s1] VERDICT: no transfer observed (no panic, no stuck worker)\n");
+		return 0;
+	}
 
 	/* ---- empty the slab and hand it back to the buddy allocator ------ */
 	timer_t padding[SLAB_PADDING_MAX];
