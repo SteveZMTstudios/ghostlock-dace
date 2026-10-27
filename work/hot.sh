@@ -58,8 +58,13 @@ case "$ROUTE" in shizuku|app) ;; *) echo "ROUTE must be shizuku|app (got '$ROUTE
 # POSTBOOT_WAIT: seconds to sit idle AFTER boot_completed before unlocking and
 # firing.  Steve's hypothesis (2026-10-15): the watch's post-boot storm (deferred
 # app starts, sync, services) can run for minutes, and firing inside it costs the
-# first walk.  Default 0 = fire as soon as unlocked (the old behaviour).
-POSTBOOT_WAIT="${POSTBOOT_WAIT:-180}"
+# first walk.
+#
+# DEFAULT 0 (2026-10-27): the hypothesis was tested and disproved -- settle buys
+# nothing, and 180 s of a lit screen per shot burns the panel for no return
+# (Steve, 2026-10-26, restated 2026-10-27: "settle 纯浪费时间并且磨损屏幕寿命").
+# Keep the knob only so an old experiment can still be reproduced by setting it.
+POSTBOOT_WAIT="${POSTBOOT_WAIT:-0}"
 
 # FAIL FAST (2026-10-17).  A batch used to keep looping long after the watch had
 # dropped off USB: every adb call simply failed and each 5s poll was wasted, then

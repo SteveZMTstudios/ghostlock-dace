@@ -1,0 +1,49 @@
+# 已知失败族（FAILURE FAMILIES）
+
+**这是一份活文档。** 每次实验结束必须回来更新：新族要加行，已消失的族要标日期与证据，
+不许只在对话里说"这条消失了"。
+
+维护规则：
+1. **一个族 = 一个可机器判别的签名**（`pc` 偏移 + 关键寄存器/内核打印），不是"感觉像"。
+2. 判"消失"必须有**同条件的对照**（同一 payload/recipe/域），且写清 n。
+3. 判"修好"必须写清是**哪个补丁/哪个改动**，以及用什么判据确认的。
+4. 非崩溃类失败（没点火、写没落地、通道没起）也属于失败族，必须列，且**不得混进崩溃族的统计**。
+
+---
+
+## A. 崩溃族（有 pstore / 内核打印）
+
+| # | 签名 | 含义 | 状态 | 最近一次 |
+|---|---|---|---|---|
+| A1 | `pc : rt_mutex_adjust_prio_chain+0x1b0`，`x27 = 0` | `ldar w8,[x27]` = `waiter->lock` 读到 0：stamp 没送到，或被 tick/深调用覆盖 | **未修** | 2026-10-27 q1（gl33）、g2 |
+| A2 | `pc : rt_mutex_adjust_prio_chain+0x1364`，`brk #0x800` | `BUG_ON(w->lock != lock)`：从 `lock->waiters` 走到的节点不是我们的 waiter | **未修** | 2026-10-27 g2 |
+| A3 | `pc : rt_mutex_adjust_prio_chain+0x4b8` | 同一把锁被第二次 walk（`initmm` 模式必现） | **未修**；`LOCK_SRC=initmm` 因此只适合单次 walk（10-25 判定） | 10-25 |
+| A4 | `pc : rt_mutex_adjust_prio_chain+0x600`，`x12` 来自 rbtree 遍历 | 读 `waiter->prio` 时 `x12` 不是 waiter | 未修 | 2026-10-27 e1-a4 |
+| A5 | `pc : queued_spin_lock_slowpath+0x194`，`x27` = 本发自己的 `fake_lock` | 内核把我们的 lock 当真自旋锁去抢 | 未修 | 2026-10-27 e1-a1 |
+| A6 | `pc : queued_spin_lock_slowpath+0x308`，`x0 = <page>+0x1b04`（= `fake_task+0x884`） | `try_to_wake_up(waiter->task)` 去拿**页内假 task** 的 `pi_lock` | **结构性不可达**（patch 0033 之后 owner 由 IP 条件提取 = 真 task）；截至 n=6 未再出现，**未证伪** | 10-27 之前；0033 后 0/6 |
+| A7 | `pc : do_exit+0xce8`，`brk #0x800`，`Comm: init` | `do_exit` 在"摘除并 release 死子任务"之后撞不变量；**点着之后**才崩 | 未修，机制未定（`__bug_table` 被 strip） | 2026-10-27 n1（仅 1 次） |
+| A8 | `rb_erase` / `rb_insert_color` 系列 | rbtree 重平衡时踩到伪造节点 | 未修 | 10-23 之前 |
+
+## B. 非崩溃失败族（没有 oops，但这一发不算成功）
+
+| # | 签名 | 含义 | 状态 | 最近一次 |
+|---|---|---|---|---|
+| B1 | `REFUSING to ignite` ×N → 放弃 | `prepare_good_kernel_page` 找不到能过自己闸门的页；**一次 walk 都没跑** | 未修；重试确实有用（n1 拒 2 次后第 3 次点着） | 2026-10-27 q4（×3） |
+| B2 | `cred pair never closed (cred=0 real=2000)` | W2 两笔没都落地，拒绝 commit（否则 `BUG kernel/cred.c:459`） | 未修；`GHOSTLOCK_MAX_ATTEMPTS` 曾把它压到 5 次（已改回 15） | 2026-10-27 q4 |
+| B3 | `NO root channel reachable (file channel rc=5)` | 接管阶段通道没起来（通常是上面某条失败的下游） | 症状，不是独立族 | 2026-10-27 q4 |
+| B4 | `route won` + `success=1` 但 `enforce=1`（`ckpt_t=6`） | W1 写没落地 | 历史族；判据 = `/sys/fs/selinux/enforce` 翻 0 | 10-25 之前 |
+| B5 | `selinux: 强制执行 -- read of /sys/fs/selinux/enforce refused` | `initialized=0` 的签名（SID 表坏） | 需在 write 原语层挡（parity 闸门） | 10-27 f1 |
+
+## C. 已排除的"族"（不是缺陷，别再当缺陷追）
+
+| 项 | 为什么不是族 |
+|---|---|
+| `+0x1b0` 出现在**不同 walk** | 不是族差异，是同一族；`hot.sh` 的 `attempts` 让每次重试都可能命中 |
+| `owner pool: nothing leaked -- falling back to init_task` | 池空的下游症状（app 域 enforcing 下 `perf_event_open` 被拒） |
+| 软重启后设备重启 | **harness**：连发时下一发的 clean boot 撞进 zygote 重启窗口。已加 framework 门控 |
+
+## D. 当前基线（用于"消失/新增"的对照）
+
+- payload `7f21e9a7b5154892`（gl33 = 12 个原补丁 + 0033），dex `4c8c47b18f263100`
+- 2026-10-27 gl33 的 6 发：MAGISK ×3（p1 45 s / q2 70 s / m? ）、PANIC A1 ×1（q1）、TERMINAL B2 ×1（q4）、被打断 ×1（q3）
+- 对照基线 gl268（`cc06729b`）同日 29 发：MAGISK 12、A1/A2/A4/A5/A6/A7 各若干
