@@ -568,3 +568,40 @@ PoC 可用（**10 中 / 39 发 = 26%**，全天同一启动条件），但**仓�
   每发先看 `dex=` 再谈结果。在此之前，任何"良率"数字都不可比——
   包括 10-27 上午那个 `p=0.085`：它只说明标签序列没有显著转折，
   **无法区分环境与二进制，因为标签不等于二进制**。
+
+## 17. 为什么"新修复"出了问题：它在 SID 表已损坏的那一刻把 SELinux 切成 enforcing（2026-10-27 11:20）
+
+### 两发单变量 A/B（唯一变量 = app 层 dex，payload 都是 `cc06729b`）
+| | **f1 = HEAD** `6aa37e1e`（含 68adea8 三项能力） | **f2 = s33** `790142f0`（无） |
+|---|---|---|
+| 结果 | **MAGISK 65 s** | **MAGISK 55 s** |
+| doors open | 11:09:00.010 | 11:15:32.025 |
+| handoff 开始 | 11:09:00.122 | 11:15:32.140 |
+| **handoff 返回** | **永不返回**（90 s 窗口内零输出） | **11:15:41.680，9.5 s，`ok=true`，`magiskd 27274`** |
+| 2b/2c | 执行（app 侧日志 11:09:10 已见 `强制执行`） | 不存在 |
+
+⇒ **两发的漏洞利用都成功**；差别 100% 在 app 层的 handoff。且 `2b` 的 12 次 `blockdev` 已跑完
+（否则到不了 2c）⇒ **2b 不是卡点；卡点在 2c 之后。**
+
+### 因果链（每一步都有日志）
+1. `rn-f1.log`：`store bytes: 00 c1 58 / 00 81 9e / 00 68 …`（第 3 字节 = `initialized`），
+   全是偶数，且 payload 自己写了 `(bit0=0 -> every SID lookup fails)` ⇒ **W1 把 `initialized` 清 0**（100%）。
+2. doors open 时 `enforce=Permissive`（f1 的 app log 原文）。
+3. **2c 执行 `setenforce 1`** ⇒ 进入 `enforcing + initialized=0` —— 这正是 `MEMORY.md` 记为
+   "属性写全拒 → system_server FATAL → zygote 退出 → `adb reboot` 变空操作" 的那个状态。
+4. 同一条命令里紧跟着 `ps -A -o NAME,LABEL` / `magisk -v` / `su -c id`。同一个 `su -c id`
+   在 f2（permissive）9.5 s 返回，在 f1 永不返回 ⇒ **`su` 在全拒状态下挂在 magiskd 上**。
+5. 命令不返回 ⇒ `MagiskHandoff.run()` 不返回 ⇒ `<s> magisk handoff ok=` 永不打印 ⇒
+   `magisk-up` 不设置 ⇒ `ok` 之后的一切（含本来要做的收尾）都不发生。
+
+### 结论
+"新修复"没有降低内核侧良率（两发都拿到 root）。它坏在**时机**：把 `setenforce 1` 放在
+**payload 的 `load_policy` 修复之前**、SID 表还坏着的窗口里，于是：
+- handoff 永远挂着（app 层记录不到成功）；
+- 设备被留在 `enforcing + initialized=0`，比留在 permissive 危险得多。
+
+### 修法（三选一，需重编）
+1. **删掉 2c**，把恢复交回 payload（但 payload 的 restore agent 目前只打一行就没了，要查）；
+2. **2c 加闸门**：先验 `initialized==1` 的健康签名（`/proc/2/attr/current` 只有 `kernel` 可读、
+   其余 `EINVAL` 即为坏），坏就不切 enforcing；
+3. **把 2c 移出 channel 命令**，等 payload 的 `load_policy` 之后再由 app 用 `su` 做。
