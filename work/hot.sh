@@ -323,6 +323,20 @@ done
 say "RESULT=$RES after $((n*5))s id=[$ID]"
 echo "enforce=$(adb $SER shell cat /sys/fs/selinux/enforce 2>/dev/null|tr -d '\r') magiskd=$(adb $SER shell 'ps -A 2>/dev/null|grep -c magiskd'|tr -d '\r')"
 
+# THE HANDOFF TRANSCRIPT (added 2026-10-27).
+#
+# `MagiskHandoff` runs ONE channel command and writes its transcript to
+# /data/local/tmp/magisk-handoff.log; the post-steps (2b/2c) now write
+# /data/local/tmp/protect.log.  Neither was ever pulled, so on 2026-10-27 a shot
+# whose handoff had not returned after 90 s left NO evidence of which step it was
+# in -- the app only emits its [m] lines after the command returns.  Pull both
+# every shot: they are the only per-step record of the bring-up.
+adb $SER shell "cat /data/local/tmp/magisk-handoff.log 2>/dev/null" | tr -d '\r' > "$W/rn-$TAG-handoff.log"
+adb $SER shell "cat /data/local/tmp/protect.log 2>/dev/null" | tr -d '\r' > "$W/rn-$TAG-protect.log"
+for f in handoff protect; do
+  [ -s "$W/rn-$TAG-$f.log" ] && echo "== $f transcript: $(wc -l < "$W/rn-$TAG-$f.log") lines =="
+done
+
 adb $SER shell "cat $LOG 2>/dev/null" | tr -d '\r' > "$W/rn-$TAG.log"
 # The app-domain branch (ROUTE=app) does NOT use /data/local/tmp for its
 # payload log -- ExploitService points GHOSTLOCK_PAYLOAD_LOG at the app's own

@@ -183,22 +183,6 @@ object MagiskHandoff {
             //     inodes match, without which magiskd rejects every client.
             append("; echo '-- (2) bring-up: magisk-enable.sh --'")
             append("; GHOSTLOCK_MAGISK_HOME=\"\$M\" sh \"\$EN\"; echo \"enable_rc=\$?\"")
-            // (2b) FREEZE THE BOOT PARTITIONS, HERE.
-            //
-            // from_app.sh already implements this, but it only runs when the
-            // runtime is ABSENT (`if [ ! -x $M/magiskpolicy ]`).  Once Magisk is
-            // installed the assembler is skipped for ever, so --protect-boot
-            // never executed: magisk-deploy.log is 0 bytes and every boot
-            // partition stayed writable.  This must not depend on the assembler.
-            if (Jailbreak.protectBoot(ctx)) {
-                append("; echo '-- (2b) freezing boot partitions --'")
-                append("; for part in boot init_boot vbmeta vbmeta_system dtbo recovery; do ")
-                append("for dev in /dev/block/by-name/\$part /dev/block/bootdevice/by-name/\$part; do ")
-                append("[ -e \"\$dev\" ] || continue; ")
-                append("blockdev --setro \"\$dev\" 2>&1 && echo \"  RO: \$dev\" || echo \"  FAIL: \$dev\"; ")
-                append("done; done")
-                append("; echo \"boot_ro=\$(blockdev --getro /dev/block/by-name/boot 2>&1)\"")
-            }
             // The manager's own su policy (Allow = 2; v30.7's enum is
             // Query=0 Deny=1 Allow=2 Restrict=3, and until=0 never expires).
             // magisk-enable.sh tries this with `dumpsys package`, which cannot
@@ -209,20 +193,41 @@ object MagiskHandoff {
                 append("VALUES ($managerUid,2,0,1,1);\" 2>&1 | tail -1; echo \"manager_policy_rc=\$?\"")
             }
             // 4d. verdict, in the terms the milestone used.
-            // (2c) RESTORE SELINUX HERE, INSIDE THE CHANNEL COMMAND.
-            // This runs as root through the payload's channel.  Doing it from the
-            // app with `su` does NOT work: Magisk's policy table is per-UID and
-            // the handoff only writes the manager's UID, so `su` from our own
-            // untrusted_app is denied silently (measured 17:38: su -c getenforce
-            // from adb = Permissive, and the app's restore never took effect).
-            append("; echo '-- (2c) restore SELinux --'")
-            append("; echo \"enforce_before=\$(getenforce)\"")
+            //
+            // EVERY line here is bounded if `timeout` exists.  2026-10-27: with
+            // the old unbounded `su -c id`, one HEAD shot's handoff had still
+            // not returned after 90 s (same payload, s33: 9.5 s) and the app had
+            // no partial transcript, so the slow step was invisible.  A timeout
+            // turns "never" into "timed out at N", which is diagnosable.
+            append("; T=; command -v timeout >/dev/null 2>&1 && T='timeout 8'")
+            append("; echo '-- (3) verdict --'")
+            append("; echo \"magiskd=\$(\$T ps -A -o NAME,LABEL 2>/dev/null | grep -c magiskd)\"")
+            append("; \$T \"\$M/magisk\" -v")
+            append("; \$T su -c id 2>&1 | head -1")
+            // POST-STEPS, DETACHED ON PURPOSE (2026-10-27).
+            //
+            // 2b (12 synchronous `blockdev --setro`) and 2c (`setenforce 1`)
+            // used to run BEFORE the verdict -- i.e. in front of the
+            // measurement, and 2c flips SELinux in the very window where the
+            // payload has already zeroed `selinux_state.initialized`.  Neither
+            // step is needed to PRODUCE root, so they now run after the verdict,
+            // detached, and log to their own file: the transcript and the app's
+            // return value stay honest even if they are slow or fail.
+            append("; ( echo '-- (2b) freezing boot partitions --'")
+            if (Jailbreak.protectBoot(ctx)) {
+                append("; for part in boot init_boot vbmeta vbmeta_system dtbo recovery; do ")
+                append("for dev in /dev/block/by-name/\$part /dev/block/bootdevice/by-name/\$part; do ")
+                append("[ -e \"\$dev\" ] || continue; ")
+                append("\$T blockdev --setro \"\$dev\" 2>&1 && echo \"  RO: \$dev\" || echo \"  FAIL: \$dev\"; ")
+                append("done; done")
+                append("; echo \"boot_ro=\$(blockdev --getro /dev/block/by-name/boot 2>&1)\"")
+            } else {
+                append("; echo '  (disabled by pref)'")
+            }
+            append("; echo '-- (2c) restore SELinux --'; echo \"enforce_before=\$(getenforce)\"")
             append("; setenforce 1 2>&1 || echo 1 > /sys/fs/selinux/enforce 2>&1")
             append("; echo \"enforce_after=\$(getenforce)\"")
-            append("; echo '-- (3) verdict --'")
-            append("; echo \"magiskd=$(ps -A -o NAME,LABEL 2>/dev/null | grep -c magiskd)\"")
-            append("; \"\$M/magisk\" -v")
-            append("; su -c id 2>&1 | head -1")
+            append(" ) >>\"\$H/protect.log\" 2>&1 &")
             append("; } >\"\$L\" 2>&1; tail -c 900 \"\$L\"")
         }
         val r = RootChannel.execIn(home, cmd, CHANNEL_TIMEOUT_MS)

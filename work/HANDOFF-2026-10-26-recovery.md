@@ -619,3 +619,19 @@ PoC 可用（**10 中 / 39 发 = 26%**，全天同一启动条件），但**仓�
 2. **2c 加闸门**：先验 `initialized==1` 的健康签名（`/proc/2/attr/current` 只有 `kernel` 可读、
    其余 `EINVAL` 即为坏），坏就不切 enforcing；
 3. **把 2c 移出 channel 命令**，等 payload 的 `load_policy` 之后再由 app 用 `su` 做。
+
+## 17.1 修法（2026-10-27 11:55，已改，未验证前的判据写在这里）
+
+不改任何"能不能拿到 root"的逻辑，只改**测量与控制流的顺序**：
+
+| 改动 | 为什么 |
+|---|---|
+| **判据区提到最前**，并且每条都加 `timeout 8`（`T=` 前缀，`command -v timeout` 不存在时自动退化） | 一条不返回的命令会让整个 handoff 在 120 s 窗口里只留下"没结果"；有界化把"永不"变成"在 N 秒超时"，可诊断 |
+| **2b（12 次 `blockdev --setro`）+ 2c（`setenforce 1`）移出判据路径**，改成判据之后 `( … ) >>"$H/protect.log" 2>&1 &` **detach** | 两步都不参与"产生 root"。2c 还会在 payload 已把 `selinux_state.initialized` 清 0 的窗口里切 enforcing —— 这一步放在测量之前，等于先改环境再量环境 |
+| `hot.sh` 每发拉 `/data/local/tmp/magisk-handoff.log` 与 `protect.log` 到 `rn-$TAG-handoff.log` / `rn-$TAG-protect.log` | 转录是**唯一**逐步骤记录；2026-10-27 f1 那发 handoff 超过 90 s 没有任何记录，就是因为没人拉它（app 的 `[m]` 行只在命令返回后才打） |
+
+**这次改动同时是实验**：除了被摘出去的两步，其它一切不变。判据：
+- 新发 handoff 若在 ~10 s 内返回 ⇒ 那 90 s 由 2b/2c 造成（f1 的"慢"被解释）；
+- 若仍超时 ⇒ 与 2b/2c 无关，去找 `magisk-enable.sh` 或 listener 本身。
+- `protect.log` 里要能看到 `(2b)` 的 `RO:/FAIL:` 与 `(2c)` 的 `enforce_before/after`，
+  否则说明 detach 段没跑，改动无效。
