@@ -110,3 +110,11 @@
 2. W2 前 perf 崩塌（`936 candidates discarded` / `57 votes`）；
 3. W2 悬垂 waiter（pstore `+0x1364`，锁既非 W1 也非 W2 的）；
 4. **settle 期间崩溃（无 `firing` 行）** ← 补丁 0029 正在处理，未验证。
+
+## 分工（2026-10-27 16:35，Steve 决定）
+
+- **CVE-2026-98260 已转交给另一个会话**：交接文件 `work/HANDOFF-98260-to-other-session.md`
+  （触发已打通、偏移已实测、卡在 transfer、下一步=让 worker 自建计时器用满 5908 配额）。
+  **本会话不再碰 98260**，专心 43499 的最后一米。
+- **CVE-2026-43499 = GhostLock 本体**（`rtmutex: remove_waiter()` 用 `current` 而非 `waiter::task`，
+  2.6.39–7.0.4 全中，CWE-416 栈 UAF）。我们折腾一个月的 futex PI 引擎就是它。

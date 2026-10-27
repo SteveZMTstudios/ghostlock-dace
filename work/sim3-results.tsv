@@ -1,0 +1,4 @@
+attempt	boot0	boot1	result	doors	magisk
+1	ac78802c-4e01-4851-9e9b-38549c680673	ac78802c-4e01-4851-9e9b-38549c680673	finished	1	magiskd=22304 magiskd                     u:r:magisk:s0|su=uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0
+2	ac78802c-4e01-4851-9e9b-38549c680673	ac78802c-4e01-4851-9e9b-38549c680673	no-tap	0	magiskd=22304 magiskd                     u:r:magisk:s0|su=uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0
+3	ac78802c-4e01-4851-9e9b-38549c680673	ac78802c-4e01-4851-9e9b-38549c680673	no-tap	0	magiskd=22304 magiskd                     u:r:magisk:s0|su=uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0

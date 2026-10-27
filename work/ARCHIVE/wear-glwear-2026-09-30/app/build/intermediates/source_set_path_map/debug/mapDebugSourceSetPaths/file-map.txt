@@ -1,0 +1,47 @@
+com.stevezmt.glwear.app-savedstate-ktx-1.3.2-0 C:\Users\stevezmt\.gradle\caches\8.13\transforms\0a1e9fa69cc72b3997e8d79d0c93f044\transformed\savedstate-ktx-1.3.2\res
+com.stevezmt.glwear.app-annotation-experimental-1.4.1-1 C:\Users\stevezmt\.gradle\caches\8.13\transforms\0a6279d34cc9795b6f2febb4a1ccfd20\transformed\annotation-experimental-1.4.1\res
+com.stevezmt.glwear.app-lifecycle-livedata-2.9.4-2 C:\Users\stevezmt\.gradle\caches\8.13\transforms\0bc9d03708dd999fad7fac079f6fbf75\transformed\lifecycle-livedata-2.9.4\res
+com.stevezmt.glwear.app-core-runtime-2.2.0-3 C:\Users\stevezmt\.gradle\caches\8.13\transforms\1225a44a4c4f9859e78e55f4aaae5ca1\transformed\core-runtime-2.2.0\res
+com.stevezmt.glwear.app-material-icons-core-release-4 C:\Users\stevezmt\.gradle\caches\8.13\transforms\237d8091e106ca25dea73306f9f8f663\transformed\material-icons-core-release\res
+com.stevezmt.glwear.app-ui-5 C:\Users\stevezmt\.gradle\caches\8.13\transforms\238d8c1a3eced6dadd8bd4abcb1cf84d\transformed\ui\res
+com.stevezmt.glwear.app-startup-runtime-1.1.1-6 C:\Users\stevezmt\.gradle\caches\8.13\transforms\26ce1db793ab32df156425fb241c749e\transformed\startup-runtime-1.1.1\res
+com.stevezmt.glwear.app-lifecycle-process-2.9.4-7 C:\Users\stevezmt\.gradle\caches\8.13\transforms\2a16c2145b839f7d9aae198e73a3f7e8\transformed\lifecycle-process-2.9.4\res
+com.stevezmt.glwear.app-lifecycle-livedata-core-2.9.4-8 C:\Users\stevezmt\.gradle\caches\8.13\transforms\31e1a5ecfbd7a8b2cd7e0f3b765019bb\transformed\lifecycle-livedata-core-2.9.4\res
+com.stevezmt.glwear.app-graphics-path-1.0.1-9 C:\Users\stevezmt\.gradle\caches\8.13\transforms\333b2da6c250a9b1b022abc51fab6630\transformed\graphics-path-1.0.1\res
+com.stevezmt.glwear.app-animation-graphics-10 C:\Users\stevezmt\.gradle\caches\8.13\transforms\39a60fdec1bc40e48549c562fa6d8520\transformed\animation-graphics\res
+com.stevezmt.glwear.app-compose-foundation-1.6.0-11 C:\Users\stevezmt\.gradle\caches\8.13\transforms\4097e0ae8bc8e36a02dfc420b9cddc68\transformed\compose-foundation-1.6.0\res
+com.stevezmt.glwear.app-core-1.18.0-12 C:\Users\stevezmt\.gradle\caches\8.13\transforms\44acc08f613eb1ac74194010babe1487\transformed\core-1.18.0\res
+com.stevezmt.glwear.app-lifecycle-viewmodel-release-13 C:\Users\stevezmt\.gradle\caches\8.13\transforms\5a92460f9601089bd94b8154f784ad8a\transformed\lifecycle-viewmodel-release\res
+com.stevezmt.glwear.app-customview-poolingcontainer-1.0.0-14 C:\Users\stevezmt\.gradle\caches\8.13\transforms\64248d95bdba0ecad2af1db5c534a69f\transformed\customview-poolingcontainer-1.0.0\res
+com.stevezmt.glwear.app-lifecycle-livedata-core-ktx-2.9.4-15 C:\Users\stevezmt\.gradle\caches\8.13\transforms\6b00eebbbd87de43430473c63066a936\transformed\lifecycle-livedata-core-ktx-2.9.4\res
+com.stevezmt.glwear.app-ui-text-16 C:\Users\stevezmt\.gradle\caches\8.13\transforms\6cc16d613569f7335bc774e3eaaeab9b\transformed\ui-text\res
+com.stevezmt.glwear.app-tracing-1.2.0-17 C:\Users\stevezmt\.gradle\caches\8.13\transforms\70a4ae76a3d80bf94f47f8e7ee2b6b38\transformed\tracing-1.2.0\res
+com.stevezmt.glwear.app-transition-1.6.0-18 C:\Users\stevezmt\.gradle\caches\8.13\transforms\734d95eec7c4dd15b5216d123d4ac593\transformed\transition-1.6.0\res
+com.stevezmt.glwear.app-savedstate-release-19 C:\Users\stevezmt\.gradle\caches\8.13\transforms\76341d907085d1d15d52a6ab9d9240fe\transformed\savedstate-release\res
+com.stevezmt.glwear.app-runtime-saveable-20 C:\Users\stevezmt\.gradle\caches\8.13\transforms\82fa7e3dc55ea5a8660883c545af8251\transformed\runtime-saveable\res
+com.stevezmt.glwear.app-compose-material3-1.6.0-21 C:\Users\stevezmt\.gradle\caches\8.13\transforms\8347110fbef85d5776f01738a4429870\transformed\compose-material3-1.6.0\res
+com.stevezmt.glwear.app-navigationevent-22 C:\Users\stevezmt\.gradle\caches\8.13\transforms\9d060f737c2069a3a33fcb16d91d426a\transformed\navigationevent\res
+com.stevezmt.glwear.app-graphics-shapes-release-23 C:\Users\stevezmt\.gradle\caches\8.13\transforms\a71b03184cd3e57faf29a1cd81c55735\transformed\graphics-shapes-release\res
+com.stevezmt.glwear.app-activity-1.13.0-24 C:\Users\stevezmt\.gradle\caches\8.13\transforms\aa77a4e476ebff8ca7ea34123f33dbdd\transformed\activity-1.13.0\res
+com.stevezmt.glwear.app-core-viewtree-1.0.0-25 C:\Users\stevezmt\.gradle\caches\8.13\transforms\ab2c8f5cfda8f20866d43a9de55187fb\transformed\core-viewtree-1.0.0\res
+com.stevezmt.glwear.app-ui-graphics-26 C:\Users\stevezmt\.gradle\caches\8.13\transforms\b55685cd43a9cb139189e93d0362d938\transformed\ui-graphics\res
+com.stevezmt.glwear.app-core-ktx-1.18.0-27 C:\Users\stevezmt\.gradle\caches\8.13\transforms\b9f8e6089ae8c7fcc7488b45587979a8\transformed\core-ktx-1.18.0\res
+com.stevezmt.glwear.app-lifecycle-runtime-release-28 C:\Users\stevezmt\.gradle\caches\8.13\transforms\be164bcd1f59aa4d48acf56fa7948831\transformed\lifecycle-runtime-release\res
+com.stevezmt.glwear.app-profileinstaller-1.4.0-29 C:\Users\stevezmt\.gradle\caches\8.13\transforms\cd54f54a67109ae249cd2869ba65ac84\transformed\profileinstaller-1.4.0\res
+com.stevezmt.glwear.app-foundation-30 C:\Users\stevezmt\.gradle\caches\8.13\transforms\d7d324d83d0220fc13437bacefc52986\transformed\foundation\res
+com.stevezmt.glwear.app-window-1.5.0-31 C:\Users\stevezmt\.gradle\caches\8.13\transforms\db7c1f56425c7d5cd6f94742f5e3260a\transformed\window-1.5.0\res
+com.stevezmt.glwear.app-lifecycle-viewmodel-ktx-2.9.4-32 C:\Users\stevezmt\.gradle\caches\8.13\transforms\dc2bf2eeb24d656c661075e924e04b34\transformed\lifecycle-viewmodel-ktx-2.9.4\res
+com.stevezmt.glwear.app-activity-compose-1.13.0-33 C:\Users\stevezmt\.gradle\caches\8.13\transforms\e6fce47da86073b4bbf58c94d24d9453\transformed\activity-compose-1.13.0\res
+com.stevezmt.glwear.app-emoji2-1.4.0-34 C:\Users\stevezmt\.gradle\caches\8.13\transforms\e893565a7f0c9642178a5fcb58016135\transformed\emoji2-1.4.0\res
+com.stevezmt.glwear.app-compose-material-core-1.6.0-35 C:\Users\stevezmt\.gradle\caches\8.13\transforms\eacccdf7fb5dfbf34bb6a2f538044f09\transformed\compose-material-core-1.6.0\res
+com.stevezmt.glwear.app-activity-ktx-1.13.0-36 C:\Users\stevezmt\.gradle\caches\8.13\transforms\ee4c08dc8219cab0b6c0394f20e8fb83\transformed\activity-ktx-1.13.0\res
+com.stevezmt.glwear.app-lifecycle-viewmodel-savedstate-release-37 C:\Users\stevezmt\.gradle\caches\8.13\transforms\f0f1c98a686c6799e69fe4197406ffe7\transformed\lifecycle-viewmodel-savedstate-release\res
+com.stevezmt.glwear.app-lifecycle-runtime-compose-release-38 C:\Users\stevezmt\.gradle\caches\8.13\transforms\f627af54fc5da69f3da3b80fbb24aadb\transformed\lifecycle-runtime-compose-release\res
+com.stevezmt.glwear.app-pngs-39 E:\Users\Documents\Agent Workspace\security-audit\work\wear\app\build\generated\res\pngs\debug
+com.stevezmt.glwear.app-resValues-40 E:\Users\Documents\Agent Workspace\security-audit\work\wear\app\build\generated\res\resValues\debug
+com.stevezmt.glwear.app-updated_navigation_xml-41 E:\Users\Documents\Agent Workspace\security-audit\work\wear\app\build\generated\updated_navigation_xml\debug
+com.stevezmt.glwear.app-packageDebugResources-42 E:\Users\Documents\Agent Workspace\security-audit\work\wear\app\build\intermediates\incremental\debug\packageDebugResources\merged.dir
+com.stevezmt.glwear.app-packageDebugResources-43 E:\Users\Documents\Agent Workspace\security-audit\work\wear\app\build\intermediates\incremental\debug\packageDebugResources\stripped.dir
+com.stevezmt.glwear.app-debug-44 E:\Users\Documents\Agent Workspace\security-audit\work\wear\app\build\intermediates\merged_res\debug\mergeDebugResources
+com.stevezmt.glwear.app-debug-45 E:\Users\Documents\Agent Workspace\security-audit\work\wear\app\src\debug\res
+com.stevezmt.glwear.app-main-46 E:\Users\Documents\Agent Workspace\security-audit\work\wear\app\src\main\res

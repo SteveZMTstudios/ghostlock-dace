@@ -1,0 +1,3 @@
+1	a9b04f36-e2c7-4072-b74c-101a00383cf9	MAGISK	walks_won=3	uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0
+2	9bbeaefb-d73b-4095-a3c6-759632d5d903	MAGISK	walks_won=3	uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0
+3	3b559206-8a7f-4f89-b499-5fa01bf33306	PANIC_REBOOT	walks_won=1	

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.stevezmt.glwear"
+    android:versionCode="2"
+    android:versionName="0.2" >
+
+    <uses-sdk
+        android:minSdkVersion="26"
+        android:targetSdkVersion="27" />
+
+    <uses-feature
+        android:name="android.hardware.type.watch"
+        android:required="true" />
+
+    <!--
+         INTERNET is not optional here.  Without it the app process does not get
+         the inet gid (verified: /proc/&lt;pid&gt;/status Groups = 9997 20083 50083),
+         and SELinux then denies `self:tcp_socket` / `self:udp_socket create`,
+         which is exactly what the W1 route needs: both the multicast and the TCP
+         variant open an AF_INET socket.  The spray/reclaim stage never noticed,
+         because it only uses AF_UNIX socketpairs.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <permission
+        android:name="com.stevezmt.glwear.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        android:protectionLevel="signature" />
+
+    <uses-permission android:name="com.stevezmt.glwear.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+
+    <application
+        android:allowBackup="false"
+        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+        android:debuggable="true"
+        android:extractNativeLibs="true"
+        android:label="GL"
+        android:theme="@android:style/Theme.DeviceDefault" >
+
+        <!--
+             directBootAware + device-protected storage: the exploit has to be
+             runnable while the user is still locked, because BFU is the only
+             state in which SELinux is enforcing and untouched.  CE storage is
+             unavailable there, so the runner lives in DE.
+        -->
+        <activity
+            android:name="com.stevezmt.glwear.MainActivity"
+            android:directBootAware="true"
+            android:exported="true"
+            android:label="GL"
+            android:launchMode="singleTask" >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!--
+             Keeps the process out of the cached bucket while a run is in
+             flight; without it the app is reaped at BFU (screen off) and the
+             child finishes its work with nobody reading its output.
+        -->
+        <service
+            android:name="com.stevezmt.glwear.ExploitService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <uses-library
+            android:name="wear-sdk"
+            android:required="false" />
+
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="com.stevezmt.glwear.androidx-startup"
+            android:exported="false" >
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                android:value="androidx.startup" />
+            <meta-data
+                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+                android:value="androidx.startup" />
+            <meta-data
+                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+                android:value="androidx.startup" />
+        </provider>
+
+        <uses-library
+            android:name="androidx.window.extensions"
+            android:required="false" />
+        <uses-library
+            android:name="androidx.window.sidecar"
+            android:required="false" />
+
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            android:directBootAware="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.DUMP" >
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

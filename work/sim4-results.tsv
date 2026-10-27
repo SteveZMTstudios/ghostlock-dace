@@ -1,0 +1,4 @@
+shot	boot	result	verdict
+1	7f0d5cfd-8726-44d2-bc6c-e294249a7728	PANIC	none
+2	1c39a6d0-9b1a-4463-bb3c-691dd614d546	PANIC	none
+3	9f64adfc-965f-4646-8dc5-4aead3496835	magisk-up	magiskd=[14043 magiskd                     u:r:magisk:s0] su=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]

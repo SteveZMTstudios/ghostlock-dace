@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.hardware.type.watch" android:required="true"/>
+
+    <!-- INTERNET is not optional here.  Without it the app process does not get
+         the inet gid (verified: /proc/&lt;pid&gt;/status Groups = 9997 20083 50083),
+         and SELinux then denies `self:tcp_socket` / `self:udp_socket create`,
+         which is exactly what the W1 route needs: both the multicast and the TCP
+         variant open an AF_INET socket.  The spray/reclaim stage never noticed,
+         because it only uses AF_UNIX socketpairs. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <application
+        android:label="GL"
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:theme="@android:style/Theme.DeviceDefault">
+
+        <!-- directBootAware + device-protected storage: the exploit has to be
+             runnable while the user is still locked, because BFU is the only
+             state in which SELinux is enforcing and untouched.  CE storage is
+             unavailable there, so the runner lives in DE. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="GL"
+            android:directBootAware="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- Keeps the process out of the cached bucket while a run is in
+             flight; without it the app is reaped at BFU (screen off) and the
+             child finishes its work with nobody reading its output. -->
+        <service
+            android:name=".ExploitService"
+            android:exported="false"
+            android:directBootAware="true"
+            android:foregroundServiceType="dataSync"/>
+    </application>
+</manifest>

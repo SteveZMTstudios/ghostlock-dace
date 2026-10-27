@@ -1,0 +1,8 @@
+R_DEF: Internal format may change without notice
+local
+id btn_full
+id btn_spray
+id btn_w1
+id log
+id state
+layout activity_main
