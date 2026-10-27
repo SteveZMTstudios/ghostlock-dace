@@ -19,7 +19,7 @@
 | # | 签名 | 含义 | 状态 | 最近一次 |
 |---|---|---|---|---|
 | A1 | `pc : rt_mutex_adjust_prio_chain+0x1b0`；`x27` 为 0 **或为一个纳秒时间戳** | `ldar w8,[x27]` = `waiter->lock` 读到 0：stamp 没送到，或被 tick/深调用覆盖 | **未修** | 2026-10-27 q1（gl33）、g2；**注意 r1 的日志里也有一份 A1 的 pstore，但那是 q1 的旧现场**（`T19086`、uptime 127），不是 r1 崩。**2026-10-27 23:15 手动一发**：`x27 = 0x1eae306eb25` = 2108.342856 s，比 oops（2108.342877 s）早 **21 µs**，地址为奇数 ⇒ `FSC=0x21 alignment fault`。这是同一族的 **ktime 子型**：槽位被崩溃时刻的时间戳覆盖，与 0033/0034 无关（两个补丁都不写 `waiter+0x38`）。证据：`work/EVIDENCE-2026-10-27-manual-crash.log` |
-| A2 | `pc : rt_mutex_adjust_prio_chain+0x1364`，`brk #0x800` | `BUG_ON(w->lock != lock)`：从 `lock->waiters` 走到的节点不是我们的 waiter | **未修** | 2026-10-27 g2 |
+| A2 | `pc : rt_mutex_adjust_prio_chain+0x1364` **或 `+0x14ac`**，`brk #0x800` | `BUG_ON(w->lock != lock)`：从 `lock->waiters` 走到的节点不是我们的 waiter | **未修** | 2026-10-27 g2；**23:25 基线 `cc06729b` 手动一发**：`+0x14ac`，调用栈 `rt_mutex_adjust_pi ← __sched_setscheduler ← __do_sys_sched_setattr`（consumer 打 stamp 时），`bootreason=kernel_panic,bug` ⇒ **该族在基线上照样发生**，与 0033/0034 无关 |
 | A3 | `pc : rt_mutex_adjust_prio_chain+0x4b8` | 同一把锁被第二次 walk（`initmm` 模式必现） | **未修**；`LOCK_SRC=initmm` 因此只适合单次 walk（10-25 判定） | 10-25 |
 | A4 | `pc : rt_mutex_adjust_prio_chain+0x600`，`x12` 来自 rbtree 遍历 | 读 `waiter->prio` 时 `x12` 不是 waiter | 未修 | 2026-10-27 e1-a4 |
 | A5 | `pc : queued_spin_lock_slowpath+0x194`，`x27` = 本发自己的 `fake_lock` | 内核把我们的 lock 当真自旋锁去抢 | 未修 | 2026-10-27 e1-a1 |
