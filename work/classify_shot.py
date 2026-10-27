@@ -89,6 +89,11 @@ def classify(tag):
             else:
                 cls = 'JUNK'
 
+    # 被测 app 层的身份。hot.sh 2026-10-27 起每发都记 dex=；更早的日志没有这一列，
+    # 那正是"以为在测 s33、实际测的是 6aa37e1e"能瞒一晚上的原因。
+    m = re.search(r'dex=([0-9a-f]{16})', out)
+    dex = m.group(1) if m else '?'
+
     t = ''
     m = re.search(r'T\+(\d+)ms\] pre-W2 drain', out)
     if m:
@@ -97,22 +102,22 @@ def classify(tag):
     own = ','.join(re.findall(r'owners: (\d+) fresh tasks', out))
 
     return dict(tag=tag, res=res, won=len(walks), fail=fail_walk,
-                pc=pc, cls=cls, x27=x27, t=t, own=own, ref=refusals)
+                pc=pc, cls=cls, x27=x27, t=t, own=own, ref=refusals, dex=dex)
 
 
 if __name__ == '__main__':
     tags = sys.argv[1:]
     if not tags:
         tags = ['e1-a%d' % i for i in range(1, 7)]
-    print('%-10s %-14s %-4s %-7s %-34s %-5s %-7s %s' %
-          ('tag', 'RESULT', 'walks', 'fail', 'pc', 'x27', 'T+pre', 'owners'))
+    print('%-10s %-14s %-17s %-4s %-7s %-34s %-5s %-7s %s' %
+          ('tag', 'RESULT', 'dex', 'walks', 'fail', 'pc', 'x27', 'T+pre', 'owners'))
     tally = {}
     for tg in tags:
         r = classify(tg)
         if r['res'] == '?':
             continue
-        print('%-10s %-14s %-4s %-7s %-34s %-5s %-7s %s' %
-              (r['tag'], r['res'], r['won'], r['fail'] or '-',
+        print('%-10s %-14s %-17s %-4s %-7s %-34s %-5s %-7s %s' %
+              (r['tag'], r['res'], r['dex'], r['won'], r['fail'] or '-',
                r['pc'] or '-', r['cls'], r['t'] or '-', r['own'] or '-'))
         tally[r['cls']] = tally.get(r['cls'], 0) + 1
     if tally:

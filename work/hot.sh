@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # One clean shot, event-driven, exits the moment the outcome is known.
 # usage: hot.sh [runner_env] [tag]
+#
+# Which binary gets tested (added 2026-10-27, after discovering that "we rolled
+# back to s33" had been false for a whole night):
+#   HOT_APK=<path to .apk>   test THAT apk (an ARCHIVE artefact, a candidate...)
+#   HOT_APK=release|debug    test the local build (default: release)
+#   EXPECT_DEX=<16 hex>      refuse to fire unless the apk's classes.dex matches
+# The payload sha and the dex are BOTH verified on the device before firing.
 export MSYS_NO_PATHCONV=1
 SER="-s C101X36101815"
 PKG=io.github.ghostlock.dace
@@ -69,7 +76,7 @@ LOG=/data/local/tmp/.ghostlock_native.log
 
 say() { echo "[$(date +%H:%M:%S)] $*"; }
 
-say "== install (this build must be the 20:45 one) =="
+say "== install =="
 # WHICH APK.  The debug APK used to be installed here.  On 2026-10-25 22:43
 # that install failed with INSTALL_FAILED_UPDATE_INCOMPATIBLE and it only
 # LOOKED harmless: the stale debug APK still carried the OLD payload
@@ -83,6 +90,12 @@ say "== install (this build must be the 20:45 one) =="
 # for, so it has to be selectable rather than implied by whichever APK happens
 # to be newest.
 pick_apk() {
+  # HOT_APK may also be a PATH to one specific apk (an ARCHIVE artefact, a
+  # candidate, anything).  Added 2026-10-27: this function only ever returned
+  # the LOCAL build, so `adb install <archive>` followed by hot.sh silently
+  # re-installed the local build -- the "s33 vs s37" A/B had two identical arms
+  # and nothing could tell, because only the payload sha was ever verified.
+  if [ -n "${HOT_APK:-}" ] && [ -f "${HOT_APK}" ]; then echo "$HOT_APK"; return; fi
   case "${HOT_APK:-release}" in
     debug)   echo "$W/GhostLockApp/app/build/outputs/apk/debug/app-debug.apk"; return ;;
     release) echo "$W/GhostLockApp/app/build/outputs/apk/release/app-release.apk"; return ;;
@@ -95,7 +108,21 @@ APK="$(pick_apk)"
 [ -n "$APK" ] || { say "FATAL: no APK to install"; exit 4; }
 # The payload we are ABOUT to test, taken straight out of the APK.
 PAYLOAD_SHA=$(unzip -p "$APK" lib/armeabi-v7a/libghostlock64.so 2>/dev/null | sha256sum | cut -d' ' -f1)
-say "   apk=$(basename "$APK") payload=${PAYLOAD_SHA:0:16}"
+# The APP LAYER has its own identity and it is NOT the payload.  R8 is
+# deterministic (two clean builds of one tree give the same classes.dex), so the
+# dex hash is a usable identity -- and it is the only thing that changes when
+# the app-side source does.  Verifying only the payload let a shot run an app
+# layer nobody chose: on 2026-10-27 the device held 6aa37e1e (HEAD) while the
+# logs said "s33" everywhere, so every "rolled back to s33" claim was fiction.
+DEX=$(unzip -p "$APK" classes.dex 2>/dev/null | sha256sum | cut -d' ' -f1)
+[ -n "$DEX" ] || { say "FATAL: $APK has no classes.dex"; exit 4; }
+# Print the identity BEFORE the gate: an aborted shot must still say what it was
+# about to test, otherwise the log cannot be audited.
+say "   apk=$(basename "$APK") payload=${PAYLOAD_SHA:0:16} dex=${DEX:0:16}"
+if [ -n "${EXPECT_DEX:-}" ] && [ "${DEX:0:16}" != "${EXPECT_DEX:0:16}" ]; then
+  say "FATAL: EXPECT_DEX=${EXPECT_DEX:0:16} but apk dex is ${DEX:0:16} -- refusing to test the wrong app layer"
+  exit 4
+fi
 # Abort on a REAL failure only.  `tail -2 | grep Success` is far too brittle:
 # right after a reboot adb prints a different shape and it aborted a legitimate
 # shot (batch pool0-2, 00:05:42).  Look for the error markers instead.
@@ -152,7 +179,14 @@ if [ -z "$GOT_SHA" ] || [ "$GOT_SHA" != "$PAYLOAD_SHA" ]; then
   say "FATAL: the installed payload is not the one we built (want ${PAYLOAD_SHA:0:16}, got ${GOT_SHA:0:16}) -- aborting"
   exit 5
 fi
-say "package present, payload on device = ${GOT_SHA:0:16}"
+# ... and the same check for the APP LAYER, which is the half that was silently
+# wrong on 2026-10-27 (device held 6aa37e1e while every log said s33).
+GOT_DEX=$(unzip -p "$W/.installed.apk" classes.dex 2>/dev/null | sha256sum | cut -d' ' -f1)
+if [ -z "$GOT_DEX" ] || [ "$GOT_DEX" != "$DEX" ]; then
+  say "FATAL: the installed app layer is not the one we installed (want dex ${DEX:0:16}, got ${GOT_DEX:0:16}) -- aborting"
+  exit 5
+fi
+say "package present, payload on device = ${GOT_SHA:0:16} dex on device = ${GOT_DEX:0:16}"
 
 # The loop above can also simply RUN OUT (60 polls = 300 s) while the device is
 # still stuck: measured 2026-10-20 15:36-15:40, the watch sat on the boot
