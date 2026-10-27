@@ -15,6 +15,10 @@
 
 !/.gitignore
 
+# --- top-level deliverables (2026-10-27): project book + handover -----------
+!/PROJECT-BOOK.md
+!/HANDOFF-FINAL.md
+
 # --- project memory (small, and it is the authoritative record) -------------
 # !/.workbuddy
 # /.workbuddy/*
