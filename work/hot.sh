@@ -123,6 +123,34 @@ if [ -n "${EXPECT_DEX:-}" ] && [ "${DEX:0:16}" != "${EXPECT_DEX:0:16}" ]; then
   say "FATAL: EXPECT_DEX=${EXPECT_DEX:0:16} but apk dex is ${DEX:0:16} -- refusing to test the wrong app layer"
   exit 4
 fi
+# ---- framework gate -------------------------------------------------------
+# A successful shot ends with the app's own soft reboot (`setprop ctl.restart
+# zygote`).  zygote needs a few seconds to bring system_server back, and while
+# that is happening `cmd package` answers "Can't find service: package", so an
+# install started in that window fails -- and an install failure here is FATAL.
+# That is exactly what a back-to-back batch looked like on 2026-10-27 21:10:
+# p1 finished at 21:10:16, p2 installed at 21:10:22 while zygote was still
+# restarting, and the run then read as "the device rebooted after the soft
+# reboot".  It had not: the next shot's own clean boot did it, five seconds
+# later, on top of a framework that was still coming up.  Wait for the
+# framework BEFORE touching the device, so firing shots in a row cannot race a
+# soft reboot.
+say "== wait for the framework =="
+n=0; SS=""; PP=""
+while [ $n -lt 60 ]; do
+  SS=$(adb $SER shell pidof system_server 2>/dev/null | tr -d '\r')
+  PP=$(adb $SER shell cmd package path android 2>/dev/null | tr -d '\r')
+  case "$PP" in
+    package:*) [ -n "$SS" ] && break ;;
+  esac
+  n=$((n+1)); sleep 2
+done
+if [ $n -ge 60 ]; then
+  say "WARNING: system_server/package not back after 120s (system_server='${SS:-<none>}') -- continuing"
+else
+  say "framework up after $((n*2))s (system_server=$SS)"
+fi
+
 # Abort on a REAL failure only.  `tail -2 | grep Success` is far too brittle:
 # right after a reboot adb prints a different shape and it aborted a legitimate
 # shot (batch pool0-2, 00:05:42).  Look for the error markers instead.
