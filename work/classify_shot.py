@@ -51,10 +51,15 @@ def classify(tag):
     # 实测 e1-a5/a6：REFUSING to ignite 各 4 次 -> attempt 5 failed -> TERMINAL，
     # 全程 0 次 walk。把这类混进"成功率"会把"没点火"算成"打输了"。
     refusals = len(re.findall(r'REFUSING to ignite', out))
-    if refusals:
-        res = 'REFUSED'
 
     walks = re.findall(r'mcast route won seq=\d+ walk#(\d+)', out)
+    # REFUSED only when the gate actually stopped the shot: it refused AND the
+    # run ended TERMINAL AND no walk ever won.  An earlier version overrode the
+    # result whenever the string appeared, which mislabelled f1 (MAGISK 65 s)
+    # as REFUSED -- a retry can refuse and still succeed (rescue5/rescue9 did).
+    if refusals and res == 'TERMINAL' and not walks:
+        res = 'REFUSED'
+
     fail_walk = ''
     m = re.search(r'mcast route (?:seq=\d+ )?walk#(\d+)', out)
     if m and len(walks) < 4:
