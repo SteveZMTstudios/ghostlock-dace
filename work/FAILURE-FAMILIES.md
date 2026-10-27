@@ -46,6 +46,8 @@
 
 | 时间 | tag | payload/recipe | 结果 | 族 | 备注 |
 |---|---|---|---|---|---|
+| 22:33 | r3 | gl33 / 15 / settle=0 | **MAGISK 50 s** | — | **W1 自己也要 4 次取页**（`prepare_kernel_page retry 3/12` → `ok attempt=4`）；`owner pool exhausted (walk_seq=8 of 7) -- rebuilding` ⇒ **重试次数与 owner 池是耦合的**：上限从 5 提到 15 后，一次 run 内的 walk 数会超过池容量，中途重建池（每次再漏 6 个 task） |
+| 22:29 | r2 | gl33 / 15 / settle=0 | PANIC | A1 | W2 real_cred **重试到 attempt 8** 才拿到页：attempt 4/5/6/7 全被闸门拒（`MISS(buddy)`×3、`MISS(slab)`×1）；第 8 次 HIT 之后 walk#4 崩 A1（x27=0）。⇒ **多出来的尝试主要被 B1 吃掉，不是被"运气"吃掉** |
 | 22:26 | r1 | gl33 / MAX_ATTEMPTS=15 / settle=0 | **MAGISK 50 s** | — | **W2 cred 用了 3 次**（attempt 1/2 `route won` 但 `child uid=2000`，第 3 次才 `child is root!`）⇒ "route won ≠ 落地" 当场复现；W2b 后 `child uid: no answer within 3s`（已知）；`waited 8900ms for the cred pair` 后 normalised；restore 成功 `enforce=1 checkreqprot=0`，`magiskd=3` |
 | 21:47 | q4 | gl33 / MAX_ATTEMPTS=5 | TERMINAL | B2 | `W2: real_cred … attempt 5/5` 后 `cred pair never closed (cred=0 real=2000)` ⇒ 这就是把上限从 5 提到 15 的直接依据 |
 | 21:39 | q2 | gl33 / 5 | MAGISK 70 s | — | |
