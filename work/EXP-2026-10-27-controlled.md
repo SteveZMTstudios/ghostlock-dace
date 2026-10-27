@@ -168,6 +168,21 @@ TS 族（帧被 `ktime` 覆盖）**本块未复现**，所以它仍是未证实�
 `rt_mutex_top_waiter()`、PI 链、requeue、`rb_erase_cached` 里的**其它**遍历都会顺着我们给的
 链接走到非 waiter 对象，然后在上面 4 类指令之一崩掉。同一份内存，四种死法。
 
+## 8.2 ⚠ 上面这条解释已被工作区记忆推翻（2026-10-27 11:00 补）
+
+Steve 指出：**一个月的研究已覆盖这些崩点，必须先检索再下结论。** 检索结果：
+
+| 我今天的说法 | 记忆中的既有结论 | 谁对 |
+|---|---|---|
+| `+0x1364 brk #0x800` = `BUG_ON(waiter->lock != lock)`，我"反汇编发现" | `work/EVIDENCE-2026-10-13-onetap/ANALYSIS-wtask-fix.md` 已逐行记录同一段反汇编（`+0x134c/+0x1358/+0x1364/+0x1374/+0x137c`） | **记忆在先**，我只是重推一遍 |
+| PTR 族 = "crafted rbtree 只对一条遍历成立" | **真实根因已定并已修**：`waiter->task`（`+0x30`）必须是有效 task；池里的假地址不是 `task_struct`，`try_to_wake_up` 去取 `task+0x884` 的 `pi_lock` ⇒ `queued_spin_lock_slowpath+0x308` BRK。修复 = `SLIDE_INIT_TASK`（现源码 `fops.c:258`）。修复后该族**消失** | **记忆对，我的推测错** |
+| `queued_spin_lock_slowpath+0x194` + `x27=fake_lock` 是新发现 | 10-25 §265 已记"别人锁的树上挂着我们的 waiter"（`x27` 既非 W1 也非 W2 的锁） | 同族，已记录 |
+| `restamps=0` ⇒ re-stamp 从未运行 | `restamp=50000` 是**默认开**（22/22 发 `off=96 attempts=3 probe=0 restamp=50000`，与 10-19 记录的配方逐字相同）；`restamps=0` 表示 consumer 在进入 restamp 循环前就已完成 | **我说错了** |
+| V1 = 走完几个 walk 作为因变量 | `MEMORY.md` 判据纪律：`route won`/`success=1`/`write LANDED` **都不等于写落地** | **我的因变量本身违规** |
+
+⇒ **§8.1 保留，但降级为"已知崩点的指令级注脚"，不作为新根因。**
+**今天唯一站得住的新结论只有一条：转折点置换检验 p=0.085，"21 点之后状态变化"不存在。**
+
 ## 9. 归因（证据裁决，非实验）
 
 | 层 | 结论 | 依据 |
