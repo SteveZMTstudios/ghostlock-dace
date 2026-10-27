@@ -417,7 +417,20 @@ fi
 adb $SER shell 'tail -c 2500 /sys/fs/pstore/dmesg-ramoops-0 2>/dev/null' | tr -d '\r' \
   > "$W/rn-$TAG-pstore.log"
 if [ -s "$W/rn-$TAG-pstore.log" ]; then
-  echo "== pstore readable this time ($(wc -l < "$W/rn-$TAG-pstore.log") lines) =="
+  # pstore SURVIVES reboots: a dump younger than this boot is ours, an older one
+  # is a previous crash replayed.  Skipping this check made me attribute r2's
+  # +0x1b0 dump to s1 (2026-10-27 22:45) when s1 never panicked at all.
+  PS_MT=$(adb $SER shell 'stat -c %Y /sys/fs/pstore/dmesg-ramoops-0 2>/dev/null' | tr -d '\r')
+  NOW_S=$(adb $SER shell 'date +%s' | tr -d '\r')
+  UP_S=$(adb $SER shell 'cut -d" " -f1 /proc/uptime' | tr -d '\r' | cut -d. -f1)
+  STALE=""
+  case "$PS_MT$NOW_S$UP_S" in
+    *[!0-9]*|"") ;;
+    *) [ "$PS_MT" -lt "$((NOW_S - UP_S))" ] && STALE="STALE(previous boot)" || STALE="fresh" ;;
+  esac
+  echo "== pstore readable this time ($(wc -l < "$W/rn-$TAG-pstore.log") lines) [${STALE:-unknown}] =="
+  [ "$STALE" = "STALE(previous boot)" ] && \
+    echo "   ^ this dump predates the current boot: it is NOT evidence about this shot"
   grep -aE "Unable to handle|Internal error|pc : |Code:|CPU: |PID: |Comm:|x0 :|x27:|rt_mutex|Call trace" \
     "$W/rn-$TAG-pstore.log" | head -20
 else

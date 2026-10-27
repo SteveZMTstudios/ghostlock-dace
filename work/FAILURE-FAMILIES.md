@@ -8,6 +8,9 @@
 2. 判"消失"必须有**同条件的对照**（同一 payload/recipe/域），且写清 n。
 3. 判"修好"必须写清是**哪个补丁/哪个改动**，以及用什么判据确认的。
 4. 非崩溃类失败（没点火、写没落地、通道没起）也属于失败族，必须列，且**不得混进崩溃族的统计**。
+5. **pstore 跨重启存活**：判某发崩没崩，必须先比 `stat -c %Y /sys/fs/pstore/dmesg-ramoops-0` 与本次开机时刻
+   （`date +%s` 减 `/proc/uptime`）。比开机早 ⇒ 那是上一次开机的旧现场，**不能算到这一发头上**。
+   （2026-10-27 22:45 我差点把 r2 的 `+0x1b0` 记到 s1 身上，而 s1 根本没崩。`hot.sh` 现已自动标 `STALE`。）
 
 ---
 
@@ -46,7 +49,7 @@
 
 | 时间 | tag | payload/recipe | 结果 | 族 | 备注 |
 |---|---|---|---|---|---|
-| 22:40 | s1 | gl35 / 15 / pool=12 | TERMINAL | **B2（新证据）** | **W2 real_cred 把 15 次全用完了**（`attempt 1/15 … 15/15`，每一次都 `mcast route won`），但子进程 `real_cred` 始终没变（结尾 `beacon lead_uid=2000 -- NOT rooted`）⇒ **这一族的根因不是重试次数，是"route won 但没落地"**；另：`owner pool exhausted` 仍出现 1 次（池 12 仍不够 15 次尝试） |
+| 22:40 | s1 | gl35 / 15 / pool=12 | TERMINAL | **B2（直接证据）** | 全 889 行读完。**W2 cred 一次就落**（`child uid = 0xffffff80` → `child is root!`，值是指针高半截压过 uid），W2b `routed=1`；随后 **second shot 跑了 13 次**：闸门拒 11 次（MISS(buddy)/MISS(slab)/MISS(no-chead)），**4 次 `flags=0x8000` HIT 且 4 次 `route won`**，但结尾仍是 `routed=0 (verified=0)` + `beacon lead_uid=2000 -- NOT rooted` ⇒ **"HIT + route won" 仍然可以完全不落地**，这一族（B2）的判据不能停在 `route won`。随后 `SELinux restore FAILED (enforce=0 checkreqprot=1)` → 通道 `no answer` → `NO root channel reachable`。**本发没有崩**：`hot-s1.out` 里那段 `+0x1b0 / x27=0` 是 **r2 的旧现场**（pstore mtime 22:32，本发 22:40 才开机）。`owner pool exhausted` ×1（13 次尝试 > 池 13） |
 | 22:33 | r3 | gl33 / 15 / settle=0 | **MAGISK 50 s** | — | **W1 自己也要 4 次取页**（`prepare_kernel_page retry 3/12` → `ok attempt=4`）；`owner pool exhausted (walk_seq=8 of 7) -- rebuilding` ⇒ **重试次数与 owner 池是耦合的**：上限从 5 提到 15 后，一次 run 内的 walk 数会超过池容量，中途重建池（每次再漏 6 个 task） |
 | 22:29 | r2 | gl33 / 15 / settle=0 | PANIC | A1 | W2 real_cred **重试到 attempt 8** 才拿到页：attempt 4/5/6/7 全被闸门拒（`MISS(buddy)`×3、`MISS(slab)`×1）；第 8 次 HIT 之后 walk#4 崩 A1（x27=0）。⇒ **多出来的尝试主要被 B1 吃掉，不是被"运气"吃掉** |
 | 22:26 | r1 | gl33 / MAX_ATTEMPTS=15 / settle=0 | **MAGISK 50 s** | — | **W2 cred 用了 3 次**（attempt 1/2 `route won` 但 `child uid=2000`，第 3 次才 `child is root!`）⇒ "route won ≠ 落地" 当场复现；W2b 后 `child uid: no answer within 3s`（已知）；`waited 8900ms for the cred pair` 后 normalised；restore 成功 `enforce=1 checkreqprot=0`，`magiskd=3` |
