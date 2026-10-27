@@ -594,8 +594,22 @@ PoC 可用（**10 中 / 39 发 = 26%**，全天同一启动条件），但**仓�
 5. 命令不返回 ⇒ `MagiskHandoff.run()` 不返回 ⇒ `<s> magisk handoff ok=` 永不打印 ⇒
    `magisk-up` 不设置 ⇒ `ok` 之后的一切（含本来要做的收尾）都不发生。
 
-### 结论
-"新修复"没有降低内核侧良率（两发都拿到 root）。它坏在**时机**：把 `setenforce 1` 放在
+### ⚠ 更正（2026-10-27 11:40，Steve 质疑后）
+上面"永不返回"和"2c 导致挂死"两条**都不成立**，原因是我读错了代码：
+
+- `MagiskHandoff.CHANNEL_TIMEOUT_MS = 120_000L`，`RootChannel.execIn` 是**写请求文件 + 轮询 state
+  文件 + 到点返回**，结构上**不可能"永不返回"**。我的观察窗只有 **90 s**，比超时短 30 s
+  ⇒ "永不返回"只是"还没到 120 s"。
+- f3（HEAD，第三次）**在 doors-open 之前就 PANIC 了**（55 s，0 次 walk）⇒ 对 2b/2c 零信息。
+- f1 里 11:09:10 的 `selinux: 强制执行` 只能证明"有人切了 enforcing"，**不能证明是 2c**；
+  payload 自己的 restore agent 也在同一窗口跑（11:09:00.019 起）。
+
+⇒ **目前只有两个硬事实**：f1(HEAD) 在 +90 s 时 handoff 未完成；f2(s33) 9.5 s 完成。
+**机制未定。** 下一步应读代码而不是继续打：`RootChannel.execIn` 的轮询周期与
+`state` 文件的写入时机、以及 2b 的 12 次 `blockdev --setro` 在 dace 上单次耗时（是否 >90 s）。
+下面是**已作废**的猜测，保留以示区分。
+
+### 结论（作废）（两发都拿到 root）。它坏在**时机**：把 `setenforce 1` 放在
 **payload 的 `load_policy` 修复之前**、SID 表还坏着的窗口里，于是：
 - handoff 永远挂着（app 层记录不到成功）；
 - 设备被留在 `enforcing + initialized=0`，比留在 permissive 危险得多。
