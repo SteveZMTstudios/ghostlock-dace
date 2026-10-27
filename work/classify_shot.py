@@ -47,6 +47,13 @@ def classify(tag):
     if m:
         res = m.group(1)
 
+    # 第三类结果：payload 自己的页闸门拒绝点火（安全拒绝，不是崩溃也不是竞态）。
+    # 实测 e1-a5/a6：REFUSING to ignite 各 4 次 -> attempt 5 failed -> TERMINAL，
+    # 全程 0 次 walk。把这类混进"成功率"会把"没点火"算成"打输了"。
+    refusals = len(re.findall(r'REFUSING to ignite', out))
+    if refusals:
+        res = 'REFUSED'
+
     walks = re.findall(r'mcast route won seq=\d+ walk#(\d+)', out)
     fail_walk = ''
     m = re.search(r'mcast route (?:seq=\d+ )?walk#(\d+)', out)
@@ -57,7 +64,7 @@ def classify(tag):
     # 关键：pstore 只有在该发自己 panic 时才属于它。成功/超时的发，
     # pstore 里是上一发的旧现场（实测 e1-a2 成功，却读到 a1 的
     # queued_spin_lock_slowpath+0x194）。不当心就会把旧现场记到新发头上。
-    fresh = res in ('PANIC_REBOOT',)
+    fresh = res in ("PANIC_REBOOT",)
     if fresh:
         m = re.search(r'pc : (\w+)\+0x([0-9a-f]+)', pst)
         if m:
@@ -90,7 +97,7 @@ def classify(tag):
     own = ','.join(re.findall(r'owners: (\d+) fresh tasks', out))
 
     return dict(tag=tag, res=res, won=len(walks), fail=fail_walk,
-                pc=pc, cls=cls, x27=x27, t=t, own=own)
+                pc=pc, cls=cls, x27=x27, t=t, own=own, ref=refusals)
 
 
 if __name__ == '__main__':
