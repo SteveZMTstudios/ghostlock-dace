@@ -1,0 +1,16 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -1839,8 +1839,11 @@
+   char *base = (char *)buf + 4096;
+   size_t dsz = 4096 * 32;
+   uint64_t pos = hdr->data_tail;
+-  uintptr_t cands[1024]; int nc = 0;
+-  while (pos < head && nc < 1024) {
++  /* 0020: 1024 -> 256 candidates, exactly like upstream (ops.cpp: perf_find_task
++   * keeps a 256-entry candidate array).  The only difference left between our
++   * sampler and upstream's is this array size. */
++  uintptr_t cands[256]; int nc = 0;
++  while (pos < head && nc < 256) {
+     struct perf_event_header *ev = (void *)(base + (pos % dsz));
+     if (ev->size == 0) break;
+     if (ev->type == PERF_RECORD_SAMPLE) {

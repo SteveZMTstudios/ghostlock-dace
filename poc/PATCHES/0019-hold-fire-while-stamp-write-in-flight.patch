@@ -1,0 +1,67 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -239,6 +239,8 @@ atomic_int consumer_calls;
+ atomic_int consumer_success;
+ atomic_int consumer_inflight;
+ atomic_int consumer_release_ack;
++/* 1 = the mcast stamper is between setsockopt() calls (patch 0019). */
++atomic_int mcast_stamp_quiet = 1;
+ /* Advances only AFTER this seq's sched_setattr() has returned.  inflight==0 on
+  * its own is ambiguous -- it is also the stale value of the previous call --
+  * so the route thread must wait on this to know the walk is really over. */
+@@ -391,6 +393,19 @@ void *consumer_thread(void *arg __attribute__((unused))) {
+          * the in-flight syscall's buffer pointer. */
+         atomic_store(&consumer_inflight, 1);
+         atomic_store(&consumer_release_ack, seq);
++        /* Wait until the stamper is OUT of setsockopt() before firing (patch 0019).
++         *
++         * The ack above tells the stamper to stop, but if it was already inside
++         * a re-stamp when we acked, that copy is still writing the 264-byte
++         * stamp frame while our sched_setattr() starts the PI walk -- and the
++         * walk then reads waiter->lock in the middle of that write, i.e. 0.
++         * That is the residual crash (pc=+0x1b0, x27=0) still seen after 0018.
++         * The stamper clears mcast_stamp_quiet around every copy, so waiting
++         * for it to read 1 means "no write is in flight, fire now". */
++        for (long q = 0; q < 400000L; q++) {
++          if (atomic_load(&mcast_stamp_quiet)) break;
++          __asm__ volatile("yield" ::: "memory");
++        }
+         errno = 0;
+         /* rotate the nice every call; (calls%19)+1 is what makes
+          * sched_setattr succeed on 6.1 compact */
+--- a/src/core/common.h
++++ b/src/core/common.h
+@@ -257,6 +257,7 @@ extern atomic_int consumer_calls;
+ extern atomic_int consumer_success;
+ extern atomic_int consumer_inflight;
+ extern atomic_int consumer_release_ack;
++extern atomic_int mcast_stamp_quiet;
+ extern atomic_int consumer_done_seq;
+ extern atomic_int main_route_delay_usec;
+ /* Out-of-band result of the multicast stamp setsockopt() -- see main.c. */
+--- a/src/core/fops.c
++++ b/src/core/fops.c
+@@ -748,8 +748,10 @@ void do_multicast_fake_lock_route(void) {
+     log_sync();
+ 
+     errno = 0;
++    atomic_store(&mcast_stamp_quiet, 0);
+     int ret = setsockopt(fd, IPPROTO_IP, MCAST_BLOCK_SOURCE, stamp,
+                          (socklen_t)sizeof(stamp));
++    atomic_store(&mcast_stamp_quiet, 1);
+     prev_ret = ret;
+     prev_errno = errno;
+     /* Publish the result through the out-of-band channel: printing it here
+@@ -826,8 +828,12 @@ void do_multicast_fake_lock_route(void) {
+         }
+         for (long spin = 0; spin < MCAST_RESTAMP_SPIN; spin++)
+           __asm__ volatile("yield" ::: "memory");
++        /* Publish "a write is in flight" so the consumer can hold its fire
++         * until the copy is done (patch 0019). */
++        atomic_store(&mcast_stamp_quiet, 0);
+         (void)setsockopt(fd, IPPROTO_IP, MCAST_BLOCK_SOURCE, stamp,
+                          (socklen_t)sizeof(stamp));
++        atomic_store(&mcast_stamp_quiet, 1);
+       }
+       if (!committed) atomic_store(&punch_consume_go, 0);
+       mcast_restamps += round;

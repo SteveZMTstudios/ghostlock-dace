@@ -1,0 +1,14 @@
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -914,6 +914,11 @@
+      * child_task + TASK_REAL_CRED_OFF -- i.e. the child's real_cred pointer was
+      * zeroed, which is why W3's verification then failed and the retry panicked
+      * at rt_mutex_adjust_prio_chain+0xfa8. */
++    /* 0022: why is the second shot skipped?  u16 ran W2 six times with 13
++     * routes all won, yet the log had no "second write target=" line at all,
++     * and the child never changed uid.  Print the three conditions. */
++    pr_info("W2 second: sec=[%s] routed=%d scope=%d target=0x%016zx\n",
++            sec ? sec : "(null)", routed, g_w2_second_scope, (size_t)target);
+     if (sec && *sec && routed && g_w2_second_scope) {
+       uintptr_t t2 = 0;
+       if (strcmp(sec, "cred") == 0 && g_child_task)

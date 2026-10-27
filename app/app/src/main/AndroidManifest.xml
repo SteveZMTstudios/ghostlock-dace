@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- REQUIRED by the exploit, not by any networking: the multicast route
+         calls socket(AF_INET, SOCK_DGRAM, 0) to reach
+         setsockopt(IPPROTO_IP, MCAST_BLOCK_SOURCE). Without INTERNET the app
+         domain gets EPERM and the whole route silently never starts. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Start the jailbreak on the first boot after the user armed it. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Best-effort: show the log on the still-locked screen at BFU. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Haptic status cues: the operator must NOT touch the watch while the
+         exploit runs, so the run announces its own start/outcome (see Cues.kt).
+         Normal-level permission, granted at install; no runtime prompt. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Not a normal permission: it is signature|privileged, so it only works
+         once granted over adb on a release build (debug builds accept
+         `pm grant`). With it the app can switch off Android 12's phantom
+         process limiter itself; see PhantomProcs, and the measurement in
+         round103 where the exploit was killed 212 times by that limiter. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+
+    <!-- Shizuku: lets a Shizuku UserService (uid 2000, SHELL domain) run the
+         payload.  In that domain Seccomp=0, so W3 disappears.  Requires the
+         Shizuku manager app to be running; see work/PLAN-shizuku-rewrite. -->
+    <uses-permission android:name="moe.shizuku.privileged.api.permission.API_V23" />
+
+    <!-- Not required: the PoC needs no permissions. Declared only so the
+         launcher shows the app on Wear OS as well as on phones. -->
+    <uses-feature
+        android:name="android.hardware.type.watch"
+        android:required="false" />
+
+    <!-- Package visibility (API 30+): MagiskBundles asks whether a Magisk
+         manager is installed, because the intended runtime source is the APK
+         the USER installed. We only read it, never modify it. Without these the
+         query silently returns "not installed" and we would fall back to a
+         bundled runtime for no reason. -->
+    <queries>
+        <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="com.topjohnwu.magisk" />
+        <package android:name="com.topjohnwu.magisk.debug" />
+        <package android:name="io.github.vvb2060.magisk" />
+        <package android:name="io.github.vvb2060.magisk.lite" />
+        <package android:name="io.github.huskydg.magisk" />
+    </queries>
+
+    <!-- directBootAware on the application: the jailbreak has to happen at BFU,
+         so the receiver, the service and the activity must all be reachable
+         before the user unlocks. Anything that reads credential-encrypted
+         storage still will not work there, hence Jailbreak's device-protected
+         preferences and MagiskBundles' device-protected files dir. -->
+    <application
+        android:allowBackup="false"
+        android:directBootAware="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.GhostLock"
+        android:zygotePreloadName="io.github.ghostlock.dace.AppZygote">
+
+        <!-- Shizuku plumbing (mirrors upstream's declaration).  The provider
+             publishes the binder that lets the app talk to the Shizuku server;
+             the UserService below is instantiated INSIDE the Shizuku process,
+             so runJailbreak() executes as uid 2000 (shell). -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Shizuku's UserService is NOT an android.app.Service: it is a Binder
+             implementation that Shizuku's provider instantiates with app_process
+             inside the shell process, which is why it has no no-arg constructor
+             and does not extend Service.  The <service> entry exists only so the
+             class name is resolvable to the manager; lint's Instantiatable check
+             cannot know that, hence the suppression. -->
+        <service
+            android:name=".shizuku.ShizukuUserService"
+            android:exported="false"
+            android:directBootAware="true"
+            tools:ignore="Instantiatable" />
+
+        <!-- Armed at boot: this is the "reboot to jailbreak" trigger. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:directBootAware="true"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Forked from our app zygote as an isolated process. libmagica's
+             capset() hook (installed in AppZygote.doPreload) prevents the
+             capability drop that normally happens on this fork, which is what
+             lets MagicaRoot.root() reach uid 0 entirely in memory. -->
+        <!-- isolatedProcess stays: it is the ONLY configuration that keeps the
+             capabilities.  Measured: with it, CapEff=0x1c0 (SETUID|SETGID|
+             SETPCAP) but Seccomp_filters=3 and setresuid() traps SIGSYS;
+             without it the process is forked from the real zygote instead of
+             the app zygote (Seccomp_filters=1, setresuid() reachable) but
+             CapEff=0, because capset() was never hooked at fork time.
+             Magica's root() now walks a uid-syscall ladder to get past the
+             filter instead. -->
+        <service
+            android:name=".RootService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:useAppZygote="true" />
+
+        <!-- Keeps the process out of lmkd's crosshairs: the heap spray holds
+             ~1000 order-2 blocks and a background app gets SIGKILLed mid-run.
+             This is also the component that does the jailbreak headlessly. -->
+        <service
+            android:name=".ExploitService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="kernel-exploit-and-root-runtime-deployment" />
+        </service>
+
+        <activity
+            android:name=".MainActivity"
+            android:directBootAware="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The screen the exploit runs IN, so its log is visible while it runs.
+             Before this, the on-watch flow was arm then reboot then a headless
+             service, and at BFU a background activity start is refused, so the
+             display showed nothing for the whole run.  Same BFU visibility
+             attributes as MainActivity; excluded from recents so it cannot be
+             swiped away mid-run; its own task affinity so it does not replace
+             the launcher task. -->
+        <activity
+            android:name=".RunActivity"
+            android:directBootAware="true"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
+    </application>
+
+</manifest>

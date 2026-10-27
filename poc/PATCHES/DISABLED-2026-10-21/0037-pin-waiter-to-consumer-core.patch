@@ -1,0 +1,81 @@
+--- a/src/core/common.h
++++ b/src/core/common.h
+@@ -61,6 +61,10 @@
+ #define MM_PARTIALS 16
+ extern int g_core_main;
+ extern int g_core_consumer;
++/* 0037: the core the consumer thread actually pinned itself to, published
++ * so the waiter can pin to the SAME core.  See the waiter_thread() comment
++ * in main.c for why the two must share one core. */
++extern int g_core_stamp;
+ /* Reclaim diagnostics: sample /proc/slabinfo and log every reclaim send.
+  * GHOSTLOCK_DIAG=1, or implicit in --spray-only. Pure observation, no
+  * kernel writes, so it is safe to enable around a live spray. */
+--- a/src/core/main.c
++++ b/src/core/main.c
+@@ -285,9 +285,40 @@
+   sigemptyset(&set);
+   sigaddset(&set, SIGUSR1);
+   pthread_sigmask(SIG_UNBLOCK, &set, NULL);
++  /* 0037: pin the WAITER to the consumer's core.
++   *
++   * The forged rt_mutex_waiter lives in the WAITER's own kernel stack: it is
++   * left there when the main thread's FUTEX_CMP_REQUEUE_PI deadlocks and rolls
++   * back (-EDEADLK), and the setsockopt stamp is written into that frame.
++   * rt_mutex_adjust_prio_chain then reads the waiter TWICE:
++   *     +0x0fc  ldr  x8,  [x28, #0x38]   ; waiter->lock, compared with x25
++   *     +0x0a4  msr  DAIFSet, #0x3      ; IRQs off from here
++   *     ...0xa4 bytes of pure priority comparisons, no store to [x28+0x38]...
++   *     +0x1a0  ldr  x27, [x28, #0x38]   ; waiter->lock again
++   *     +0x1b0  ldar w8, [x27]          ; faults when the second read is 0
++   * Between the two reads nothing in that straight-line block writes the field,
++   * so the 0 in u36 was put there by ANOTHER CPU running another path over the
++   * waiter's stack.  Running the waiter on the consumer's own core is what makes
++   * that impossible: the walk is triggered by the consumer's sched_setattr, so on
++   * a shared core the tick that preempts the waiter lands inside this window.
++   *
++   * MEASURED, same device, only this pin differing:
++   *     gl259 (u35) 11 walks, stamp cpu = 3,3,2,0,0,1,3,3,1,1,0; consumer = 0
++   *       -> the 8 walks off cpu 0 all reported `mcast route won`
++   *       -> walk 11 ran on cpu 0 WITH the consumer and is the one that died
++   *     gl261 (u36)  1 walk,  stamp cpu = 0; consumer = 0 -> walk#1 died
++   * consumer_thread() has always pinned itself; the waiter never has, so it
++   * drifted over all four cores.  g_core_stamp carries the consumer's real core
++   * across, because pin_to_core_other() may pick a different one per attempt. */
++  for (int i = 0; i < 200 && g_core_stamp < 0; i++) usleep(5000);
++  if (g_core_stamp >= 0)
++    pin_to_core(g_core_stamp);
++  else
++    pr_warning("waiter: consumer never published a core; staying unpinned\n");
+   int tid = (int)syscall(SYS_gettid);
+   atomic_store(&waiter_tid, tid);
+-  pr_info("waiter thread tid=%d cpu=%d\n", tid, sched_getcpu());
++  pr_info("waiter thread tid=%d cpu=%d (pinned=%d)\n", tid, sched_getcpu(),
++          g_core_stamp);
+   log_sync();
+   if (futex_op(&f_pi_chain, FUTEX_LOCK_PI, 0, NULL, NULL, 0) != 0)
+     pr_warning("waiter lock chain errno=%d\n", errno);
+@@ -347,8 +378,12 @@
+    * back onto main's core (which would recreate the same-core starvation that
+    * left consumer_calls at 0). */
+   int pinned = pin_to_core_other(g_core_main);
+-  pr_info("consumer thread tid=%d cpu=%d (target=%d)\n",
+-          (int)syscall(SYS_gettid), sched_getcpu(), pinned);
++  /* 0037: publish the core we actually got (pin_to_core_other may fall back or
++   * heal on a later park), so the waiter pins to THIS one and not to a number
++   * from the recipe. */
++  g_core_stamp = sched_getcpu();
++  pr_info("consumer thread tid=%d cpu=%d (target=%d, stamp_core=%d)\n",
++          (int)syscall(SYS_gettid), sched_getcpu(), pinned, g_core_stamp);
+   log_sync();
+   int seen = 0;
+   while (!atomic_load(&punch_consume_stop)) {
+@@ -1101,6 +1136,8 @@
+ 
+ int g_core_main = 0;
+ int g_core_consumer = 1;
++/* 0037: published by consumer_thread once it knows its own core. */
++int g_core_stamp = -1;
+ 
+ /* Busy-spin used only to bring parked wearable cores back into the active
+  * mask; see ensure_active_cpus(). */

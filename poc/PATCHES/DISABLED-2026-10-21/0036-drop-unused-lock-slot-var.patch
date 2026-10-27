@@ -1,0 +1,10 @@
+--- a/src/core/util.c
++++ b/src/core/util.c
+@@ -1929,7 +1929,6 @@
+        * to "one walk is destructive" is TWO SLOTS IN THE SAME PAGE (LOCK_OFF /
+        * LOCK2_OFF), not two external mm_structs.  slot 1 keeps the distinct
+        * address it needs while staying inside the block we own. */
+-      uintptr_t S_LOCK_SLOT = fake_lock;
+       uintptr_t S_LOCKP = slot ? (payload_base + S_LOCK) : fake_lock;
+       uintptr_t S_TASKP = slot ? (fake_task2 ? fake_task2 : waiter_task2)
+                                : fake_task;

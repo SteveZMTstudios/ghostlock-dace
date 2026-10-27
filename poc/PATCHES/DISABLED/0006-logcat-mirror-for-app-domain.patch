@@ -1,0 +1,70 @@
+--- a/src/core/util.c
++++ b/src/core/util.c
+@@ -289,10 +289,64 @@
+   close(fd);
+ }
+ 
++/* ---- 0006 (shot a3): the APP DOMAIN has no /data/local/tmp.
++ *
++ * Measured 2026-10-20, shot a3 (gl234, ROUTE=app, uid 10087): the payload ran
++ * and PANICKED the kernel --
++ *     pc : rt_mutex_adjust_prio_chain+0x1b0   Comm: libghostlock64   Tainted: G W
++ * -- yet hot.sh collected ZERO payload lines, because the app's uid cannot open
++ * anything under /data/local/tmp (EACCES) and every pr_*() funnels through
++ * gl_log_write() here, which returns silently on a failed open().  The run was
++ * therefore unobservable, not unsuccessful.
++ *
++ * Fix: also emit every line to logd over /dev/socket/logdw, which is reachable
++ * from the app domain (ExploitService's own logcat output proves it).  logd is in
++ * RAM, so this does NOT survive the panic -- that is what the file channel is
++ * for -- but it is what makes the pre-panic window visible for the app domain,
++ * and it is the ONLY channel the app domain has.
++ *
++ * Deliberately NOT dlopen'ing liblog: the payload is a static binary, so the
++ * syscalls are issued directly.  Format is logd's binary logger protocol
++ * (priority, tag, then a NUL-terminated message); a malformed frame is simply
++ * dropped by logd, so a bad write cannot affect the exploit. */
++static void gl_logcat(const char *line) {
++  static int fd = -2;                 /* -2 = untried, -1 = unavailable */
++  if (fd == -2) {
++    fd = open("/dev/socket/logdw", O_WRONLY | O_CLOEXEC | O_NONBLOCK);
++    if (fd < 0) fd = -1;
++  }
++  if (fd < 0) return;
++  /* logd wire format: [uint16 len][uint8 prio][uint16 tid][char tag[]\0][char msg[]\0]
++   * Built by hand so the static binary needs no liblog. */
++  static const char kTag[] = "GL";
++  const size_t tl = sizeof kTag - 1;      /* tag length, no NUL */
++  size_t ll = strlen(line);
++  if (ll > 500) ll = 500;                 /* keep the frame inside one page */
++  /* [u16 total][u8 prio][u16 tid][tag NUL][msg NUL] */
++  const size_t total = 1 + 2 + 1 + 2 + tl + 1 + ll + 1;
++  char f[640];
++  if (total > sizeof f) return;
++  f[0] = (char)(total & 0xff);
++  f[1] = (char)((total >> 8) & 0xff);
++  f[2] = 4;                               /* ANDROID_LOG_INFO */
++  const unsigned pid = (unsigned)getpid();
++  f[3] = (char)(pid & 0xff);
++  f[4] = (char)((pid >> 8) & 0xff);
++  memcpy(f + 5, kTag, tl);
++  f[5 + tl] = 0;
++  memcpy(f + 6 + tl, line, ll);
++  f[6 + tl + ll] = 0;
++  ssize_t w = write(fd, f, total);
++  (void)w;
++}
++
+ void gl_log_mirror(const char *line) {
+-  if (!line || !g_log_path[0]) return;
+-  gl_log_write(line, strlen(line));
+-  gl_log_write("\n", 1);
++  if (!line) return;
++  if (g_log_path[0]) {
++    gl_log_write(line, strlen(line));
++    gl_log_write("\n", 1);
++  }
++  gl_logcat(line);                    /* 0006: always try logd */
+ }
+ 
+ void gl_crit(const char *fmt, ...) {
