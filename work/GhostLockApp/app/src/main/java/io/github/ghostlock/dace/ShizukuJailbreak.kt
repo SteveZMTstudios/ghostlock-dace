@@ -412,12 +412,21 @@ object ShizukuJailbreak {
                 stage("failed", "exit=$rc")
             }
             if (window && Jailbreak.softRebootAfterRun(ctx)) {
-                // The framework comes back up with the kernel root still live.
-                // Done AFTER the terminal token, so the reboot cannot race the
-                // status write -- and AFTER the handoff join above, so it cannot
-                // cut the last mile off.
-                emit("<s> soft reboot requested by the setting (kernel root kept)")
-                JailbreakActions.softReboot(ctx)
+                // DELIBERATELY NOT REBOOTING ON THE SHELL ROUTE (2026-10-27).
+                //
+                // `ctl.restart zygote` exists for the APP-DOMAIN route: zygote
+                // samples gIsSecurityEnforced once at startup and installs the
+                // seccomp filter from it, so a restart under permissive is how
+                // that route gets Seccomp:0 for later processes.  This route is
+                // already Seccomp:0 (it runs as the shell), so there is nothing
+                // to escape.
+                //
+                // Measured cost of keeping it: m1 (16:43) reported this line and
+                // the device did a FULL reboot -- boot_id changed and the root
+                // session was gone, i.e. every success destroyed its own
+                // evidence.  A reboot is part of the PRE-test setup (hot.sh cold
+                // boots before each shot); it must not run after a win.
+                emit("<s> soft reboot SKIPPED on the shell route (already Seccomp:0; would kill the session)")
             }
             emit("<b> finished rc=$rc")
             return rc
