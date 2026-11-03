@@ -106,6 +106,23 @@ object Jailbreak {
         sp(ctx).edit().putBoolean(KEY_SOFT_REBOOT, v).apply()
 
     /**
+     * "Keep the ADB port open" -- the port written into `persist.adb.tcp.port`.
+     *
+     * WHY IT SITS NEXT TO THE SOFT REBOOT: `ctl.restart zygote` kills the
+     * Shizuku server (a uid-2000 process) but leaves the kernel and adbd alone.
+     * With adbd listening on TCP, the next run can start the server itself
+     * through that port (see [AdbTcp]) instead of asking for a PC.
+     *
+     * 0 means "not configured" -- the switch is off and nothing is written.
+     * [ADB_TCP_PORT_DEFAULT] is what a first tap applies.
+     */
+    const val KEY_ADB_TCP_PORT = "adb_tcp_port"
+    const val ADB_TCP_PORT_DEFAULT = 7272
+
+    fun adbTcpPort(ctx: Context) = sp(ctx).getInt(KEY_ADB_TCP_PORT, 0)
+    fun setAdbTcpPort(ctx: Context, v: Int) = sp(ctx).edit().putInt(KEY_ADB_TCP_PORT, v).apply()
+
+    /**
      * How many EXTRA boots may be spent retrying after a boot whose run never
      * reached a terminal stage (i.e. the kernel panicked mid-exploit).
      *

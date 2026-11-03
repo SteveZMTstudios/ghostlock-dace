@@ -133,8 +133,37 @@ object JailbreakState {
     private var job: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** Idempotent: call from Activity.onStart(), [stop] from onStop(). */
-    fun start(ctx: Context) {
+    /**
+     * WHO is currently watching, by name.
+     *
+     * WHY A SET AND NOT A BOOLEAN (root cause of "the log screen never
+     * updates", 2026-11-03): this object is a process-wide singleton, and BOTH
+     * activities called start()/stop() unconditionally.  Navigating from
+     * MainActivity into RunActivity runs in this order -- RunActivity.onStart
+     * (sees an existing job, returns immediately) and only THEN
+     * MainActivity.onStop (cancels the job).  The poller was therefore dead
+     * from the first frame of the log screen, and the screen rendered the one
+     * snapshot it had: `stage=starting`, `result=route=shizuku dry=false` --
+     * literally "only the launch parameters", with an empty log below.
+     *
+     * A refcount keyed by owner is the smallest correct fix: the last one out
+     * cancels, and a repeated onStart for the same owner cannot leak a count.
+     */
+    private val owners: MutableSet<String> =
+        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
+    /**
+     * Polls actually executed since the process started.  Exposed so a
+     * diagnostic can prove the loop is alive instead of inferring it from a
+     * screen that might just be idle.
+     */
+    @Volatile
+    var ticks: Long = 0L
+        private set
+
+    /** Idempotent per owner: call from Activity.onStart(), [stop] from onStop(). */
+    fun start(owner: String, ctx: Context) {
+        owners.add(owner)
         if (job != null) return
         val app = ctx.applicationContext
         job = scope.launch {
@@ -171,12 +200,16 @@ object JailbreakState {
                     }
                 }.onFailure { Log.w(TAG, "poll: read() failed (still polling): $it") }
                 tick++
+                ticks++
                 delay(POLL_MS)
             }
         }
     }
 
-    fun stop() {
+    fun stop(owner: String) {
+        owners.remove(owner)
+        // Somebody else is still looking at the state: keep polling.
+        if (owners.isNotEmpty()) return
         job?.cancel()
         job = null
     }
@@ -230,15 +263,23 @@ object JailbreakState {
         // one.  Both are terminal successes and must be treated identically --
         // they were not, which is why each screen only ever believed one route.
         val terminal = stage in TERMINAL_TOKENS
+        // "Fresh" is a 5 s mtime window, and it is only ONE of two liveness
+        // signals.  The payload goes quiet for tens of seconds on purpose
+        // ([settle] waits ~65 s), and on the mtime alone the screen declared the
+        // run idle and stopped the blinking dots -- which is exactly the shape of
+        // a real freeze, so the ONE signal the operator relies on became a lie.
+        // A live runner job is authoritative: it exists for the whole run and
+        // dies with the process.
         val fresh = logFile != null && logFile.exists() &&
             System.currentTimeMillis() - logFile.lastModified() < 5000
+        val liveRun = ShizukuJailbreak.isBusy() || fresh
 
         val root = RootProbe.probe(ctx, live)
         val sel = Selinux.read()
 
         return JailbreakUiState(
             armed = Jailbreak.armed(ctx),
-            running = !terminal && fresh,
+            running = !terminal && liveRun,
             dryRun = Jailbreak.dryRun(ctx),
             protectBoot = Jailbreak.protectBoot(ctx),
             selinuxRestore = Jailbreak.selinuxRestore(ctx),

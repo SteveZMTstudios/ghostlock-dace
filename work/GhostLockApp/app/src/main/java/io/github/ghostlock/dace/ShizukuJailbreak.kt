@@ -203,6 +203,7 @@ object ShizukuJailbreak {
             // shell) -- but adb shell and the manager's ADB page can, with no
             // token, no broadcast and no exported activity involved.
             var reportedDown = false
+            var triedAutoStart = false
             var waitedMs = 0L
             while (true) {
                 val st = status()
@@ -215,6 +216,30 @@ object ShizukuJailbreak {
                             "adb shell <apk>/lib/arm/libshizuku.so（或在 Shizuku 应用里点“通过 ADB 启动”）。" +
                             " 服务端不在时无法用 shell 域跑载荷。"
                     )
+                    // BEFORE asking for a PC, use a shell door that may already
+                    // be open.  A soft reboot kills the Shizuku server but not
+                    // adbd: if a TCP port is listening AND our key is already
+                    // accepted, we can start the server ourselves and carry on.
+                    // `su 2000` is the same move without any port (Magisk's su
+                    // can drop to an arbitrary uid; the starter must not be root).
+                    //
+                    // No dialog is raised here on the UNAUTHORIZED path: only an
+                    // explicit user action may do that (see AdbTcp.authorize).
+                    if (!triedAutoStart) {
+                        triedAutoStart = true
+                        val ports = runCatching { AdbTcp.probe(ctx) }.getOrDefault(emptyList())
+                        if (ports.isNotEmpty()) {
+                            emit("<s> adb 端口扫描: " + ports.joinToString(", ") { "${it.port}=${it.state}" })
+                        } else {
+                            emit("<s> adb 端口扫描: 没有监听中的端口")
+                        }
+                        val via = runCatching { AdbTcp.startShizukuServer(ctx) }.getOrNull()
+                        if (via != null) {
+                            emit("<s> 已通过 $via 启动 Shizuku server，等它出现")
+                        } else {
+                            emit("<s> 无法自动启动 Shizuku server（无已授权的 adb 端口，且 su 不可用）")
+                        }
+                    }
                 }
                 if (st == ShizukuStatus.PERMISSION_REQUIRED) {
                     emit("<s> Shizuku binder is up but the permission is not granted -- requesting")

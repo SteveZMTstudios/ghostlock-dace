@@ -142,11 +142,11 @@ class RunActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        JailbreakState.start(this)
+        JailbreakState.start("run", this)
     }
 
     override fun onStop() {
-        JailbreakState.stop()
+        JailbreakState.stop("run")
         super.onStop()
     }
 }
@@ -285,6 +285,12 @@ fun WearRunContent(
                         val statusSummary = buildString {
                             append(if (uiState.running) "运行中" else "空闲")
                             append(" | ").append(uiState.stage.ifEmpty { "-" })
+                            // A LINE COUNT, not decoration: it is the cheapest
+                            // in-screen proof that the pane is being fed.  A
+                            // number that stops climbing means the poller died
+                            // (the 2026-11-03 singleton bug) or the payload went
+                            // quiet -- and either way it is visible without adb.
+                            if (uiState.logLines > 0) append(" · ").append(uiState.logLines).append("行")
                             append(" | ").append(enforceStr)
                             if (uiState.dryRun) append(" [试跑]")
                         }
@@ -293,6 +299,7 @@ fun WearRunContent(
                             text = statusSummary,
                             fontSize = 9.5.sp,
                             color = if (uiState.running) Color(0xFFFFB74D) else Color.LightGray,
+                            maxLines = 1,
                             modifier = Modifier.padding(top = 1.dp)
                         )
 
@@ -335,6 +342,23 @@ fun WearRunContent(
                                 true
                             }
                     ) {
+                        // An empty pane must SAY it is empty.  A blank black
+                        // rectangle is indistinguishable from a dead poller --
+                        // which is precisely how the 2026-11-03 bug presented.
+                        if (uiState.logTail.isEmpty()) {
+                            item {
+                                Text(
+                                    text = if (uiState.running)
+                                        "等待日志…（轮询已启动，stage=${uiState.stage.ifEmpty { "-" }}）"
+                                    else
+                                        "暂无日志。从主界面点“开始越狱”后，这里会逐行刷新。",
+                                    fontSize = 9.sp,
+                                    color = Color(0xFF78909C),
+                                    lineHeight = 12.sp,
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                )
+                            }
+                        }
                         items(uiState.logTail) { line ->
                             Text(
                                 text = parseLogLineToAnnotatedString(line),

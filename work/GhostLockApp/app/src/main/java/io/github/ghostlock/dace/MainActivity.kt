@@ -4,9 +4,12 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,9 +18,13 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,13 +33,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +91,18 @@ class MainActivity : ComponentActivity() {
     private var wakeScreen by mutableStateOf(true)
     /** See Jailbreak.KEY_SOFT_REBOOT: soft-reboot after a successful run. */
     private var softRebootAfter by mutableStateOf(false)
+    /** Port we last asked adbd to keep open (0 = switch off). */
+    private var adbPort by mutableStateOf(0)
+    /** What `persist.adb.tcp.port` actually says right now, or null. */
+    private var adbPortLive by mutableStateOf<String?>(null)
+    /**
+     * Rendered label, computed in [refresh] rather than in the composable:
+     * reading a system property on every recomposition would be a JNI call per
+     * frame, and this string changes at most once per visit.
+     */
+    private var adbPortText by mutableStateOf("保持 ADB 端口: 关（点按开 7272）")
+    /** Open the port editor dialog. */
+    private var adbPortDialog by mutableStateOf(false)
     /** Cached so the StatusChip does not call into Shizuku on every recomposition. */
     private var shizukuLabel by mutableStateOf("Shizuku: ?")
 
@@ -116,7 +139,13 @@ class MainActivity : ComponentActivity() {
                         openRunActivity()
                     } else {
                         log("route=shizuku blocked: status=$st")
-                        shizukuGate = st
+                        // DO NOT go straight to the "go start Shizuku" dialog.
+                        // After a soft reboot the server is gone, but a shell
+                        // door may already be open: an authorized adb TCP port
+                        // (the "keep ADB port" switch) or `su 2000`.  Try those
+                        // first -- that is the whole point of AdbTcp -- and only
+                        // fall back to the dialog when neither exists.
+                        attemptServerRecovery(st) { s -> shizukuGate = s }
                     }
                 },
                 onArmAndReboot = { armAndReboot() },
@@ -167,6 +196,12 @@ class MainActivity : ComponentActivity() {
                     Jailbreak.setSoftRebootAfterRun(this, softRebootAfter)
                     log("soft reboot after run -> $softRebootAfter")
                 },
+                // Tap = apply (7272 on first use), long press = editor.
+                onSetAdbPort = {
+                    applyAdbPort(if (adbPort > 0) adbPort else Jailbreak.ADB_TCP_PORT_DEFAULT)
+                },
+                onEditAdbPort = { adbPortDialog = true },
+                adbPortLabel = adbPortText,
                 onToggleAutoRetry = {
                     val on = Jailbreak.retryBudget(this) > 0
                     Jailbreak.setRetryBudget(this, if (on) 0 else RETRY_BUDGET_DEFAULT)
@@ -201,6 +236,25 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
+            if (adbPortDialog) {
+                AdbPortDialog(
+                    initial = if (adbPort > 0) adbPort else Jailbreak.ADB_TCP_PORT_DEFAULT,
+                    live = adbPortLive,
+                    onDismiss = { adbPortDialog = false },
+                    onApply = { p ->
+                        adbPortDialog = false
+                        applyAdbPort(p)
+                    },
+                    onUnset = {
+                        adbPortDialog = false
+                        applyAdbPort(0)
+                    },
+                    onAuthorize = { p ->
+                        adbPortDialog = false
+                        authorizeAdb(p)
+                    },
+                )
+            }
         }
 
         handleIntentExtras(intent?.extras)
@@ -213,12 +267,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        JailbreakState.start(this)
+        JailbreakState.start("main", this)
         refresh()
     }
 
     override fun onStop() {
-        JailbreakState.stop()
+        JailbreakState.stop("main")
         super.onStop()
     }
 
@@ -362,6 +416,12 @@ class MainActivity : ComponentActivity() {
         stage = st["stage"] ?: Jailbreak.stage(this)
         result = st["result"] ?: Jailbreak.result(this)
         softRebootAfter = Jailbreak.softRebootAfterRun(this)
+        adbPort = Jailbreak.adbTcpPort(this)
+        // The PREF is what we asked for; the PROPERTY is what is true.  A
+        // reboot, a manual `setprop`, or a failed apply all show up here and
+        // nowhere else -- so never render the pref alone.
+        adbPortLive = AdbTcp.prop("persist.adb.tcp.port")
+        adbPortText = formatAdbPort(adbPort, adbPortLive)
         // Cheap (file-only) probe, safe on the main thread.  The screen renders
         // the richer state from JailbreakState, which polls the same ladder --
         // including the LIVE rung -- in the background.
@@ -439,6 +499,135 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    /**
+     * Bring the Shizuku server back WITHOUT a PC, then continue the run.
+     *
+     * This is the "扫一遍是否有已知 adb 端口，如有则直接使用" path, and it is the
+     * only thing that makes a one-tap run survive a soft reboot: `ctl.restart
+     * zygote` kills the uid-2000 server, and until now the button could only
+     * hand the user a dialog telling them to go find adb.
+     *
+     * The transports, in the order [AdbTcp.startShizukuServer] tries them: an
+     * ALREADY-AUTHORIZED adb TCP port, then `su 2000` (Magisk's su can drop to
+     * an arbitrary uid; the starter must not run as root).  Neither opens a
+     * dialog: the "Allow USB debugging?" prompt is only ever raised from the
+     * explicit 授权本机 action in the port editor, because it needs the user
+     * looking at the watch.
+     *
+     * Gives up into [onGiveUp] with the status as it stands, so the caller can
+     * show the right dialog (not installed / needs permission / still down).
+     */
+    private fun attemptServerRecovery(initial: ShizukuStatus, onGiveUp: (ShizukuStatus) -> Unit) {
+        // These two cannot be fixed by starting a server: nothing is installed,
+        // or a server IS running and only the permission is missing.
+        if (initial == ShizukuStatus.NOT_INSTALLED || initial == ShizukuStatus.PERMISSION_REQUIRED) {
+            onGiveUp(initial)
+            return
+        }
+        log("shizuku 未运行：先找已有的 shell 门（adb 端口 / su 2000）")
+        Notif.post(this, "正在尝试用已有 ADB 端口或 root 启动 Shizuku…", fullScreen = false)
+        Thread {
+            val via = runCatching { AdbTcp.startShizukuServer(this) }.getOrNull()
+            // The binder is pushed after the server comes up, so poll briefly.
+            var now = ShizukuJailbreak.status()
+            var waited = 0L
+            while (now != ShizukuStatus.READY && waited < 8_000L) {
+                Thread.sleep(500); waited += 500
+                now = ShizukuJailbreak.status()
+            }
+            runOnUiThread {
+                log("server recovery: via=${via ?: "-"} status=$now waited=${waited}ms")
+                if (now == ShizukuStatus.READY) {
+                    Notif.post(this, "Shizuku 已就绪（via ${via ?: "?"}），继续越狱", fullScreen = false)
+                    runViaShizuku(dryRun)
+                    openRunActivity()
+                } else {
+                    Notif.post(
+                        this,
+                        "无法自动启动 Shizuku（${via ?: "无可用的 adb 端口 / su"}）",
+                        fullScreen = false,
+                    )
+                    onGiveUp(now)
+                }
+            }
+        }.start()
+    }
+
+    /**
+     * Apply the "keep the ADB port open" switch.
+     *
+     * WHAT IT DOES (and why all three setprops): `persist.adb.tcp.port` is the
+     * one that survives a reboot, `service.adb.tcp.port` is the one the running
+     * adbd reads, and `ctl.restart adbd` is what makes it take effect NOW
+     * instead of at the next boot.  The restart drops the current adb
+     * connection for a second or two -- inherent, and the price of the switch
+     * being useful at all.
+     *
+     * WHY IT BELONGS UNDER THE SOFT REBOOT: `ctl.restart zygote` kills the
+     * Shizuku server (uid 2000) but not adbd.  With this port open, the next run
+     * can start that server itself over TCP (see [AdbTcp]) without a PC.
+     */
+    private fun applyAdbPort(port: Int) {
+        val p = if (port in 1..65535) port else 0
+        Jailbreak.setAdbTcpPort(this, p)
+        adbPort = p
+        log("adb tcp port -> ${if (p > 0) p else "unset"}")
+        Notif.post(
+            this,
+            if (p > 0) "正在打开 ADB 端口 $p（adbd 会重启一次）" else "正在关闭 ADB 端口",
+            fullScreen = false,
+        )
+        Thread {
+            val out = AdbTcp.setPort(this, if (p > 0) p else null)
+            val live = AdbTcp.prop("persist.adb.tcp.port")
+            // Re-probe: a fresh port only becomes usable after adbd is back up.
+            val scanned = runCatching { AdbTcp.probe(this, force = true) }.getOrDefault(emptyList())
+            runOnUiThread {
+                adbPortLive = live
+                adbPortText = formatAdbPort(adbPort, live)
+                val tail = out?.trim()?.lines()?.lastOrNull { it.isNotBlank() }?.take(60)
+                val scan = if (scanned.isEmpty()) "无监听端口"
+                else scanned.joinToString(", ") { "${it.port}=${it.state}" }
+                log("adb port apply: live=${live ?: "(unset)"} out=${tail ?: "-"} scan=$scan")
+                Notif.post(
+                    this,
+                    if (p > 0) "ADB 端口 $p：${live ?: "未生效"}  ($scan)"
+                    else "ADB 端口已关闭",
+                    fullScreen = false,
+                )
+            }
+        }.start()
+    }
+
+    /** One line for the switch, honest about what is actually configured. */
+    private fun formatAdbPort(port: Int, live: String?): String = when {
+        live != null -> "ADB 端口: $live（保持打开）"
+        port > 0 -> "ADB 端口: $port（未生效）"
+        else -> "保持 ADB 端口: 关（点按开 7272）"
+    }
+
+    /**
+     * Ask adbd to accept THIS app's key, which raises the watch's own
+     * "Allow USB debugging?" dialog.  Only reachable from an explicit tap --
+     * [AdbTcp.probe] never offers a key on its own.
+     */
+    private fun authorizeAdb(port: Int) {
+        log("adb authorize :$port -- watch for the on-screen prompt")
+        Notif.post(this, "请在手表上允许 USB 调试（端口 $port）", fullScreen = true)
+        Thread {
+            val ok = AdbTcp.authorize(this, port)
+            runOnUiThread {
+                log("adb authorize :$port -> $ok")
+                Notif.post(
+                    this,
+                    if (ok) "ADB 端口 $port 已授权，下次可以直接用它"
+                    else "ADB 授权未完成（超时或被拒绝）",
+                    fullScreen = false,
+                )
+            }
+        }.start()
+    }
+
     private fun runDryNow() {
         Jailbreak.setDryRun(this, true)
         dryRun = true
@@ -495,6 +684,20 @@ class MainActivity : ComponentActivity() {
         log("self-check: recipe keys=${recipe.size}")
         val su = ExploitService.suFile(this)
         log("self-check: su=${su.absolutePath} exists=${su.isFile}")
+        // The one number that separates "the screen is idle" from "the poller
+        // died": read it twice, seconds apart, over adb.
+        log("self-check: poll ticks=${JailbreakState.ticks}")
+        log(
+            "self-check: adb port pref=${Jailbreak.adbTcpPort(this)} " +
+                "prop=${AdbTcp.prop("persist.adb.tcp.port") ?: "(unset)"}"
+        )
+        // The scan costs a socket per candidate port, so it must not run here.
+        Thread {
+            val ports = runCatching { AdbTcp.probe(this, force = true) }.getOrDefault(emptyList())
+            val text = if (ports.isEmpty()) "no listening port"
+            else ports.joinToString(", ") { "${it.port}=${it.state}" }
+            runOnUiThread { log("self-check: adb scan=$text") }
+        }.start()
         log("self-check: ${PhantomProcs.describe(this)}")
     }
 
@@ -531,6 +734,9 @@ fun WearMainScreen(
     onSoftReboot: () -> Unit,
     onToggleSoftReboot: () -> Unit,
     onToggleAutoRetry: () -> Unit,
+    onSetAdbPort: () -> Unit,
+    onEditAdbPort: () -> Unit,
+    adbPortLabel: String,
     shizukuLabel: String,
     getBundleLabel: () -> String
 ) {
@@ -556,6 +762,9 @@ fun WearMainScreen(
         onSoftReboot = onSoftReboot,
         onToggleSoftReboot = onToggleSoftReboot,
         onToggleAutoRetry = onToggleAutoRetry,
+        onSetAdbPort = onSetAdbPort,
+        onEditAdbPort = onEditAdbPort,
+        adbPortLabel = adbPortLabel,
         shizukuLabel = shizukuLabel,
         getBundleLabel = getBundleLabel
     )
@@ -582,6 +791,9 @@ fun WearMainContent(
     onSoftReboot: () -> Unit,
     onToggleSoftReboot: () -> Unit,
     onToggleAutoRetry: () -> Unit,
+    onSetAdbPort: () -> Unit,
+    onEditAdbPort: () -> Unit,
+    adbPortLabel: String,
     shizukuLabel: String,
     getBundleLabel: () -> String
 ) {
@@ -830,6 +1042,28 @@ fun WearMainContent(
                     )
                 }
 
+                // KEEP THE ADB PORT OPEN.  Sits directly under the soft reboot
+                // because that is the pair that matters: `ctl.restart zygote`
+                // kills the Shizuku server but leaves adbd running, so a TCP
+                // port that is already open is the only way back in without a
+                // PC (see AdbTcp).  Tap = apply (7272 the first time), long
+                // press = edit / unset / authorise this app's key.
+                item(key = "adb_port_btn") {
+                    LongPressChip(
+                        onClick = onSetAdbPort,
+                        onLongClick = onEditAdbPort,
+                        label = adbPortLabel,
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_terminal),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = Color(0xFF80CBC4),
+                            )
+                        },
+                    )
+                }
+
                 item(key = "toggle_auto_retry") {
                     // The residual failure classes end in a kernel panic, which
                     // reboots before the run can report.  With a budget, the next
@@ -1008,6 +1242,9 @@ fun WearMainScreenPreview() {
         onSoftReboot = {},
         onToggleSoftReboot = {},
         onToggleAutoRetry = {},
+        onSetAdbPort = {},
+        onEditAdbPort = {},
+        adbPortLabel = "ADB 端口: 7272（保持打开）",
         shizukuLabel = "Shizuku: 就绪 (shell)",
         getBundleLabel = { "Magisk 30.7" }
     )
@@ -1112,6 +1349,131 @@ private fun ShizukuGateDialog(
                 Chip(
                     onClick = onDismiss,
                     label = { Text("取消", fontSize = 12.sp) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A chip-shaped row that ALSO has a long-press action.
+ *
+ * Wear's `Chip` has no onLongClick, and wrapping one in an outer gesture
+ * detector does not work: the inner `clickable` consumes the pointer, so the
+ * outer detector never sees the press.  Drawing the shape ourselves is the only
+ * reliable way to get both actions on one target -- and it is why this exists
+ * instead of a second "edit" button eating another row on a 466 px screen.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LongPressChip(
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    label: String,
+    icon: @Composable () -> Unit,
+    background: Color = Color(0xFF263238),
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            icon()
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(label, fontSize = 12.sp, color = Color.White, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * EDITOR for the "keep ADB port open" switch.
+ *
+ * Tap-to-set lives on the main list; this is the long-press path, and it
+ * carries the two actions that cannot be guessed: an arbitrary port and
+ * UNSET.  It also hosts the ONE control that may raise the system's
+ * "Allow USB debugging?" dialog -- authorising this app's key -- because that
+ * prompt needs the user looking at the screen and must never fire from a
+ * background probe.
+ */
+@Composable
+private fun AdbPortDialog(
+    initial: Int,
+    live: String?,
+    onDismiss: () -> Unit,
+    onApply: (Int) -> Unit,
+    onUnset: () -> Unit,
+    onAuthorize: (Int) -> Unit,
+) {
+    var text by remember { mutableStateOf(initial.toString()) }
+    val parsed = text.toIntOrNull()?.takeIf { it in 1..65535 }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .background(Color.Black)
+                .padding(10.dp)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("ADB TCP 端口", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(
+                "属性当前值: ${live ?: "未设置"}\n" +
+                    "写入 persist.adb.tcp.port；adbd 会重启一次（连接瞬断）。\n" +
+                    "「授权本机」会在手表上弹出「允许 USB 调试」——允许之后，本应用可以不经 Shizuku 直接用这个端口起 shell。",
+                fontSize = 9.5.sp,
+                color = Color(0xFFAAAAAA),
+                lineHeight = 12.sp,
+            )
+            BasicTextField(
+                value = text,
+                onValueChange = { s -> text = s.filter { it.isDigit() }.take(5) },
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 18.sp, color = Color.White),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                cursorBrush = SolidColor(Color(0xFF64B5F6)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF141414), RoundedCornerShape(6.dp))
+                    .padding(8.dp),
+            )
+            Chip(
+                onClick = { parsed?.let(onApply) },
+                label = {
+                    Text(
+                        if (parsed != null) "应用 $parsed（点按即开）" else "端口 1-65535",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                colors = ChipDefaults.chipColors(
+                    backgroundColor = if (parsed != null) Color(0xFF00796B) else Color(0xFF37474F)
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Chip(
+                    onClick = { parsed?.let(onAuthorize) },
+                    label = { Text("授权本机", fontSize = 11.sp) },
+                    modifier = Modifier.weight(1f),
+                )
+                Chip(
+                    onClick = onUnset,
+                    label = { Text("关闭", fontSize = 11.sp) },
+                    modifier = Modifier.weight(1f),
+                )
+                Chip(
+                    onClick = onDismiss,
+                    label = { Text("取消", fontSize = 11.sp) },
                     modifier = Modifier.weight(1f),
                 )
             }
