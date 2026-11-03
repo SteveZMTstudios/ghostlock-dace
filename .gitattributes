@@ -13,4 +13,7 @@
 # The payload provenance tree is byte-verified by SHA256SUMS.txt before every
 # build, so Git must never rewrite its line endings.  Without this, two files
 # with CRLF are normalised on checkout and `sha256sum -c` fails in a fresh clone.
-work/GL226-PROVENANCE/** -text
+work/GL226-PROVENANCE/** -text -filter -diff -merge
+# ^ -filter matters: the generic *.bin rule above routes the reference builds
+# through Git LFS, and their objects were never uploaded, so a clone would
+# fail its smudge step and abort the whole checkout.  Stored as plain blobs.
