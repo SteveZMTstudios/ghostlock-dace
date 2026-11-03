@@ -1,0 +1,307 @@
+[*] magisk-shim: called: argv=[--daemon] uid=0 home=/data/local/tmp magiskbin=/data/adb/magisk real=/data/adb/magisk/magisk
+[*] magisk-shim: assembling from the installed app com.topjohnwu.magisk via /data/local/tmp/magisk_from_app.sh
+[*] assemble from app: pkg=com.topjohnwu.magisk uid=0 root=1 dest=/data/adb/magisk
+[*] pm path failed; using on-disk apk /data/app/~~hrMaovlmbk5URM8Wn5cQuQ==/com.topjohnwu.magisk-U93VIve3Nc91ZRtw06G2Zw==/base.apk
+[*] apk=/data/app/~~hrMaovlmbk5URM8Wn5cQuQ==/com.topjohnwu.magisk-U93VIve3Nc91ZRtw06G2Zw==/base.apk (11613864 bytes)
+[*] apk version: 30.7 (30700)
+[*] abi=armeabi-v7a
+[*] installing into /data/adb/magisk
+[*] magisk -c = 30.7:MAGISK:R (30700)   (apk says 30.7 ... 30700)
+[*] env_check: missing=[] boot-only-missing=[] util_ver=MAGISK_VER='30.7' util_code=MAGISK_VER_CODE=30700
+[*] policy patch SKIPPED (pass --apply-policy)
+[*] daemon start SKIPPED (pass --daemon)
+[*] boot stages SKIPPED (pass --stages)
+[*] done
+[*] magisk-shim: freezing boot partitions (blockdev --setro)
+[*] magisk-shim:   RO: /dev/block/by-name/boot
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/boot
+[*] magisk-shim:   RO: /dev/block/by-name/init_boot
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/init_boot
+[*] magisk-shim:   RO: /dev/block/by-name/vbmeta
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/vbmeta
+[*] magisk-shim:   RO: /dev/block/by-name/vbmeta_system
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/vbmeta_system
+[*] magisk-shim:   RO: /dev/block/by-name/dtbo
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/dtbo
+[*] magisk-shim:   RO: /dev/block/by-name/recovery
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/recovery
+[*] magisk-shim: applying live sepolicy patch: magiskpolicy --magisk --live
+[*] magisk-shim: policy reloaded
+[*] magisk-shim: daemon bring-up via /data/local/tmp/magisk-enable.sh (verified recipe)
+[env] enforce=Permissive uid=0 attr=u:r:kernel:s0
+[env] ce=true user=
+[tmpfs] mount rc=0
+[layout] config: KEEPVERITY=true KEEPFORCEENCRYPT=true RECOVERYMODE=false VENDORBOOT=true 
+[preinit] mknod /debug_ramdisk/.magisk/device/preinit b 259:2 (partition=cache) rc=0
+[layout] tmpfs root: busybox init-ld magisk magiskinit magiskpolicy resetprop stub.apk su supolicy util_functions.sh 
+[layout] stub.apk staged: YES
+[layout] su inode: 12 (magisk) / 21 (su symlink -> same expected)
+[worker] mount rc=0
+[worker] magisk /debug_ramdisk/.magisk/worker tmpfs rw,seclabel,relatime,mode=755 0 0
+[pts] devpts rc=0
+[pts] devpts /debug_ramdisk/.magisk/pts devpts rw,seclabel,nosuid,noexec,relatime,mode=600,ptmxmode=000 0 0
+[stage --post-fs-data] rc=0 out=[]
+[magiskd] 21861 root         magiskd                     u:r:magisk:s0|
+[magiskd] -v=30.7:MAGISK:R
+[magiskd] stub.apk: CONSUMED_ok
+[stage --service] rc=0 out=[|]
+[stage --boot-complete] rc=0 out=[|]
+[su] policies: uid=10089|policy=1|until=0 uid=2000|policy=2|until=0 
+[su] manager uid=   legend Query=0 Deny=1 Allow=2 Restrict=3
+== verdict: magic mount inodes (must MATCH for is_client) ==
+   /debug_ramdisk/magisk        ino=12
+   /product/bin/magisk ino=12
+   /product/bin/su     ino=10
+[su root-caller] rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+== verdict: bare 'su' from PATH (the vendor stub used to win here) ==
+   su -c id -> rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+[done]
+[*] magisk-shim: /data/local/tmp/magisk-enable.sh rc=0
+[*] magisk-shim: called: argv=[--daemon] uid=0 home=/data/local/tmp magiskbin=/data/adb/magisk real=/data/adb/magisk/magisk
+[*] magisk-shim: assembling from the installed app com.topjohnwu.magisk via /data/local/tmp/magisk_from_app.sh
+[*] assemble from app: pkg=com.topjohnwu.magisk uid=0 root=1 dest=/data/adb/magisk
+[*] pm path failed; using on-disk apk /data/app/~~hrMaovlmbk5URM8Wn5cQuQ==/com.topjohnwu.magisk-U93VIve3Nc91ZRtw06G2Zw==/base.apk
+[*] apk=/data/app/~~hrMaovlmbk5URM8Wn5cQuQ==/com.topjohnwu.magisk-U93VIve3Nc91ZRtw06G2Zw==/base.apk (11613864 bytes)
+[*] apk version: 30.7 (30700)
+[*] abi=armeabi-v7a
+[*] installing into /data/adb/magisk
+[*] magisk -c = 30.7:MAGISK:R (30700)   (apk says 30.7 ... 30700)
+[*] env_check: missing=[] boot-only-missing=[] util_ver=MAGISK_VER='30.7' util_code=MAGISK_VER_CODE=30700
+[*] policy patch SKIPPED (pass --apply-policy)
+[*] daemon start SKIPPED (pass --daemon)
+[*] boot stages SKIPPED (pass --stages)
+[*] done
+[*] magisk-shim: freezing boot partitions (blockdev --setro)
+[*] magisk-shim:   RO: /dev/block/by-name/boot
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/boot
+[*] magisk-shim:   RO: /dev/block/by-name/init_boot
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/init_boot
+[*] magisk-shim:   RO: /dev/block/by-name/vbmeta
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/vbmeta
+[*] magisk-shim:   RO: /dev/block/by-name/vbmeta_system
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/vbmeta_system
+[*] magisk-shim:   RO: /dev/block/by-name/dtbo
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/dtbo
+[*] magisk-shim:   RO: /dev/block/by-name/recovery
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/recovery
+[*] magisk-shim: applying live sepolicy patch: magiskpolicy --magisk --live
+[*] magisk-shim: policy reloaded
+[*] magisk-shim: daemon bring-up via /data/local/tmp/magisk-enable.sh (verified recipe)
+[env] enforce=Permissive uid=0 attr=u:r:kernel:s0
+[env] ce=true user=
+[tmpfs] mount rc=0
+[layout] config: KEEPVERITY=true KEEPFORCEENCRYPT=true RECOVERYMODE=false VENDORBOOT=true 
+[preinit] mknod /debug_ramdisk/.magisk/device/preinit b 259:2 (partition=cache) rc=0
+[layout] tmpfs root: busybox init-ld magisk magiskinit magiskpolicy resetprop stub.apk su supolicy util_functions.sh 
+[layout] stub.apk staged: YES
+[layout] su inode: 12 (magisk) / 21 (su symlink -> same expected)
+[worker] mount rc=0
+[worker] magisk /debug_ramdisk/.magisk/worker tmpfs rw,seclabel,relatime,mode=755 0 0
+[pts] devpts rc=0
+[pts] devpts /debug_ramdisk/.magisk/pts devpts rw,seclabel,nosuid,noexec,relatime,mode=600,ptmxmode=000 0 0
+[stage --post-fs-data] rc=0 out=[]
+[magiskd]  7387 root         magiskd                     u:r:magisk:s0|10106 root         magiskd                     u:r:magisk:s0|
+[magiskd] -v=30.7:MAGISK:R
+[magiskd] stub.apk: CONSUMED_ok
+[stage --service] rc=0 out=[|]
+[stage --boot-complete] rc=0 out=[|]
+[su] policies: uid=10089|policy=1|until=0 uid=2000|policy=2|until=0 
+[su] manager uid=   legend Query=0 Deny=1 Allow=2 Restrict=3
+== verdict: magic mount inodes (must MATCH for is_client) ==
+   /debug_ramdisk/magisk        ino=12
+   /product/bin/magisk ino=12
+   /product/bin/su     ino=10
+[su root-caller] rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+== verdict: bare 'su' from PATH (the vendor stub used to win here) ==
+   su -c id -> rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+[done]
+[*] magisk-shim: /data/local/tmp/magisk-enable.sh rc=0
+[*] magisk-shim: called: argv=[-V] uid=0 home=/data/local/tmp magiskbin=/data/adb/magisk real=/data/adb/magisk/magisk
+[*] magisk-shim: called: argv=[-V] uid=0 home=/data/local/tmp magiskbin=/data/adb/magisk real=/data/adb/magisk/magisk
+[*] magisk-shim: called: argv=[--daemon] uid=0 home=/data/local/tmp magiskbin=/data/adb/magisk real=/data/adb/magisk/magisk
+[*] magisk-shim: assembling from the installed app com.topjohnwu.magisk via /data/local/tmp/magisk_from_app.sh
+[*] assemble from app: pkg=com.topjohnwu.magisk uid=0 root=1 dest=/data/adb/magisk
+[*] pm path failed; using on-disk apk /data/app/~~hrMaovlmbk5URM8Wn5cQuQ==/com.topjohnwu.magisk-U93VIve3Nc91ZRtw06G2Zw==/base.apk
+[*] apk=/data/app/~~hrMaovlmbk5URM8Wn5cQuQ==/com.topjohnwu.magisk-U93VIve3Nc91ZRtw06G2Zw==/base.apk (11613864 bytes)
+[*] apk version: 30.7 (30700)
+[*] abi=armeabi-v7a
+[*] installing into /data/adb/magisk
+[*] magisk -c = 30.7:MAGISK:R (30700)   (apk says 30.7 ... 30700)
+[*] env_check: missing=[] boot-only-missing=[] util_ver=MAGISK_VER='30.7' util_code=MAGISK_VER_CODE=30700
+[*] policy patch SKIPPED (pass --apply-policy)
+[*] daemon start SKIPPED (pass --daemon)
+[*] boot stages SKIPPED (pass --stages)
+[*] done
+[*] magisk-shim: freezing boot partitions (blockdev --setro)
+[*] magisk-shim:   RO: /dev/block/by-name/boot
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/boot
+[*] magisk-shim:   RO: /dev/block/by-name/init_boot
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/init_boot
+[*] magisk-shim:   RO: /dev/block/by-name/vbmeta
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/vbmeta
+[*] magisk-shim:   RO: /dev/block/by-name/vbmeta_system
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/vbmeta_system
+[*] magisk-shim:   RO: /dev/block/by-name/dtbo
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/dtbo
+[*] magisk-shim:   RO: /dev/block/by-name/recovery
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/recovery
+[*] magisk-shim: applying live sepolicy patch: magiskpolicy --magisk --live
+Type magisk already exists
+Type magisk_file already exists
+Type magisk_log_file already exists
+[*] magisk-shim: policy reloaded
+[*] magisk-shim: daemon bring-up via /data/local/tmp/magisk-enable.sh (verified recipe)
+[env] enforce=Permissive uid=0 attr=u:r:kernel:s0
+[env] ce=true user=
+[layout] config: KEEPVERITY=true KEEPFORCEENCRYPT=true RECOVERYMODE=false VENDORBOOT=true 
+[preinit] mknod /debug_ramdisk/.magisk/device/preinit b 259:2 (partition=cache) rc=0
+[layout] tmpfs root: busybox init-ld magisk magiskinit magiskpolicy resetprop stub.apk su supolicy util_functions.sh 
+[layout] stub.apk staged: YES
+[layout] su inode: 393 (magisk) / 396 (su symlink -> same expected)
+[worker] mount rc=0
+[worker] magisk /debug_ramdisk/.magisk/worker tmpfs rw,seclabel,relatime,mode=755 0 0
+[pts] devpts /debug_ramdisk/.magisk/pts devpts rw,seclabel,nosuid,noexec,relatime,mode=600,ptmxmode=000 0 0
+[clean] unmounted magisk overlay /product/bin/magiskpolicy
+[clean] unmounted magisk overlay /product/bin/magisk
+[stage --post-fs-data] rc=0 out=[]
+[magiskd] 10692 root         magiskd                     u:r:magisk:s0|
+[magiskd] -v=30.7:MAGISK:R
+[magiskd] stub.apk: CONSUMED_ok
+[stage --service] rc=0 out=[|]
+[stage --boot-complete] rc=0 out=[|]
+[su] policies: uid=10089|policy=1|until=0 uid=2000|policy=2|until=0 
+[su] manager uid=   legend Query=0 Deny=1 Allow=2 Restrict=3
+== verdict: magic mount inodes (must MATCH for is_client) ==
+   /debug_ramdisk/magisk        ino=393
+   /product/bin/magisk ino=393
+   /product/bin/su     ino=10
+[su root-caller] rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+== verdict: bare 'su' from PATH (the vendor stub used to win here) ==
+   su -c id -> rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+[done]
+[*] magisk-shim: /data/local/tmp/magisk-enable.sh rc=0
+[*] magisk-shim: called: argv=[-V] uid=0 home=/data/local/tmp magiskbin=/data/adb/magisk real=/data/adb/magisk/magisk
+[*] magisk-shim: called: argv=[-V] uid=0 home=/data/local/tmp magiskbin=/data/adb/magisk real=/data/adb/magisk/magisk
+[*] magisk-shim: called: argv=[--daemon] uid=0 home=/data/local/tmp magiskbin=/data/adb/magisk real=/data/adb/magisk/magisk
+[*] magisk-shim: assembling from the installed app com.topjohnwu.magisk via /data/local/tmp/magisk_from_app.sh
+[*] assemble from app: pkg=com.topjohnwu.magisk uid=0 root=1 dest=/data/adb/magisk
+[*] pm path failed; using on-disk apk /data/app/~~hrMaovlmbk5URM8Wn5cQuQ==/com.topjohnwu.magisk-U93VIve3Nc91ZRtw06G2Zw==/base.apk
+[*] apk=/data/app/~~hrMaovlmbk5URM8Wn5cQuQ==/com.topjohnwu.magisk-U93VIve3Nc91ZRtw06G2Zw==/base.apk (11613864 bytes)
+[*] apk version: 30.7 (30700)
+[*] abi=armeabi-v7a
+[*] installing into /data/adb/magisk
+[*] magisk -c = 30.7:MAGISK:R (30700)   (apk says 30.7 ... 30700)
+[*] env_check: missing=[] boot-only-missing=[] util_ver=MAGISK_VER='30.7' util_code=MAGISK_VER_CODE=30700
+[*] policy patch SKIPPED (pass --apply-policy)
+[*] daemon start SKIPPED (pass --daemon)
+[*] boot stages SKIPPED (pass --stages)
+[*] done
+[*] magisk-shim: freezing boot partitions (blockdev --setro)
+[*] magisk-shim:   RO: /dev/block/by-name/boot
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/boot
+[*] magisk-shim:   RO: /dev/block/by-name/init_boot
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/init_boot
+[*] magisk-shim:   RO: /dev/block/by-name/vbmeta
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/vbmeta
+[*] magisk-shim:   RO: /dev/block/by-name/vbmeta_system
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/vbmeta_system
+[*] magisk-shim:   RO: /dev/block/by-name/dtbo
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/dtbo
+[*] magisk-shim:   RO: /dev/block/by-name/recovery
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/recovery
+[*] magisk-shim: applying live sepolicy patch: magiskpolicy --magisk --live
+Type magisk already exists
+Type magisk_file already exists
+Type magisk_log_file already exists
+[*] magisk-shim: policy reloaded
+[*] magisk-shim: daemon bring-up via /data/local/tmp/magisk-enable.sh (verified recipe)
+[env] enforce=Permissive uid=0 attr=u:r:kernel:s0
+[env] ce=true user=
+[layout] config: KEEPVERITY=true KEEPFORCEENCRYPT=true RECOVERYMODE=false VENDORBOOT=true 
+[preinit] mknod /debug_ramdisk/.magisk/device/preinit b 259:2 (partition=cache) rc=0
+[layout] tmpfs root: busybox init-ld magisk magiskinit magiskpolicy resetprop stub.apk su supolicy util_functions.sh 
+[layout] stub.apk staged: YES
+[layout] su inode: 409 (magisk) / 412 (su symlink -> same expected)
+[worker] mount rc=0
+[worker] magisk /debug_ramdisk/.magisk/worker tmpfs rw,seclabel,relatime,mode=755 0 0
+[pts] devpts /debug_ramdisk/.magisk/pts devpts rw,seclabel,nosuid,noexec,relatime,mode=600,ptmxmode=000 0 0
+[clean] unmounted magisk overlay /product/bin/magiskpolicy
+[clean] unmounted magisk overlay /product/bin/magisk
+[stage --post-fs-data] rc=0 out=[]
+[magiskd] 11716 root         magiskd                     u:r:magisk:s0|
+[magiskd] -v=30.7:MAGISK:R
+[magiskd] stub.apk: CONSUMED_ok
+[stage --service] rc=0 out=[|]
+[stage --boot-complete] rc=0 out=[|]
+[su] policies: uid=10089|policy=1|until=0 uid=2000|policy=2|until=0 
+[su] manager uid=   legend Query=0 Deny=1 Allow=2 Restrict=3
+== verdict: magic mount inodes (must MATCH for is_client) ==
+   /debug_ramdisk/magisk        ino=409
+   /product/bin/magisk ino=409
+   /product/bin/su     ino=10
+[su root-caller] rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+== verdict: bare 'su' from PATH (the vendor stub used to win here) ==
+   su -c id -> rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+[done]
+[*] magisk-shim: /data/local/tmp/magisk-enable.sh rc=0
+[*] magisk-shim: called: argv=[-V] uid=0 home=/data/local/tmp magiskbin=/data/adb/magisk real=/data/adb/magisk/magisk
+[*] magisk-shim: called: argv=[-V] uid=0 home=/data/local/tmp magiskbin=/data/adb/magisk real=/data/adb/magisk/magisk
+[*] magisk-shim: called: argv=[--daemon] uid=0 home=/data/local/tmp magiskbin=/data/adb/magisk real=/data/adb/magisk/magisk
+[*] magisk-shim: assembling from the installed app com.topjohnwu.magisk via /data/local/tmp/magisk_from_app.sh
+[*] assemble from app: pkg=com.topjohnwu.magisk uid=0 root=1 dest=/data/adb/magisk
+[*] pm path failed; using on-disk apk /data/app/~~hrMaovlmbk5URM8Wn5cQuQ==/com.topjohnwu.magisk-U93VIve3Nc91ZRtw06G2Zw==/base.apk
+[*] apk=/data/app/~~hrMaovlmbk5URM8Wn5cQuQ==/com.topjohnwu.magisk-U93VIve3Nc91ZRtw06G2Zw==/base.apk (11613864 bytes)
+[*] apk version: 30.7 (30700)
+[*] abi=armeabi-v7a
+[*] installing into /data/adb/magisk
+[*] magisk -c = 30.7:MAGISK:R (30700)   (apk says 30.7 ... 30700)
+[*] env_check: missing=[] boot-only-missing=[] util_ver=MAGISK_VER='30.7' util_code=MAGISK_VER_CODE=30700
+[*] policy patch SKIPPED (pass --apply-policy)
+[*] daemon start SKIPPED (pass --daemon)
+[*] boot stages SKIPPED (pass --stages)
+[*] done
+[*] magisk-shim: freezing boot partitions (blockdev --setro)
+[*] magisk-shim:   RO: /dev/block/by-name/boot
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/boot
+[*] magisk-shim:   RO: /dev/block/by-name/init_boot
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/init_boot
+[*] magisk-shim:   RO: /dev/block/by-name/vbmeta
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/vbmeta
+[*] magisk-shim:   RO: /dev/block/by-name/vbmeta_system
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/vbmeta_system
+[*] magisk-shim:   RO: /dev/block/by-name/dtbo
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/dtbo
+[*] magisk-shim:   RO: /dev/block/by-name/recovery
+[*] magisk-shim:   RO: /dev/block/bootdevice/by-name/recovery
+[*] magisk-shim: applying live sepolicy patch: magiskpolicy --magisk --live
+[*] magisk-shim: policy reloaded
+[*] magisk-shim: daemon bring-up via /data/local/tmp/magisk-enable.sh (verified recipe)
+[env] enforce=Permissive uid=0 attr=u:r:kernel:s0
+[env] ce=true user=
+[tmpfs] mount rc=0
+[layout] config: KEEPVERITY=true KEEPFORCEENCRYPT=true RECOVERYMODE=false VENDORBOOT=true 
+[preinit] mknod /debug_ramdisk/.magisk/device/preinit b 259:2 (partition=cache) rc=0
+[layout] tmpfs root: busybox init-ld magisk magiskinit magiskpolicy resetprop stub.apk su supolicy util_functions.sh 
+[layout] stub.apk staged: YES
+[layout] su inode: 12 (magisk) / 21 (su symlink -> same expected)
+[worker] mount rc=0
+[worker] magisk /debug_ramdisk/.magisk/worker tmpfs rw,seclabel,relatime,mode=755 0 0
+[pts] devpts rc=0
+[pts] devpts /debug_ramdisk/.magisk/pts devpts rw,seclabel,nosuid,noexec,relatime,mode=600,ptmxmode=000 0 0
+[stage --post-fs-data] rc=0 out=[]
+[magiskd] 27167 root         magiskd                     u:r:magisk:s0|
+[magiskd] -v=30.7:MAGISK:R
+[magiskd] stub.apk: CONSUMED_ok
+[stage --service] rc=0 out=[|]
+[stage --boot-complete] rc=0 out=[|]
+[su] policies: uid=10089|policy=1|until=0 uid=2000|policy=2|until=0 
+[su] manager uid=   legend Query=0 Deny=1 Allow=2 Restrict=3
+== verdict: magic mount inodes (must MATCH for is_client) ==
+   /debug_ramdisk/magisk        ino=12
+   /product/bin/magisk ino=12
+   /product/bin/su     ino=10
+[su root-caller] rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+== verdict: bare 'su' from PATH (the vendor stub used to win here) ==
+   su -c id -> rc=0 out=[uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0]
+[done]
+[*] magisk-shim: /data/local/tmp/magisk-enable.sh rc=0

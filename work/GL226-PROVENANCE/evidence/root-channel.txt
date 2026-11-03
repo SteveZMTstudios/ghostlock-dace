@@ -1,0 +1,4 @@
+pid=10647 uid=0 euid=0 gid=0
+/bits/bit0=root bit1=enforce-open bit2=enforce-write
+
+uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0

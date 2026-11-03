@@ -1,0 +1,9 @@
+=== LIVE SESSION MAGISK #3 (captured 2026-10-10 01:42:07) ===
+payload gl226 (owner-pool dedup)  harness afumagisk-1010_010628 attempt 8/12
+boot=671c56eb-b5dc-4caa-8ae6-9498063916d5   BL locked=1   enforce=Permissive
+su -c id -> uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0
+magisk -v -> 30.7:MAGISK:R
+magiskd x1 (pid 27167, root, u:r:magisk:s0)
+shim: stages post-fs-data/service/boot-complete rc=0; stub.apk CONSUMED_ok
+shim: magic-mount inodes MATCH (/debug_ramdisk/magisk ino=12 == /product/bin/magisk ino=12)
+shim: su policies uid=2000 Allow; root-caller su rc=0

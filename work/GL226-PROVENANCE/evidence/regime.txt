@@ -1,0 +1,7 @@
+unlock_time=Unlock time: +5s109ms ago
+state=RUNNING_UNLOCKED
+memfree=10644
+procs=472
+boot_id=671c56eb-b5dc-4caa-8ae6-9498063916d5
+uptime=62.62
+enforce=1checkreqprot=0
