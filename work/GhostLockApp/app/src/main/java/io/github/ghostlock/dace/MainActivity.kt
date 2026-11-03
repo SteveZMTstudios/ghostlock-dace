@@ -653,7 +653,7 @@ class MainActivity : ComponentActivity() {
         log("adb tcp port -> ${if (p > 0) p else "unset"}")
         Notif.post(
             this,
-            if (p > 0) "正在打开 ADB 端口 $p（adbd 会重启一次）" else "正在关闭 ADB 端口",
+            if (p > 0) "正在写入 ADB 端口 $p（下次开机生效，不重启 adbd）" else "正在关闭 ADB 端口",
             fullScreen = false,
         )
         Thread {

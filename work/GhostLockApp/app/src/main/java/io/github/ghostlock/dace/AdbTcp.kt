@@ -404,16 +404,18 @@ object AdbTcp {
     /**
      * Apply (or clear) `persist.adb.tcp.port`.
      *
-     * Three steps, all of which matter:
-     *   * `persist.*` is what survives a reboot;
-     *   * `service.adb.tcp.port` is what the CURRENT adbd reads;
-     *   * `ctl.restart adbd` makes it take effect now instead of next boot.
-     *     It also drops the current adb connection for a second -- inherent,
-     *     not a bug.
+     * TWO setprops and NO `ctl.restart adbd`.
      *
-     * `port = null` clears both (adbd falls back to USB only).  Returns the
-     * shell output of the last command, or null when no shell at all was
-     * available.
+     * The restart looks like the obvious way to make the switch take effect
+     * now, and it is a trap on this build: the key cannot be persisted (see
+     * [Session]), so restarting adbd throws away the authorisation this very
+     * command was just granted over -- measured 2026-11-03 20:26, the
+     * "Allow USB debugging?" prompt came straight back and the setprop was
+     * lost. `persist.*` is what this switch actually promises: the port is
+     * open again on the next boot, and 7272 is already listening in this one.
+     *
+     * `port = null` clears both properties.  Returns the shell output, or null
+     * when no shell at all was available.
      */
     fun setPort(ctx: Context, port: Int?): String? {
         val set = if (port == null) {
@@ -421,10 +423,9 @@ object AdbTcp {
         } else {
             "setprop persist.adb.tcp.port $port; setprop service.adb.tcp.port $port"
         }
-        val script = "$set; setprop ctl.restart adbd; getprop persist.adb.tcp.port"
+        val script = "$set; getprop persist.adb.tcp.port"
         ShellExec.run(ctx, script, 12_000)?.let { return it.text }
-        // Last resort: an already-open adb port.  adbd restarts underneath us,
-        // so a failure here is expected and not fatal.
+        // Last resort: an already-open adb port.
         return shell(ctx, script, 12_000)
     }
 }
@@ -572,7 +573,14 @@ private fun publicKeyBlob(ctx: Context): ByteArray? {
         val rr = r.multiply(r).mod(n)
 
         val buf = ByteBuffer.allocate(4 + 4 + keyBytes + keyBytes + 4).order(ByteOrder.LITTLE_ENDIAN)
-        buf.putInt(4 + keyBytes + keyBytes + 4)          // len = size - 4
+        // `len` is the number of 32-BIT WORDS in the modulus (2048/32 = 64), not
+        // "sizeof(struct) - 4".  This is what android_pubkey_encode() writes and
+        // what ParseRSAPublicKey checks; getting it wrong makes every other
+        // field irrelevant.  Measured 2026-11-03 20:39: `dumpsys adb` lists every
+        // trusted key as base64 starting "QAAAA" (0x40 00 00 00 = 64) while ours
+        // started "CAIAA" (0x08 82 00 00 = 520), and ghd never appeared in
+        // user_keys at all -- so "always allow" had nothing to persist.
+        buf.putInt(keyBytes / 4)
         buf.putInt(n0inv.toInt())
         buf.put(nLe)
         buf.put(leBytes(rr, keyBytes))
