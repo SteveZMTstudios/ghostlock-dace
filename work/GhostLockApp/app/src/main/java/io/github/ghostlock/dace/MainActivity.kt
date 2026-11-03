@@ -2,14 +2,20 @@ package io.github.ghostlock.dace
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.InputType
+import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,13 +24,9 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,17 +35,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,8 +99,6 @@ class MainActivity : ComponentActivity() {
      * frame, and this string changes at most once per visit.
      */
     private var adbPortText by mutableStateOf("保持 ADB 端口: 关（点按开 7272）")
-    /** Open the port editor dialog. */
-    private var adbPortDialog by mutableStateOf(false)
     /** Cached so the StatusChip does not call into Shizuku on every recomposition. */
     private var shizukuLabel by mutableStateOf("Shizuku: ?")
 
@@ -196,11 +192,12 @@ class MainActivity : ComponentActivity() {
                     Jailbreak.setSoftRebootAfterRun(this, softRebootAfter)
                     log("soft reboot after run -> $softRebootAfter")
                 },
-                // Tap = apply (7272 on first use), long press = editor.
-                onSetAdbPort = {
-                    applyAdbPort(if (adbPort > 0) adbPort else Jailbreak.ADB_TCP_PORT_DEFAULT)
-                },
-                onEditAdbPort = { adbPortDialog = true },
+                // One row, one tap: open the port editor.  It used to be
+                // "tap applies, long-press edits", which needed a hand-drawn
+                // chip (Wear's Chip has no onLongClick) and was undiscoverable
+                // anyway -- a hidden long-press is not an interaction, it is a
+                // rumour.
+                onEditAdbPort = { showAdbPortDialog() },
                 adbPortLabel = adbPortText,
                 onToggleAutoRetry = {
                     val on = Jailbreak.retryBudget(this) > 0
@@ -234,25 +231,6 @@ class MainActivity : ComponentActivity() {
                             shizukuGate = now
                         }
                     }
-                )
-            }
-            if (adbPortDialog) {
-                AdbPortDialog(
-                    initial = if (adbPort > 0) adbPort else Jailbreak.ADB_TCP_PORT_DEFAULT,
-                    live = adbPortLive,
-                    onDismiss = { adbPortDialog = false },
-                    onApply = { p ->
-                        adbPortDialog = false
-                        applyAdbPort(p)
-                    },
-                    onUnset = {
-                        adbPortDialog = false
-                        applyAdbPort(0)
-                    },
-                    onAuthorize = { p ->
-                        adbPortDialog = false
-                        authorizeAdb(p)
-                    },
                 )
             }
         }
@@ -554,6 +532,107 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * The port editor, as a plain platform dialog.
+     *
+     * No Compose here on purpose.  The three Compose versions before this one
+     * were all worse for a circular watch: an AndroidView inside a Compose
+     * Dialog, a hand-drawn chip, a row of buttons that the round mask ate.  A
+     * framework Dialog with a vertical LinearLayout is the boring thing that
+     * works: everything centred, every button match_parent, and -- this is the
+     * part I kept getting wrong -- NO fixed height anywhere.  The content sits
+     * in a ScrollView that fills the screen, so it scrolls instead of being
+     * cropped when it is taller than the display, on any device.
+     */
+    private fun showAdbPortDialog() {
+        val d = android.app.Dialog(this)
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val MP = ViewGroup.LayoutParams.MATCH_PARENT
+        val WC = ViewGroup.LayoutParams.WRAP_CONTENT
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+
+        content.addView(TextView(this).apply {
+            text = "ADB TCP 端口"
+            textSize = 15f
+            setTextColor(android.graphics.Color.WHITE)
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(MP, WC))
+
+        content.addView(TextView(this).apply {
+            text = "当前属性: ${adbPortLive ?: "未设置"}"
+            textSize = 10f
+            setTextColor(0xFFAAAAAA.toInt())
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(MP, WC))
+
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            setText((if (adbPort > 0) adbPort else Jailbreak.ADB_TCP_PORT_DEFAULT).toString())
+            setSelection(text.length)
+            textSize = 18f
+            setTextColor(android.graphics.Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+        content.addView(input, LinearLayout.LayoutParams(MP, WC))
+
+        fun port(): Int? = input.text.toString().toIntOrNull()?.takeIf { it in 1..65535 }
+
+        fun addButton(label: String, onClick: () -> Unit) {
+            content.addView(Button(this).apply {
+                text = label
+                textSize = 13f
+                isAllCaps = false
+                setOnClickListener { onClick() }
+            }, LinearLayout.LayoutParams(MP, WC).apply { topMargin = dp(4) })
+        }
+
+        addButton("应用") {
+            port()?.let { p ->
+                d.dismiss()
+                applyAdbPort(p)
+            }
+        }
+        addButton("授权本机") {
+            port()?.let { p ->
+                d.dismiss()
+                authorizeAdb(p)
+            }
+        }
+        addButton("清除设置") {
+            d.dismiss()
+            applyAdbPort(0)
+        }
+        addButton("取消") { d.dismiss() }
+
+        // fillViewport + a centred wrapper keeps the block vertically centred
+        // when it is short, and lets the ScrollView scroll it when it is tall.
+        // Nothing here measures the screen.
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(content, LinearLayout.LayoutParams(MP, WC))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(wrapper, ViewGroup.LayoutParams(MP, WC))
+        }
+        d.setContentView(scroll)
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
+            setLayout(MP, MP)
+        }
+        d.show()
+    }
+
+    /**
      * Apply the "keep the ADB port open" switch.
      *
      * WHAT IT DOES (and why all three setprops): `persist.adb.tcp.port` is the
@@ -734,7 +813,6 @@ fun WearMainScreen(
     onSoftReboot: () -> Unit,
     onToggleSoftReboot: () -> Unit,
     onToggleAutoRetry: () -> Unit,
-    onSetAdbPort: () -> Unit,
     onEditAdbPort: () -> Unit,
     adbPortLabel: String,
     shizukuLabel: String,
@@ -762,7 +840,6 @@ fun WearMainScreen(
         onSoftReboot = onSoftReboot,
         onToggleSoftReboot = onToggleSoftReboot,
         onToggleAutoRetry = onToggleAutoRetry,
-        onSetAdbPort = onSetAdbPort,
         onEditAdbPort = onEditAdbPort,
         adbPortLabel = adbPortLabel,
         shizukuLabel = shizukuLabel,
@@ -791,7 +868,6 @@ fun WearMainContent(
     onSoftReboot: () -> Unit,
     onToggleSoftReboot: () -> Unit,
     onToggleAutoRetry: () -> Unit,
-    onSetAdbPort: () -> Unit,
     onEditAdbPort: () -> Unit,
     adbPortLabel: String,
     shizukuLabel: String,
@@ -886,18 +962,21 @@ fun WearMainContent(
                         }
                     ) {
                         Column {
-                            // Three states, not two: "unknown" is a real answer.
-                            // Claiming "not jailbroken" when the probe simply
-                            // could not reach a channel was half of the bug this
-                            // row used to have (the other half was that only one
-                            // of the two routes' success tokens was recognised).
+                            // THREE states, three words, and no sentence.
+                            // The row used to spell out "✓ 已越狱（root 通道可用）"
+                            // and "? 未确认（无 root 证据）" -- on a 466 px round
+                            // screen that wraps, and "未确认" is not one of the
+                            // three answers anyway: it is the absence of an
+                            // answer, which is what 异常（原因） is for.
+                            // The reason goes INSIDE the parentheses, short.
                             val rootStr = when {
-                                uiState.jailbroken -> "✓ 已越狱（root 通道可用）"
-                                uiState.running -> "… 运行中"
-                                uiState.rootState == RootProbe.State.NOT_ROOTED -> "× 未越狱"
-                                else -> "? 未确认（无 root 证据）"
+                                uiState.running -> "运行中"
+                                uiState.jailbroken -> "已越狱"
+                                uiState.rootState == RootProbe.State.NOT_ROOTED -> "未越狱"
+                                else -> "异常（${shortRootReason(uiState.rootEvidence)}）"
                             }
                             val rootColor = when {
+                                uiState.running -> Color(0xFFFFB74D)
                                 uiState.jailbroken -> Color(0xFF66BB6A)
                                 uiState.rootState == RootProbe.State.UNKNOWN -> Color(0xFFFFB300)
                                 else -> Color.LightGray
@@ -906,7 +985,8 @@ fun WearMainContent(
                                 text = rootStr,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = rootColor
+                                color = rootColor,
+                                maxLines = 1
                             )
                         }
                     }
@@ -1046,21 +1126,20 @@ fun WearMainContent(
                 // because that is the pair that matters: `ctl.restart zygote`
                 // kills the Shizuku server but leaves adbd running, so a TCP
                 // port that is already open is the only way back in without a
-                // PC (see AdbTcp).  Tap = apply (7272 the first time), long
-                // press = edit / unset / authorise this app's key.
+                // PC (see AdbTcp).  Plain Wear Chip -- one tap opens the editor.
                 item(key = "adb_port_btn") {
-                    LongPressChip(
-                        onClick = onSetAdbPort,
-                        onLongClick = onEditAdbPort,
-                        label = adbPortLabel,
+                    Chip(
+                        onClick = onEditAdbPort,
+                        label = { Text(adbPortLabel, fontSize = 12.sp) },
                         icon = {
                             Icon(
                                 painter = painterResource(R.drawable.ic_terminal),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
-                                tint = Color(0xFF80CBC4),
                             )
                         },
+                        colors = ChipDefaults.secondaryChipColors(),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
@@ -1210,6 +1289,27 @@ fun WearMainContent(
     }
 }
 
+/**
+ * The parenthesised part of the root label -- SHORT on purpose.
+ *
+ * [RootProbe]'s evidence line is meant for logcat (it is 60-100 characters of
+ * which home answered, which rung refused).  Putting that on a 466 px card is
+ * what made the row unreadable; the card only has to say WHY it could not give
+ * a yes/no, in a word or two.
+ */
+private fun shortRootReason(evidence: String): String {
+    val e = evidence.lowercase()
+    return when {
+        evidence.isBlank() -> "无证据"
+        e.contains("no evidence") -> "无证据"
+        e.contains("stale") || e.contains("not from this boot") -> "证据过期"
+        e.contains("no answer") || e.contains("timeout") || e.contains("timed out") -> "无应答"
+        e.contains("permission") || e.contains("denied") || e.contains("eacces") -> "被拒绝"
+        e.contains("not root") -> "通道非 root"
+        else -> evidence.substringBefore(';').substringBefore(',').trim().take(8)
+    }
+}
+
 @Preview(device = "id:wearos_large_round", showSystemUi = true)
 @Composable
 fun WearMainScreenPreview() {
@@ -1242,7 +1342,6 @@ fun WearMainScreenPreview() {
         onSoftReboot = {},
         onToggleSoftReboot = {},
         onToggleAutoRetry = {},
-        onSetAdbPort = {},
         onEditAdbPort = {},
         adbPortLabel = "ADB 端口: 7272（保持打开）",
         shizukuLabel = "Shizuku: 就绪 (shell)",
@@ -1356,127 +1455,3 @@ private fun ShizukuGateDialog(
     }
 }
 
-/**
- * A chip-shaped row that ALSO has a long-press action.
- *
- * Wear's `Chip` has no onLongClick, and wrapping one in an outer gesture
- * detector does not work: the inner `clickable` consumes the pointer, so the
- * outer detector never sees the press.  Drawing the shape ourselves is the only
- * reliable way to get both actions on one target -- and it is why this exists
- * instead of a second "edit" button eating another row on a 466 px screen.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun LongPressChip(
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    label: String,
-    icon: @Composable () -> Unit,
-    background: Color = Color(0xFF263238),
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
-            .background(background)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            icon()
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(label, fontSize = 12.sp, color = Color.White, maxLines = 1)
-        }
-    }
-}
-
-/**
- * EDITOR for the "keep ADB port open" switch.
- *
- * Tap-to-set lives on the main list; this is the long-press path, and it
- * carries the two actions that cannot be guessed: an arbitrary port and
- * UNSET.  It also hosts the ONE control that may raise the system's
- * "Allow USB debugging?" dialog -- authorising this app's key -- because that
- * prompt needs the user looking at the screen and must never fire from a
- * background probe.
- */
-@Composable
-private fun AdbPortDialog(
-    initial: Int,
-    live: String?,
-    onDismiss: () -> Unit,
-    onApply: (Int) -> Unit,
-    onUnset: () -> Unit,
-    onAuthorize: (Int) -> Unit,
-) {
-    var text by remember { mutableStateOf(initial.toString()) }
-    val parsed = text.toIntOrNull()?.takeIf { it in 1..65535 }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .background(Color.Black)
-                .padding(10.dp)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text("ADB TCP 端口", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(
-                "属性当前值: ${live ?: "未设置"}\n" +
-                    "写入 persist.adb.tcp.port；adbd 会重启一次（连接瞬断）。\n" +
-                    "「授权本机」会在手表上弹出「允许 USB 调试」——允许之后，本应用可以不经 Shizuku 直接用这个端口起 shell。",
-                fontSize = 9.5.sp,
-                color = Color(0xFFAAAAAA),
-                lineHeight = 12.sp,
-            )
-            BasicTextField(
-                value = text,
-                onValueChange = { s -> text = s.filter { it.isDigit() }.take(5) },
-                singleLine = true,
-                textStyle = TextStyle(fontSize = 18.sp, color = Color.White),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                cursorBrush = SolidColor(Color(0xFF64B5F6)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF141414), RoundedCornerShape(6.dp))
-                    .padding(8.dp),
-            )
-            Chip(
-                onClick = { parsed?.let(onApply) },
-                label = {
-                    Text(
-                        if (parsed != null) "应用 $parsed（点按即开）" else "端口 1-65535",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                colors = ChipDefaults.chipColors(
-                    backgroundColor = if (parsed != null) Color(0xFF00796B) else Color(0xFF37474F)
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Chip(
-                    onClick = { parsed?.let(onAuthorize) },
-                    label = { Text("授权本机", fontSize = 11.sp) },
-                    modifier = Modifier.weight(1f),
-                )
-                Chip(
-                    onClick = onUnset,
-                    label = { Text("关闭", fontSize = 11.sp) },
-                    modifier = Modifier.weight(1f),
-                )
-                Chip(
-                    onClick = onDismiss,
-                    label = { Text("取消", fontSize = 11.sp) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}

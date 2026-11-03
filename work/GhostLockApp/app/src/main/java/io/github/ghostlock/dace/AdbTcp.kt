@@ -92,6 +92,34 @@ object AdbTcp {
     @Volatile private var cachedAt = 0L
     private const val CACHE_MS = 20_000L
 
+    /**
+     * The ONE authenticated connection, kept alive between commands.
+     *
+     * This is not an optimisation, it is the only way the door works on this
+     * device.  `ro.adb.secure=1` with `ro.debuggable=0` means adbd runs as
+     * `shell` and CANNOT write /data/misc/adb/adb_keys, so tapping "always
+     * allow" authorises the SOCKET, not the key: a reconnect gets a fresh
+     * prompt.  Closing the socket right after auth (as this did) made the very
+     * next command fail -- measured 2026-11-03 20:08, `adb port apply ... out=-`.
+     */
+    private class Session(
+        val port: Int,
+        val sock: Socket,
+        val ins: DataInputStream,
+        val out: OutputStream,
+    )
+
+    @Volatile private var session: Session? = null
+    @Volatile private var sessionAt = 0L
+    private val nextId = java.util.concurrent.atomic.AtomicInteger(2)
+    private const val SESSION_MS = 10 * 60_000L
+
+    private fun closeSession() {
+        session?.let { runCatching { it.sock.close() } }
+        session = null
+        sessionAt = 0L
+    }
+
     // ---- system properties -------------------------------------------------
 
     /** `SystemProperties.get` via reflection; null when the platform hides it. */
@@ -147,15 +175,33 @@ object AdbTcp {
      * with the screen on.
      */
     fun authorize(ctx: Context, port: Int, timeoutMs: Long = 45_000): Boolean {
-        val st = handshake(ctx, port, allowPrompt = true, timeoutMs = timeoutMs)
-        cached = emptyList(); cachedAt = 0L
-        return st == State.AUTHORIZED
+        val s = openSession(ctx, port, allowPrompt = true, timeoutMs = timeoutMs)
+        if (s == null) {
+            cached = emptyList(); cachedAt = 0L
+            return false
+        }
+        // KEEP IT.  See Session's note: the key is not persisted on this build,
+        // so the authenticated socket IS the authorisation.
+        closeSession()
+        session = s
+        sessionAt = System.currentTimeMillis()
+        cached = listOf(Port(port, State.AUTHORIZED))
+        cachedAt = System.currentTimeMillis()
+        return true
     }
 
-    /** Connect + CNXN/AUTH.  Returns null when the port is not even open. */
+    /** Connect + CNXN/AUTH, then CLOSE.  Null when the port is not even open. */
     private fun handshake(ctx: Context, port: Int, allowPrompt: Boolean, timeoutMs: Long): State? {
+        val s = openSession(ctx, port, allowPrompt, timeoutMs) ?: return null
+        runCatching { s.sock.close() }
+        return State.AUTHORIZED
+    }
+
+    /** Connect + CNXN/AUTH and hand back the live socket. */
+    private fun openSession(ctx: Context, port: Int, allowPrompt: Boolean, timeoutMs: Long): Session? {
         val sock = Socket()
-        return try {
+        Log.i(TAG, "handshake :$port allowPrompt=$allowPrompt timeout=${timeoutMs}ms")
+        try {
             sock.connect(InetSocketAddress("127.0.0.1", port), 700)
             sock.soTimeout = timeoutMs.toInt().coerceAtLeast(700)
             val ins = DataInputStream(sock.getInputStream())
@@ -163,34 +209,45 @@ object AdbTcp {
 
             writeFrame(out, A_CNXN, A_VERSION, MAX_PAYLOAD, "host::features=shell_v2,cmd\u0000".toByteArray())
             var offeredKey = false
+            var triedSignature = false
             val deadline = System.currentTimeMillis() + timeoutMs
             while (System.currentTimeMillis() < deadline) {
-                val f = readFrame(ins) ?: return State.UNAUTHORIZED
+                val f = readFrame(ins) ?: break
                 when (f.cmd) {
-                    A_CNXN -> return State.AUTHORIZED
+                    A_CNXN -> return Session(port, sock, ins, out)
                     A_AUTH -> {
                         if (f.arg0 == AUTH_TOKEN) {
-                            val sig = signToken(ctx, f.data)
-                            if (sig != null) {
-                                writeFrame(out, A_AUTH, AUTH_SIGNATURE, 0, sig)
-                                continue
+                            // THE FIRST token gets a signature; the SECOND means
+                            // adbd did not accept it.  Stepping up to the public
+                            // key is the whole point -- without it this loop
+                            // signed the same way forever: measured 2026-11-03
+                            // 20:04, "AUTH type=1 len=20" every 60 ms for 45 s,
+                            // and `publicKeyBlob` was never reached, so the
+                            // watch never showed "Allow USB debugging?".
+                            if (!triedSignature) {
+                                triedSignature = true
+                                val sig = signToken(ctx, f.data)
+                                if (sig != null) {
+                                    writeFrame(out, A_AUTH, AUTH_SIGNATURE, 0, sig)
+                                    continue
+                                }
                             }
                         }
-                        if (!allowPrompt || offeredKey) return State.UNAUTHORIZED
-                        val pub = publicKeyBlob(ctx) ?: return State.UNAUTHORIZED
+                        // Unknown key: only an explicit user action may raise
+                        // the on-screen prompt.
+                        if (!allowPrompt || offeredKey) break
+                        val pub = publicKeyBlob(ctx) ?: break
                         writeFrame(out, A_AUTH, AUTH_RSAPUBLICKEY, 0, pub)
                         offeredKey = true
                     }
-                    else -> return State.UNAUTHORIZED
+                    else -> break
                 }
             }
-            State.UNAUTHORIZED
         } catch (t: Throwable) {
             Log.d(TAG, "handshake :$port -> ${t.message}")
-            null
-        } finally {
-            runCatching { sock.close() }
         }
+        runCatching { sock.close() }
+        return null
     }
 
     // ---- the actual door ---------------------------------------------------
@@ -204,13 +261,43 @@ object AdbTcp {
      * device.
      */
     fun shell(ctx: Context, cmd: String, timeoutMs: Long = 20_000): String? {
+        // 1) the socket that was already authorised -- see Session's note
+        session?.let { s ->
+            if (System.currentTimeMillis() - sessionAt < SESSION_MS) {
+                val r = runCatching { execOnSession(s, cmd, timeoutMs) }.getOrNull()
+                if (r != null) return r
+            }
+            closeSession()
+        }
+        // 2) a port probe says is already trusted (key persisted after all)
         val ports = probe(ctx).filter { it.authorized }.map { it.port }
-        if (ports.isEmpty()) return null
         for (port in ports) {
             val r = runCatching { shellOn(ctx, port, cmd, timeoutMs) }.getOrNull()
             if (r != null) return r
         }
         return null
+    }
+
+    /** One `shell:` service on an ALREADY authenticated connection. */
+    private fun execOnSession(s: Session, cmd: String, timeoutMs: Long): String? {
+        val id = nextId.getAndIncrement()
+        s.sock.soTimeout = timeoutMs.toInt().coerceAtLeast(1000)
+        writeFrame(s.out, A_OPEN, id, 0, "shell:$cmd\u0000".toByteArray())
+        val sb = StringBuilder()
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val f = readFrame(s.ins) ?: return null
+            when (f.cmd) {
+                A_OKAY -> Unit
+                A_WRTE -> {
+                    sb.append(String(f.data, Charsets.UTF_8))
+                    writeFrame(s.out, A_OKAY, f.arg0, id, ByteArray(0))
+                }
+                A_CLSE -> return sb.toString()
+                else -> return null
+            }
+        }
+        return if (sb.isEmpty()) null else sb.toString()
     }
 
     private fun shellOn(ctx: Context, port: Int, cmd: String, timeoutMs: Long): String? {
@@ -411,12 +498,18 @@ private fun readFrame(ins: DataInputStream): Frame? {
 
 // ---- adb RSA key material -------------------------------------------------
 
-private fun adbKeyDir(ctx: Context): File = File(ctx.filesDir, "adbkey").apply { mkdirs() }
+// The key MUST live in device-protected storage.  In the credential-encrypted
+// dir it is unreadable before the first unlock, so `isFile` answers false and a
+// NEW key pair is generated -- silently changing the identity we are asking the
+// watch to trust (observed 2026-11-03 20:14: head went from CAIAANejcD0Z to
+// CAIAANfcSRIZ between two installs).
+private fun adbKeyDir(ctx: Context): File =
+    File(Jailbreak.deviceFilesDir(ctx), "adbkey").apply { mkdirs() }
 private fun privFile(ctx: Context): File = File(adbKeyDir(ctx), "priv.pk8")
 private fun pubFile(ctx: Context): File = File(adbKeyDir(ctx), "pub.x509")
 
 /** Generate-on-first-use.  Returns the private key, or null if crypto failed. */
-private fun loadOrCreateKey(ctx: Context): RSAPrivateKey? = runCatching {
+private fun loadOrCreateKey(ctx: Context): RSAPrivateKey? = try {
     val pf = privFile(ctx)
     if (!pf.isFile) {
         val kp = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
@@ -426,7 +519,10 @@ private fun loadOrCreateKey(ctx: Context): RSAPrivateKey? = runCatching {
     }
     val kf = KeyFactory.getInstance("RSA")
     kf.generatePrivate(PKCS8EncodedKeySpec(pf.readBytes())) as RSAPrivateKey
-}.getOrNull()
+} catch (t: Throwable) {
+    Log.e("GhostLockAdb", "loadOrCreateKey failed: ${t::class.java.simpleName}: ${t.message}")
+    null
+}
 
 private fun signToken(ctx: Context, token: ByteArray): ByteArray? = runCatching {
     val priv = loadOrCreateKey(ctx) ?: return@runCatching null
@@ -442,32 +538,59 @@ private fun signToken(ctx: Context, token: ByteArray): ByteArray? = runCatching 
  * plus the ` user@host` suffix adbd parses off.  NOT the X.509 SubjectPublicKeyInfo
  * -- adbd has its own `RSAPublicKey` and will reject anything else.
  */
-private fun publicKeyBlob(ctx: Context): ByteArray? = runCatching {
-    loadOrCreateKey(ctx) ?: return@runCatching null
-    val x509 = pubFile(ctx).readBytes()
-    val pub = KeyFactory.getInstance("RSA")
-        .generatePublic(X509EncodedKeySpec(x509)) as RSAPublicKey
+private fun publicKeyBlob(ctx: Context): ByteArray? {
+    // NOT `runCatching { }.getOrNull()`: that swallowed the one thing worth
+    // knowing.  adbd answered "Invalid base64 key" while this function logged
+    // nothing at all, which means it threw BEFORE the log line -- and a silent
+    // null there looks exactly like a bad encoding.
+    try {
+        val priv = loadOrCreateKey(ctx) ?: run {
+            Log.w("GhostLockAdb", "publicKeyBlob: no key pair")
+            return null
+        }
+        val x509 = pubFile(ctx).readBytes()
+        val pub = KeyFactory.getInstance("RSA")
+            .generatePublic(X509EncodedKeySpec(x509)) as RSAPublicKey
 
-    val n = pub.modulus
-    val keyBytes = (n.bitLength() + 7) / 8          // 256 for a 2048-bit key
-    val nLe = leBytes(n, keyBytes)
-    val n0 = nLe[0].toInt() and 0xff
-    val two32 = BigInteger.ONE.shiftLeft(32)
-    val n0inv = BigInteger.valueOf(n0.toLong()).modInverse(two32).negate().mod(two32)
+        val n = pub.modulus
+        val keyBytes = (n.bitLength() + 7) / 8          // 256 for a 2048-bit key
+        val nLe = leBytes(n, keyBytes)
+        // n0inv is -1 / (n mod 2^32) mod 2^32 -- the LOW 32 BITS of the modulus,
+        // not its lowest byte.  Taking one byte (0x19 instead of 0x408d2919)
+        // produced a value adbd rejects with "Failed to parse key": the whole
+        // blob was otherwise correct (524 B, len 520, right rr, 2048-bit n), so
+        // the watch could never learn this key.  Measured 2026-11-03 20:11.
+        val n0 = ((nLe[0].toInt() and 0xff)) or
+            ((nLe[1].toInt() and 0xff) shl 8) or
+            ((nLe[2].toInt() and 0xff) shl 16) or
+            ((nLe[3].toInt() and 0xff) shl 24)
+        val two32 = BigInteger.ONE.shiftLeft(32)
+        val n0inv = BigInteger.valueOf(n0.toLong() and 0xffffffffL)
+            .modInverse(two32).negate().mod(two32)
 
-    val r = BigInteger.ONE.shiftLeft(keyBytes * 8)
-    val rr = r.multiply(r).mod(n)
+        val r = BigInteger.ONE.shiftLeft(keyBytes * 8)
+        val rr = r.multiply(r).mod(n)
 
-    val buf = ByteBuffer.allocate(4 + 4 + keyBytes + keyBytes + 4).order(ByteOrder.LITTLE_ENDIAN)
-    buf.putInt(4 + keyBytes + keyBytes + 4)          // len = size - 4
-    buf.putInt(n0inv.toInt())
-    buf.put(nLe)
-    buf.put(leBytes(rr, keyBytes))
-    buf.putInt(pub.publicExponent.toInt())
+        val buf = ByteBuffer.allocate(4 + 4 + keyBytes + keyBytes + 4).order(ByteOrder.LITTLE_ENDIAN)
+        buf.putInt(4 + keyBytes + keyBytes + 4)          // len = size - 4
+        buf.putInt(n0inv.toInt())
+        buf.put(nLe)
+        buf.put(leBytes(rr, keyBytes))
+        buf.putInt(pub.publicExponent.toInt())
 
-    val b64 = android.util.Base64.encodeToString(buf.array(), android.util.Base64.NO_WRAP)
-    "$b64 ghostlock@dace\u0000".toByteArray()
-}.getOrNull()
+        val b64 = android.util.Base64.encodeToString(buf.array(), android.util.Base64.NO_WRAP)
+        Log.i(
+            "GhostLockAdb",
+            "pubkey struct=${buf.capacity()}B b64=${b64.length} " +
+                "head=${b64.take(12)} tail=${b64.takeLast(6)} " +
+                "n0=$n0 exp=${pub.publicExponent} len=${buf.getInt(0)}"
+        )
+        return "$b64 ghostlock@dace\u0000".toByteArray()
+    } catch (t: Throwable) {
+        Log.e("GhostLockAdb", "publicKeyBlob failed: ${t::class.java.simpleName}: ${t.message}")
+        return null
+    }
+}
 
 /** BigInteger -> exactly [len] little-endian bytes (low bytes only). */
 private fun leBytes(v: BigInteger, len: Int): ByteArray {
