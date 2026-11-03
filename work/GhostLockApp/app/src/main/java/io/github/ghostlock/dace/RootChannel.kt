@@ -245,7 +245,13 @@ object RootProbe {
      *   Blocking (up to ~4 s per home), so call it off the main thread.
      */
     fun probe(ctx: Context, live: Boolean = false): Result {
-        val r = compute(ctx, live)
+        // UNKNOWN means THE PROBE FAILED, not "the device is not rooted".
+        // compute() always answers; only a throw here is genuinely unknowable.
+        val r = try {
+            compute(ctx, live)
+        } catch (t: Throwable) {
+            Result(State.UNKNOWN, "probe failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
         // Log only on change: this is the evidence channel.  A verdict that
         // flips has to leave a trace an operator can read back over adb
         // (`adb logcat -s GhostLock`), because the watch's own screen is often
@@ -280,7 +286,14 @@ object RootProbe {
         val notes = ArrayList<String>(2)
         beacon(ctx, notes)?.let { return it }
         token(ctx, notes)?.let { return it }
-        return Result(State.UNKNOWN, notes.firstOrNull() ?: "no evidence yet")
+        // Every rung was evaluated and none of them claims root FOR THIS BOOT.
+        // That is an answer, not the absence of one: a channel that does not
+        // exist and a beacon that belongs to a previous boot are exactly what
+        // "not rooted right now" looks like.  Reporting UNKNOWN here is what
+        // made the home screen say 异常（证据过期）on a watch that was plainly
+        // not rooted -- UNKNOWN is reserved for the probe itself failing, see
+        // probe().
+        return Result(State.NOT_ROOTED, notes.firstOrNull() ?: "no root evidence in this boot")
     }
 
     private fun fresh() = System.currentTimeMillis() - cachedAt < FULL_TTL_MS
