@@ -274,6 +274,20 @@ class MainActivity : ComponentActivity() {
             Jailbreak.setRunnerEnvOverrides(this, env)
         }
         if (b.getBoolean("selfcheck", false)) selfCheck()
+        // One command through the adb channel, so the door can be proven
+        // without tapping anything:
+        //   am start ... --es adbshell "getprop ro.build.version.release"
+        b.getString("adbshell")?.let { cmd ->
+            Thread {
+                val out = AdbTcp.shell(this, cmd, 8000)
+                runOnUiThread { log("adb shell[$cmd] -> ${out ?: "(no channel)"}") }
+            }.start()
+        }
+        // Scriptable authorisation, so this does not depend on hitting a button
+        // on a round screen:  am start ... --ez adbauth true
+        if (b.getBoolean("adbauth", false)) {
+            authorizeAdb(Jailbreak.adbTcpPort(this).takeIf { it in 1..65535 } ?: Jailbreak.ADB_TCP_PORT_DEFAULT)
+        }
         if (b.getBoolean("dumplog", false)) {
             dumpPayloadLog()
             return
@@ -668,6 +682,7 @@ class MainActivity : ComponentActivity() {
                 val scan = if (scanned.isEmpty()) "无监听端口"
                 else scanned.joinToString(", ") { "${it.port}=${it.state}" }
                 log("adb port apply: live=${live ?: "(unset)"} out=${tail ?: "-"} scan=$scan")
+                toast(if (out == null) "端口写入失败" else "端口已写入 ${live ?: p}")
                 Notif.post(
                     this,
                     if (p > 0) "ADB 端口 $p：${live ?: "未生效"}  ($scan)"
@@ -685,24 +700,28 @@ class MainActivity : ComponentActivity() {
         else -> "保持 ADB 端口: 关（点按开 7272）"
     }
 
+    /** One short line on screen.  Every action gets one; silence is not feedback. */
+    private fun toast(s: String) {
+        runOnUiThread { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show() }
+    }
+
     /**
      * Ask adbd to accept THIS app's key, which raises the watch's own
      * "Allow USB debugging?" dialog.  Only reachable from an explicit tap --
      * [AdbTcp.probe] never offers a key on its own.
      */
     private fun authorizeAdb(port: Int) {
-        log("adb authorize :$port -- watch for the on-screen prompt")
-        Notif.post(this, "请在手表上允许 USB 调试（端口 $port）", fullScreen = true)
+        log("adb authorize :$port -- asking the system for the prompt")
         Thread {
+            // The ONLY legitimate path: ask adbd, let the system draw its own
+            // "allow" dialog, and let AdbDebuggingManager persist whatever the
+            // user approves.  Writing adb_keys ourselves is off limits -- a bad
+            // line there makes adbd reject every key on the next start.
             val ok = AdbTcp.authorize(this, port)
             runOnUiThread {
                 log("adb authorize :$port -> $ok")
-                Notif.post(
-                    this,
-                    if (ok) "ADB 端口 $port 已授权，下次可以直接用它"
-                    else "ADB 授权未完成（超时或被拒绝）",
-                    fullScreen = false,
-                )
+                // Result only: a toast per intermediate step is noise.
+                toast(if (ok) "ADB 授权成功" else "ADB 授权失败")
             }
         }.start()
     }

@@ -166,3 +166,63 @@ adb logcat -s GhostLockAdb
 - `ctl.restart adbd` 会瞬断当前 adb 连接，这是 adbd 的固有行为。
 - 本次 dex 与设备上那份（`4c8c47b1`）不同是预期的：改了 Kotlin 代码。
   payload `.so` 与设备包逐字节相同，exploit 行为不受影响。
+
+---
+
+# 6. 2026-11-03 22:25 补记：需求 3 打通（结论推翻第 5 节第一条）
+
+## 6.1 真正的原因：手写的 adb 客户端，不是设备
+
+同一把 key（`QAAAAFV/SbUD`）在一份成熟实现里**直接通过认证**，adbd 自己打印：
+
+```
+adbd    : adbd_auth: loading keys from /data/misc/adb/adb_keys
+adbd    : adb client authorized
+GhostLockAdb: probe: 7272=AUTHORIZED
+GhostLock: self-check: adb scan=7272=AUTHORIZED
+```
+
+所以「key 没写进 adb_keys」「always allow 留不住」这些说法全部作废。设备一直是好的。
+手写帧层在 3 小时里产出四个真 bug：
+
+| # | bug | 现象 |
+|---|---|---|
+| 1 | AUTH 从签名到公钥不升级 | 每 60 ms 重发一次签名，45 s 死循环，手表从不弹窗 |
+| 2 | `n0inv` 取 `n` 的最低 1 字节 | 应为 `n mod 2^32`；adbd 回 `Invalid base64 key` 并跳过 |
+| 3 | `len` 写成 `sizeof(struct)-4 = 520` | 正确值是 modulus 的 32 位字数 **64**；系统里所有 key 都以 `QAAAA` 开头，只有我们的是 `CAIAA` |
+| 4 | 客户端写死 `127.0.0.1` | adbd 可能只绑一个回环族；改用名字（`localhost`）后两头都覆盖 |
+
+第 4 条只是健壮性，不是根因：实测 `connected :7272 via 127.0.0.1` 本来是成功的。
+
+## 6.2 现在的实现
+
+- 帧层不再自己写。用 `io.github.muntashirakon.adb`（libadb-android，Apache-2.0 双许可，
+  2025-12 仍在提交），源码 vendored 进 `app/src/main/java/io/github/muntashirakon/adb/`，
+  唯一的改动：`AndroidPubkey` 里的 Base64 从 BouncyCastle 换成 `android.util.Base64`
+  （省掉 8 MB 依赖）。
+- 我们的代码只剩：key 放哪（设备保护存储）、试哪些端口、怎么用这条 shell。
+- **`setApi(BASE)` 不是随便写的**：announce API 33 时 adbd 接受连接但**永不回 OKAY**，
+  `open("shell:...")` 会永久阻塞；换成 legacy banner 后同一调用 40 ms 返回。
+- `open()` 没有超时，所以包一层 4 s 看门狗（`Thread.join`），否则一次 hang 卡死调用线程。
+- 服务名按 `shell:` → `exec:` → `shell,v2,raw:` 依次尝试。
+
+## 6.3 判据（实测通过）
+
+```
+adb shell am force-stop io.github.ghostlock.dace
+adb shell "am start -n io.github.ghostlock.dace/.MainActivity --es adbshell 'id'"
+adb logcat -d -s GhostLock
+# -> adb shell[id] -> uid=2000(shell) gid=2000(shell) ... context=u:r:shell:s0
+```
+
+`--es adbshell '<cmd>'` 是本次新加的调试入口，用来在不点屏幕的情况下验证这条通道。
+
+## 6.4 仍然存在的边界
+
+- `setprop persist.adb.tcp.port` 经这条通道**会失败**（`Failed to set property`）：
+  shell 身份改不了 `persist.*`。所以「保持 ADB 端口」那个开关的写入路径仍然需要 su
+  或已授权的 Shizuku；adb 通道只能读、只能跑普通命令。
+- 官方 `com.android.tools.adblib:adblib`（9.5.0）**不能替代**：它是 Android Studio 用来
+  跟"已在运行的 adb server"通信的客户端，947 个类里没有 `CNXN`、没有 `AUTH`、
+  没有 `adb_keys`、没有 `host::features`，不实现 adbd 握手。
+- 这条通道只在 7272 上验证过；5555/5557/5585 仍是"连不上"的正常结果。
