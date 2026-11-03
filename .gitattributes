@@ -9,3 +9,8 @@
 *.xz    filter=lfs diff=lfs merge=lfs -text
 *.bin   filter=lfs diff=lfs merge=lfs -text
 *.wav   filter=lfs diff=lfs merge=lfs -text
+
+# The payload provenance tree is byte-verified by SHA256SUMS.txt before every
+# build, so Git must never rewrite its line endings.  Without this, two files
+# with CRLF are normalised on checkout and `sha256sum -c` fails in a fresh clone.
+work/GL226-PROVENANCE/** -text
