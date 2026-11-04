@@ -51,3 +51,46 @@ adb logcat -c
 adb shell am start -n io.github.ghostlock.dace/.MainActivity --ez dftest true
 adb logcat -d -s GhostLockDF | grep df-probe
 ```
+
+---
+
+# 8. 干净开机复验（21:47，无 root、Enforcing）
+
+重启后 `su` 不存在、magisk 进程 0 个、`getenforce` = Enforcing，同一条命令仍然成立：
+
+```
+df-probe rc=0 old=4141... after=4449525459465241472d50524f424521 ok=true
+```
+
+⇒ 原语不依赖 root 会话，也不依赖 Magisk 打过的策略。
+
+顺带修掉一个真 bug：重启后设备仍锁着，CE 存储 `/data/user/0/...` 还不存在，
+`ctx.filesDir` 建文件直接 ENOENT 把线程打死（21:41 那次）。改用
+`createDeviceProtectedStorageContext().filesDir`——本来也不该依赖用户解锁。
+
+# 9. 「日后可能要什么」——重启前抓取的清单
+
+| 东西 | 位置 | 为什么以后要 |
+|---|---|---|
+| stock 策略全文（60 643 行） | `work/dirtyfrag/stock_rules.txt` | 之前所有结论都基于打过 Magisk 补丁的活策略；这份是干净开机的真实规则 |
+| 谁 map 了 `libc++.so` | 见下 | 决定毒 `sentry` 会命中谁 |
+| `libbase.so`、`plat_file_contexts`、`vendor_file_contexts` | `work/dirtyfrag/pull_*` | 备选 hook 目标与标签表 |
+
+`libc++.so` 的映射者（pid / comm / domain）包含 **1 init / 137 vendor_init / 139 ueventd /
+adbd / installd / gatekeeperd / surfaceflinger / traced / storaged** 等——
+也就是说毒 `sentry` 确实能落进 `u:r:init:s0`，这一点从"猜"变成了"列表里有"。
+
+# 10. 提权面的死路（全部基于 stock 策略与挂载实测）
+
+1. `module_load` 只有四条：`vendor_modprobe`(vendor_file, system_dlkm_file)、`vendor_init`(vendor_file)、
+   `ueventd`(vendor_file)。**没有 target=kernel 的规则** ⇒ 内存里的 `init_module(buf)` 对谁都不成立。
+2. **没有任何域能写 vendor_file**；`/vendor`、`/system_dlkm` 都是 `ro` 挂载；
+   `untrusted_app` 连读都读不到（实测 FileNotFoundException）。
+3. `vendor_file` 不在 `contextmount_type` 里，`init` 也没有 `relabelto vendor_file`
+   ⇒ "init 挂个 tmpfs 用 context=vendor_file 骗过 module_load" 也不成立。
+4. `init` 的 security 类只有 `{ compute_av compute_create }`：**没有 setenforce、没有 load_policy**。
+5. 唯一通的一环：`allow init vendor_modprobe process { transition ... }`——DFRoot 的 setexeccon 那步在 dace 上是允许的，
+   但我们没有可加载的模块文件。
+
+⇒ 结论：DirtyFrag 在 dace 上能把代码执行送进 root 域，但**送不到内核**；
+而到不了内核就改不了 `selinux_state`、也 load 不了策略。要拿 magisk 还差一个内核原语。
