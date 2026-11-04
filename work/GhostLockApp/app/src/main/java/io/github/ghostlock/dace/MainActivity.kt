@@ -274,6 +274,14 @@ class MainActivity : ComponentActivity() {
             Jailbreak.setRunnerEnvOverrides(this, env)
         }
         if (b.getBoolean("selfcheck", false)) selfCheck()
+        // DirtyFrag primitive probe (CVE-2026-43284), no UI:
+        //   am start ... --ez dftest true
+        if (b.getBoolean("dftest", false)) {
+            Thread {
+                val r = DirtyFrag.probe(this)
+                runOnUiThread { log(r) }
+            }.start()
+        }
         // One command through the adb channel, so the door can be proven
         // without tapping anything:
         //   am start ... --es adbshell "getprop ro.build.version.release"

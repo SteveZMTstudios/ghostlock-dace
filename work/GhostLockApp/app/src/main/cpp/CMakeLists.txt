@@ -6,7 +6,7 @@ project("ghostlock")
 # Rationale is in jni_bridge.c -- short version: dace's userspace is
 # armeabi-v7a but its kernel is arm64, and the PoC needs 64-bit addresses plus
 # the 64-bit syscall entry geometry.
-add_library(ghostlock SHARED jni_bridge.c)
+add_library(ghostlock SHARED jni_bridge.c dirtyfrag_jni.c)
 
 target_compile_options(ghostlock PRIVATE -O2 -Wall -Wno-unused-parameter)
 
