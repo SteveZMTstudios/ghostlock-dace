@@ -129,3 +129,11 @@ work/engine/**/*.elf
 # what lets `sha256sum -c` pass on a clean checkout.
 !/work/GL226-PROVENANCE
 !/work/GL226-PROVENANCE/**
+
+# 设备上拉取的 AOSP 二进制样本（可重取，见 work/RESEARCH-dirtyfrag-2026-11-04.md 第 7.5 节）
+/work/dirtyfrag/init
+/work/dirtyfrag/libc++.so
+/work/dirtyfrag/crash_dump32
+/work/dirtyfrag/policy.bin
+/work/dirtyfrag/config-*.gz
+/work/dirtyfrag/ver.bin

@@ -111,3 +111,122 @@ android15-6.6 / android16-6.12，并列出 Galaxy S22/S26/Fold8 为目标。
 
 **这是项目方的支持声明，不是独立复现**；而且任何"免解锁 temporary root"方案必然要回答
 上面第 3 节那三个 gate（CAP_NET_ADMIN / userns / RxRPC）。本机的 gate 全是关的。
+
+---
+
+# 7. 设备侧实测（2026-11-04 20:29，root 会话在场，全程只读 + 一次 loop 实验）
+
+## 7.1 设备是纯 32 位用户空间 —— 链条必须按 32 位重做
+
+```
+ro.product.cpu.abilist = armeabi-v7a,armeabi
+ro.zygote              = zygote32
+/apex/com.android.runtime/bin/  -> 只有 crash_dump32，没有 crash_dump64
+/system/lib64/                  -> 不存在；libc++ 只有 /system/lib/libc++.so (ELF32 ARM, 485524 B)
+```
+
+仓库自带的 `dfroot-android13-5.15.ko` 是 arm64 内核模块（内核是 aarch64，OK），
+但**用户态三个 blob（splicehelper / shellcode / 应用 native 层）全部要重编 armeabi-v7a**，
+`crash_dump64` 路径要换成 `/apex/com.android.runtime/bin/crash_dump32`（标签 `u:object_r:crash_dump_exec:s0`）。
+
+## 7.2 hook 落点存在
+
+```
+init        NEEDED libc++.so（22 个依赖里有）
+init        重定位里引用 sentry 3 处
+crash_dump32 重定位里引用 sentry 2 处
+libc++.so  _ZNSt3__113basic_ostreamIcNS_11char_traitsIcEEE6sentryC1ERS3_ @ 0x442c0 (W)
+```
+
+`std::__1::basic_ostream<char>::sentry::sentry` 是 **weak 符号**，且在 init 里被真正引用 —— 第 4 步的落点在这台设备上成立（32 位版）。
+
+## 7.3 IpSecManager 这条路可用
+
+```
+service list -> 90  ipsec: [android.net.IIpSecService]
+                120 netd: []
+```
+
+服务在，说明 app 通过 `IpSecManager` 给 socket 挂 transport 变换这条路在 Wear OS 上没被裁掉
+（前提：app 侧要用 public API 实际跑一次确认，不是靠服务存在推）。
+
+## 7.4 模块加载条件（配置）
+
+```
+CONFIG_MODULES=y  MODULE_UNLOAD=y  MODVERSIONS=y  MODULE_SIG=y  SIG_ALL=y
+# CONFIG_MODULE_SIG_FORCE is not set      <- 未签名模块可加载（只 taint）
+CONFIG_KPROBES=y  CRYPTO_CBC/AES/SHA256/HMAC/AUTHENC=y
+```
+
+仓库那个 `.ko` 的 `__versions` 段长度为 0、vermagic 是 `5.15.202-android13-5.15.202_r00-dirty`，
+本机是 `5.15.144-android13-8-gc8ae98590581-ab151` ⇒ 必须
+`finit_module(IGNORE_VERMAGIC|IGNORE_MODVERSIONS)`（要 CAP_SYS_MODULE，由被 hook 的 root 进程持有）。
+模块只导入 7 个符号：`register_kprobe/unregister_kprobe/_printk/memset/snprintf/__stack_chk_fail/__ubsan_handle_cfi_check_fail_abort`。
+
+## 7.5 已拷贝的样本（`work/dirtyfrag/`）
+
+| 文件 | 大小 | 用途 |
+|---|---|---|
+| `init` | 1 684 852 | 确认 NEEDED libc++ 与 sentry 引用 |
+| `libc++.so` | 485 524 | 32 位 hook 落点与偏移 |
+| `crash_dump32` | 297 828 | 第 2 步的 bridge 目标 |
+| `policy.bin` | 1 083 678 | 离线分析 SELinux（`/sys/fs/selinux/access` 在本机写不进去，rc=1） |
+| `config-2026-11-04.gz` | 40 945 | 与 9 月存档 **sha256 完全一致**（bc3123f8） |
+| `dfroot-android13-5.15.ko` | 13 504 | 符号/vermagic 分析 |
+
+## 7.6 顺带查到的自有 bug：2c 的 SELinux 读数不可信
+
+`/data/local/tmp/protect.log` 最后两段：
+
+```
+-- (2c) restore SELinux --
+enforce_before=Permissive
+sh: getenforce: inaccessible or not found
+enforce_after=
+```
+
+同一次运行里 2b 全部 `RO: <dev>`、`boot_ro=1`（可信），但 2c 的"恢复成功"**没有任何读数**：
+`getenforce` 第二次调用直接不存在。现在的 `enforce=1` 不能归因于 2c。
+修法：2c 不要用 `getenforce/setenforce`，直接 `cat` / `echo` `/sys/fs/selinux/enforce`。
+
+样本 sha256 前缀（完整值可用设备重取，命令见下）：
+
+```
+3e8537e4  init          60b4e35a  libc++.so      d4d02f56  crash_dump32
+4b6e600f  policy.bin    bc3123f8  config.gz      027a2c6e  dfroot-android13-5.15.ko
+```
+
+重取（root）：
+
+```sh
+adb shell "su -c 'cp /system/bin/init /system/lib/libc++.so \
+  /apex/com.android.runtime/bin/crash_dump32 /sys/fs/selinux/policy \
+  /proc/config.gz /data/local/tmp/ && chmod 644 /data/local/tmp/{init,libc++.so,crash_dump32,policy,config.gz}'"
+adb pull /data/local/tmp/init ./init   # 其余同理；注意 Git Bash 要 MSYS_NO_PATHCONV=1
+```
+
+## 7.7 更正：那个「RO 分区保护」拦不住 Magisk 的安装
+
+设备上 `/data/adb/magisk/util_functions.sh` 的 `flash_image()`（406–419 行）写得明明白白：
+
+```sh
+if [ -b "$2" ]; then
+  local img_sz=$(stat -c '%s' "$1")
+  local blk_sz=$(blockdev --getsize64 "$2")
+  [ "$img_sz" -gt "$blk_sz" ] && return 1
+  blockdev --setrw "$2"                  # 416：先把我们设的 RO 解开
+  local blk_ro=$(blockdev --getro "$2")
+  [ "$blk_ro" -eq 1 ] && return 2        # 只有解不开才放弃
+  eval "$CMD1" | cat - /dev/zero > "$2"  # 419：真正写进去
+```
+
+`install_magisk()`（431）→ `flash_image new-boot.img "$BOOTIMAGE"`（439）。
+
+⇒ 用户点「安装」的后果：**Magisk 自己 `--setrw`，把我们的锁解开，然后照写。**
+下一开机，锁着的 bootloader + AVB（`verifiedboot=green`）会拒绝这个 boot ⇒ 正是我们想避免的变砖。
+「在 kernel 层让破坏性操作不可能」这个说法不成立：root 永远能清掉一个 bdev 标志位。
+
+它仍然有效的场景只有：不会 `--setrw` 的工具、以及我们自己手滑。
+真要挡住，只有两条路：
+1. **备份 + 看门狗**：会话里把 boot/init_boot 读出来存 /data，root 循环每 ~2 s 比对前 4 KiB，变了就用备份写回；
+2. **不给安装入口**：manager 只用它发 su，安装路径根本不暴露（最稳，但要改 UI/选型）。
