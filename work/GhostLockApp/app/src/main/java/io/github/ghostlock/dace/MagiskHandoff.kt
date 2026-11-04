@@ -226,6 +226,40 @@ object MagiskHandoff {
                 append("\$T blockdev --setro \"\$dev\" 2>&1 && echo \"  RO: \$dev\" || echo \"  FAIL: \$dev\"; ")
                 append("done; done")
                 append("; echo \"boot_ro=\$(blockdev --getro /dev/block/by-name/boot 2>&1)\"")
+                // 2b2. THE RO FLAG ALONE IS NOT ENOUGH, AND THAT IS MEASURED,
+                //      NOT ASSUMED.  Magisk's own flash_image() clears it before
+                //      writing: util_functions.sh:416 `blockdev --setrw "$2"`,
+                //      then it re-reads --getro only to decide whether to abort,
+                //      then cats the image in.  A bit root can clear is not a lock.
+                //
+                //      What it CANNOT clear is a target that is too small. Point
+                //      by-name/{boot,init_boot,vendor_boot} at a 512-byte loop
+                //      device and flash_image() exits on its own first guard,
+                //      `[ "$img_sz" -gt "$blk_sz" ] && return 1`, having written
+                //      nothing.  Note this deliberately keeps the path a BLOCK
+                //      device: if the node is simply deleted, the function falls
+                //      into its `else` branch ("Not block or char device, storing
+                //      image"), cats the whole image into /dev -- tmpfs, i.e. RAM
+                //      -- and still returns 0.  Deleting the partition was tried
+                //      on boot (BLKPG_DEL) and rejected for exactly that reason.
+                //
+                //      Destroy nothing: real nodes are untouched, the loop is
+                //      backed by a 512-byte file in the payload home, and a
+                //      reboot lets ueventd recreate the symlinks.
+                append("; echo '-- (2b2) pinning install targets --'")
+                append("; for part in boot init_boot vendor_boot; do ")
+                append("for dev in /dev/block/by-name/\$part /dev/block/bootdevice/by-name/\$part; do ")
+                append("[ -L \"\$dev\" ] || continue; ")
+                append("real=\$(readlink -f \"\$dev\" 2>/dev/null); ")
+                append("case \"\$real\" in /dev/block/loop*) echo \"  PIN-SKIP: \$dev\"; continue;; esac; ")
+                append("tf=\"\$H/.pin_\$part\"; \$T dd if=/dev/zero of=\"\$tf\" bs=512 count=1 2>/dev/null; ")
+                append("lp=\$(\$T losetup -f 2>/dev/null); ")
+                append("[ -n \"\$lp\" ] || { echo '  PIN-FAIL: no free loop'; continue; }; ")
+                append("\$T losetup \"\$lp\" \"\$tf\" 2>/dev/null || { echo \"  PIN-FAIL: losetup \$lp\"; continue; }; ")
+                append("\$T blockdev --setro \"\$real\" 2>/dev/null; ")
+                append("\$T ln -sfn \"\$lp\" \"\$dev\" && echo \"  PIN: \$dev -> \$lp\"")
+                append("done; done")
+                append("; echo \"pin_boot=\$(readlink /dev/block/by-name/boot 2>&1) size=\$(blockdev --getsize64 /dev/block/by-name/boot 2>&1)\"")
             } else {
                 append("; echo '  (disabled by pref)'")
             }

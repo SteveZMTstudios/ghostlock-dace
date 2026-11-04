@@ -230,3 +230,50 @@ if [ -b "$2" ]; then
 真要挡住，只有两条路：
 1. **备份 + 看门狗**：会话里把 boot/init_boot 读出来存 /data，root 循环每 ~2 s 比对前 4 KiB，变了就用备份写回；
 2. **不给安装入口**：manager 只用它发 su，安装路径根本不暴露（最稳，但要改 UI/选型）。
+
+## 7.8 让安装必然失败：把 by-name 指到 512 字节的 loop
+
+`chattr` 不是缺指令（Toybox 0.8.6 有），是 devtmpfs 不支持 inode flag：
+
+```
+# chattr +i /dev/block/by-name/boot
+chattr: read flags of '/dev/block/by-name/boot': Operation not supported on transport endpoint
+```
+
+而且即便支持，`+i` 保护的是 inode，不是块设备里的内容。
+
+分区级 `blockdev --setro` 是真有效的（loop 分区实测：写入 `write error: Operation not permitted`，
+0 字节落地）。它唯一的破口就是 Magisk 自己第 416 行的 `blockdev --setrw`。
+
+「锁分区表」（BLKPG_DEL_PARTITION）**试过，否决**：删除表项确实成功（`ok del p6`，节点消失），
+`add` 也能原样恢复；但 Magisk 的 `flash_image()` 在 `[ -b "$2" ]` 为假时走 `else` 分支——
+
+```sh
+else
+  ui_print "- Not block or char device, storing image"
+  eval "$CMD1" > "$2" 2>/dev/null
+fi
+return 0
+```
+
+也就是说它会把整张 boot 镜像当普通文件写进 `/dev`（tmpfs，等于内存），**并且返回 0 报成功**。
+这条路会让设备看起来装好了、实际没写，还吃掉一份镜像大小的内存。已在真机 boot 分区上验证删除/恢复，
+然后放弃该方案。
+
+最终方案（已实测 6 条路径全部成功，随后恢复原状）：
+
+```
+by-name/{boot,init_boot,vendor_boot}  ->  512 字节文件上的 loop 设备
+```
+
+`flash_image()` 的第一条 guard 就命中：
+
+```
+[ "$img_sz" -gt "$blk_sz" ] && return 1
+```
+
+返回 1 = 安装直接失败，一个字节都不写；`blockdev --setrw` 对它无效（它不是 RO 标志，尺寸改不了）；
+真实节点与 GPT 均未被触碰，重启时 ueventd 重建链接。
+
+代码落在 `MagiskHandoff.kt` 的 step 2b2（`Jailbreak.protectBoot` 控制），编译通过，
+下一次成功 handoff 自动生效。
