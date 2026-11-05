@@ -318,3 +318,24 @@ out:
     if (rc == 0) LOGI("bridge sent spi=%u encap=%d off=%d", (unsigned) spi, encap_port, offset);
     return rc;
 }
+
+/* Upstream's createOrphanProcess(): the grandchild is reparented to init, and
+ * its exit is what makes init's main thread (uid 0, tid 1) run a streamed
+ * LOG(...) -- i.e. the function our hook sits in.  Without this the hook only
+ * fires when init happens to log on its own, which on a quiet watch can be many
+ * minutes.  Measured 2026-11-05 19:54: without it, nothing for 88 minutes;
+ * with it, /dev/df appeared within 4 s. */
+JNIEXPORT jint JNICALL
+Java_io_github_ghostlock_dace_DirtyFrag_nativeSpawnOrphan(JNIEnv *env, jclass cls) {
+    (void) env; (void) cls;
+    pid_t pid = fork();
+    if (pid < 0) return -errno;
+    if (pid == 0) {
+        pid_t grandchild = fork();
+        if (grandchild == 0) { sleep(1); _exit(0); }
+        _exit(0);
+    }
+    int st = 0;
+    while (waitpid(pid, &st, 0) < 0 && errno == EINTR) { }
+    return 0;
+}
