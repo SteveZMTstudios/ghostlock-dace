@@ -283,9 +283,11 @@ object RootProbe {
         // may speak, and one that refuses is reported as the reason rather than
         // silently dropped: a probe that hides its weakest link is exactly how
         // this reported "ROOTED" on a device with no root at all.
-        val notes = ArrayList<String>(2)
+        val notes = ArrayList<String>(3)
         beacon(ctx, notes)?.let { return it }
         token(ctx, notes)?.let { return it }
+        // LAST RUNG, and the only one that can see a DirtyFrag session.
+        suRung(ctx, notes)?.let { return it }
         // Every rung was evaluated and none of them claims root FOR THIS BOOT.
         // That is an answer, not the absence of one: a channel that does not
         // exist and a beacon that belongs to a previous boot are exactly what
@@ -294,6 +296,39 @@ object RootProbe {
         // not rooted -- UNKNOWN is reserved for the probe itself failing, see
         // probe().
         return Result(State.NOT_ROOTED, notes.firstOrNull() ?: "no root evidence in this boot")
+    }
+
+    /**
+     * `su -c id` from this app.
+     *
+     * The two rungs above are the GhostLock payload's own artefacts: a file
+     * channel and a uid beacon.  A DirtyFrag run produces neither -- it hands
+     * root to Magisk and exits -- so on that route the chip said 未越狱 for a
+     * session that was serving root to `adb shell`, which is the kind of lie
+     * that makes every later measurement suspect.
+     *
+     * Magisk's policy table is per-UID, so this answers ROOTED only if the
+     * hand-off wrote a row for THIS app's uid (MagiskHandoff.buildCommand does).
+     * That is deliberate: the rung tests the thing the user cares about -- can
+     * this app act as root -- rather than the existence of a daemon somewhere.
+     *
+     * It runs last because it costs a fork+exec (tens of ms) and because on a
+     * device with no `su` at all it fails immediately with ENOENT.
+     */
+    private fun suRung(ctx: Context, notes: MutableList<String>): Result? {
+        val out = runCatching { JailbreakActions.suExec("id", 3_000) }.getOrNull()
+        if (out.isNullOrBlank()) {
+            notes.add("su: no answer")
+            return null
+        }
+        val text = out.trim()
+        if (Regex("""\buid=0\b""").containsMatchIn(text)) {
+            val res = Result(State.ROOTED, "su: ${text.take(72)}")
+            record(res)
+            return res
+        }
+        notes.add("su: not root (${text.take(48)})")
+        return null
     }
 
     private fun fresh() = System.currentTimeMillis() - cachedAt < FULL_TTL_MS

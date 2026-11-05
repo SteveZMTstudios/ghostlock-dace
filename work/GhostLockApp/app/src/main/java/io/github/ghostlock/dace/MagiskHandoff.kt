@@ -154,7 +154,7 @@ object MagiskHandoff {
 
         // 4. One channel command does the whole bring-up, so the transcript is a
         //    single file and there is no per-step round-trip latency.
-        val cmd = buildCommand(ctx, home, enable, asm, apk, managerUid)
+        val cmd = buildCommand(ctx, home, enable, asm, apk, managerUid, ctx.applicationInfo.uid)
         val r = RootChannel.execIn(home, cmd, CHANNEL_TIMEOUT_MS)
             ?: return Outcome(false, home, "channel did not answer the handoff command")
 
@@ -197,6 +197,7 @@ object MagiskHandoff {
         asm: File?,
         apk: String?,
         managerUid: Int?,
+        appUid: Int,
     ): String {
         val q = { s: String -> "'" + s.replace("'", "'\\''") + "'" }
         val transcript = File(home, "magisk-handoff.log")
@@ -227,14 +228,26 @@ object MagiskHandoff {
             //     inodes match, without which magiskd rejects every client.
             append("; echo '-- (2) bring-up: magisk-enable.sh --'")
             append("; GHOSTLOCK_MAGISK_HOME=\"\$M\" sh \"\$EN\"; echo \"enable_rc=\$?\"")
-            // The manager's own su policy (Allow = 2; v30.7's enum is
-            // Query=0 Deny=1 Allow=2 Restrict=3, and until=0 never expires).
-            // magisk-enable.sh tries this with `dumpsys package`, which cannot
-            // work in this context, so the UID comes from the app domain.
-            if (managerUid != null && managerUid > 0) {
+            // su policy rows (Allow = 2; v30.7's enum is Query=0 Deny=1 Allow=2
+            // Restrict=3, and until=0 never expires).
+            //
+            // TWO uids, and the second one is the whole point of the exercise:
+            //
+            //   * the manager, because magisk-enable.sh tries to resolve it with
+            //     `dumpsys package`, which cannot work from a kernel-domain
+            //     child, so the UID is handed over from the app side;
+            //   * THIS app.  Without it the session serves root to `adb shell`
+            //     and to the manager and says "not rooted" on its own home
+            //     screen -- measured 2026-11-06 01:1x: after a perfectly good
+            //     run the chip still read 未越狱, because RootProbe asks `su` and
+            //     magisk's table is per-UID with no row for us.
+            val allowUids = listOfNotNull(managerUid?.takeIf { it > 0 }, appUid.takeIf { it > 0 })
+                .distinct()
+            if (allowUids.isNotEmpty()) {
                 append("; MAGISKTMP=/debug_ramdisk \"\$M/magisk\" --sqlite ")
-                append("\"INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) ")
-                append("VALUES ($managerUid,2,0,1,1);\" 2>&1 | tail -1; echo \"manager_policy_rc=\$?\"")
+                append("\"INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) VALUES ")
+                append(allowUids.joinToString(",") { "($it,2,0,1,1)" })
+                append(";\" 2>&1 | tail -1; echo \"policy_rc=\$?\"")
             }
             // 4d. verdict, in the terms the milestone used.
             //
@@ -340,7 +353,18 @@ object MagiskHandoff {
      * `date`, `id`, `ps` and `grep` are simply not found and the transcript is
      * one line long.
      */
-    fun writeDfScript(ctx: Context): Pair<String, String>? {
+    /**
+     * What writeDfScript produced.  [nonce] is the fix for a race that cost a
+     * whole shot on 2026-11-06 01:37: the caller used to poll the transcript for
+     * `dfh-end`, but the file still held the PREVIOUS run's transcript (pid=6820,
+     * from an hour earlier), so the poll returned after 1 s and the caller
+     * restored libc++.so while the payload was still executing out of the page it
+     * reverted.  The module had loaded, the script never ran, and enforcing was
+     * left at 0.  A per-run token cannot be satisfied by an old file.
+     */
+    data class Script(val path: String, val log: String, val nonce: String)
+
+    fun writeDfScript(ctx: Context): Script? {
         val home = ctx.createDeviceProtectedStorageContext().filesDir
         home.mkdirs()
         val enable = stage(ctx, "ghostlock/magisk-enable.sh", home, "magisk-enable.sh") ?: return null
@@ -353,24 +377,30 @@ object MagiskHandoff {
             runCatching { ctx.packageManager.getApplicationInfo(p, 0).uid }.getOrNull()
         }
 
-        val cmd = buildCommand(ctx, home, enable, asm, apk, managerUid)
+        val cmd = buildCommand(ctx, home, enable, asm, apk, managerUid, ctx.applicationInfo.uid)
         val log = File(home, "df-handoff.log")
+        // The transcript is append-free but its previous content survives until
+        // the script's own `exec >` truncates it, i.e. until the script starts.
+        // Removing it here closes that window as well as the nonce does.
+        runCatching { log.delete() }
+        val nonce = java.util.UUID.randomUUID().toString().replace("-", "").take(10)
         val f = File(home, "dfh.sh")
         f.writeText(
             buildString {
                 append("#!/system/bin/sh\n")
                 append("export PATH=/system/bin:/system/xbin:/vendor/bin\n")
                 append("exec > ").append(log.absolutePath).append(" 2>&1\n")
-                append("echo \"dfh start uid=\$(id -u) enforce=\$(getenforce) pid=\$\$ ppid=\$PPID\"\n")
+                append("echo \"dfh start nonce=").append(nonce)
+                append(" uid=\$(id -u) enforce=\$(getenforce) pid=\$\$ ppid=\$PPID\"\n")
                 append("echo \"dfh home=").append(home.absolutePath).append("\"\n")
                 append(cmd).append("\n")
-                append("echo dfh-end\n")
+                append("echo dfh-end:").append(nonce).append("\n")
             }
         )
         f.setReadable(true, false)
         f.setExecutable(true, true)
         Log.i(TAG, "df-script: ${f.absolutePath} (${f.length()} B) apk=$apk uid=$managerUid")
-        return f.absolutePath to log.absolutePath
+        return Script(f.absolutePath, log.absolutePath, nonce)
     }
 
     // ------------------------------------------------------------- staging

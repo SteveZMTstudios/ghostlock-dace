@@ -278,6 +278,23 @@ object DirtyFrag {
             RandomAccessFile(f, "r").use { it.seek(payloadOff.toLong()); it.readFully(oldPayload) }
         }.onFailure { return "df-$tag: cannot read $LIBCXX ($it)" }
 
+        // Keep the bytes we are about to destroy.  restorePatches() puts them
+        // back once the hand-off has run: leaving libc++.so patched means every
+        // process that starts afterwards enters a foreign function first, and a
+        // soft reboot restarts every process -- so "reversible by reboot" is not
+        // good enough when the reboot is the thing being interrupted.
+        runCatching {
+            java.io.DataOutputStream(
+                java.io.BufferedOutputStream(
+                    File(ctx.createDeviceProtectedStorageContext().filesDir, RESTORE_LIBC).outputStream()
+                )
+            ).use { o ->
+                o.writeInt(RESTORE_MAGIC)
+                o.writeInt(hookOff); o.write(oldHook)
+                o.writeInt(payloadOff); o.write(oldPayload)
+            }
+        }.onFailure { return "df-$tag: cannot save restore data ($it)" }
+
         val regionHook = hookRegion.copyOfRange(0, 4) + oldHook.copyOfRange(4, 16)
         val regionPayload = payload + oldPayload.copyOfRange(payload.size, payloadRegion.size)
 
@@ -360,6 +377,9 @@ object DirtyFrag {
     // directly -- no linker64 involved -- which is why it does not have to be
     // rebuilt for this 32-bit userspace.
     private const val CRASH_DUMP = "/apex/com.android.runtime/bin/crash_dump32"
+    private const val RESTORE_LIBC = "df-restore-libcxx.bin"
+    private const val RESTORE_HELPER = "df-restore-helper.bin"
+    private const val RESTORE_MAGIC = 0x44465231     // "DFR1"
     private const val HELPER_ASSET = "splicehelper"
 
     // Candidates for the vendor_file the module gets written into.  Order is
@@ -449,6 +469,21 @@ object DirtyFrag {
         if (blob.size < 64) return "df-bridge: helper asset is ${blob.size} bytes"
 
         val f = File(CRASH_DUMP)
+        // Save the head we are about to overwrite: crash_dump32 is the collector
+        // for EVERY 32-bit crash, and while our helper sits there the tombstone
+        // path is dead ("crash_dump helper failed to exec") -- which is precisely
+        // the evidence needed when a later step goes wrong.  Unlike vendor_file,
+        // this path is readable by the app, so the copy costs nothing but a file.
+        val head = ByteArray(blob.size)
+        runCatching {
+            RandomAccessFile(f, "r").use { it.seek(0); it.readFully(head) }
+            java.io.DataOutputStream(
+                java.io.BufferedOutputStream(
+                    File(ctx.createDeviceProtectedStorageContext().filesDir, RESTORE_HELPER).outputStream()
+                )
+            ).use { o -> o.writeInt(RESTORE_MAGIC); o.write(head) }
+        }.onFailure { return "df-bridge: cannot save $CRASH_DUMP head ($it)" }
+
         val pad = (16 - blob.size % 16) % 16
         val oldTail = ByteArray(pad)
         runCatching {
@@ -592,9 +627,112 @@ object DirtyFrag {
      * says so when it does not -- otherwise the failure mode is "the chain ran
      * and nothing happened", which has cost days before.
      */
+    /**
+     * Put libc++.so and crash_dump32 back the way they were.
+     *
+     * Both were patched in the page cache and both used to stay patched after a
+     * successful run.  That is wrong for two separate reasons:
+     *
+     *   * the hook turns `sentry` into a jump into our payload for EVERY process
+     *     that constructs an ostream sentry.  Non-init callers fail the gate,
+     *     replay the displaced instructions and return, so it is invisible --
+     *     until the day it is not, and then it is invisible in the other sense;
+     *   * crash_dump32 is the collector for every 32-bit crash.  With the helper
+     *     sitting there, `Fatal signal 6` is followed by `crash_dump helper
+     *     failed to exec` and the tombstone is simply gone -- measured
+     *     2026-11-06 01:21, while a boot loop was in progress, i.e. exactly when
+     *     it was needed and exactly why that loop could not be diagnosed.
+     *
+     * Order matters.  libc++: the HOOK goes back first, so nothing can branch
+     * into a payload that is about to become a wide-character istream again.
+     * crash_dump32: descending, so the ELF header -- the thing that makes the
+     * file executable at all -- is written last.  Every block is read back and
+     * compared before the next one goes in, which is possible here because the
+     * app can open this file (unlike vendor_file, which is why steps 2 and 3
+     * need the bridge at all).
+     */
+    fun restorePatches(ctx: Context): String {
+        val de = ctx.createDeviceProtectedStorageContext()
+
+        val libc = runCatching {
+            java.io.DataInputStream(
+                java.io.BufferedInputStream(File(de.filesDir, RESTORE_LIBC).inputStream())
+            ).use { i ->
+                require(i.readInt() == RESTORE_MAGIC) { "bad magic" }
+                val hookOff = i.readInt()
+                val hook = ByteArray(16).also { i.readFully(it) }
+                val payOff = i.readInt()
+                Triple(hookOff, hook, payOff to i.readBytes())
+            }
+        }.getOrElse { return "df-restore: libc++ copy unusable ($it)" }
+        val hookOff = libc.first
+        val hook = libc.second
+        val payOff = libc.third.first
+        val payBytes = libc.third.second
+
+        val esp = runCatching { Esp(ctx) }.getOrElse { return "df-restore: ipsec: $it" }
+        try {
+            val f = File(LIBCXX)
+            var sent = 0
+            for ((base, bytes) in listOf(hookOff to hook, payOff to payBytes)) {
+                var o = 0
+                while (o < bytes.size) {
+                    val want = bytes.copyOfRange(o, o + 16)
+                    val cur = ByteArray(16)
+                    RandomAccessFile(f, "r").use { it.seek((base + o).toLong()); it.readFully(cur) }
+                    val rc = esp.send(LIBCXX, base + o, esp.iv(cur, want))
+                    if (rc != 0) return "df-restore: libc++ send at ${Integer.toHexString(base + o)} rc=$rc"
+                    o += 16
+                    sent++
+                }
+            }
+            Thread.sleep(250)
+            val hookNow = ByteArray(16)
+            val payNow = ByteArray(payBytes.size)
+            RandomAccessFile(f, "r").use { it.seek(hookOff.toLong()); it.readFully(hookNow) }
+            RandomAccessFile(f, "r").use { it.seek(payOff.toLong()); it.readFully(payNow) }
+            val libcOk = hookNow.contentEquals(hook) && payNow.contentEquals(payBytes)
+
+            // 2192 is a whole number of blocks (137), so there is no tail to pad.
+            val head = runCatching {
+                java.io.DataInputStream(
+                    java.io.BufferedInputStream(File(de.filesDir, RESTORE_HELPER).inputStream())
+                ).use { i ->
+                    require(i.readInt() == RESTORE_MAGIC) { "bad magic" }
+                    i.readBytes()
+                }
+            }.getOrElse { return "df-restore: libc++ ok=$libcOk, crash_dump32 copy unusable ($it)" }
+
+            val cd = File(CRASH_DUMP)
+            var blocks = 0
+            var failAt = -1
+            var off = head.size - 16
+            while (off >= 0) {
+                val want = ByteArray(16)
+                head.copyOfRange(off, off + 16).copyInto(want)
+                val cur = ByteArray(16)
+                RandomAccessFile(cd, "r").use { it.seek(off.toLong()); it.readFully(cur) }
+                val rc = esp.send(CRASH_DUMP, off, esp.iv(cur, want))
+                if (rc != 0) { failAt = off; break }
+                val back = ByteArray(16)
+                RandomAccessFile(cd, "r").use { it.seek(off.toLong()); it.readFully(back) }
+                if (!back.contentEquals(want)) { failAt = off; break }
+                off -= 16
+                blocks++
+            }
+            val line = "df-restore: libc++ sent=$sent ok=$libcOk | crash_dump32 blocks=$blocks/137" +
+                (if (failAt >= 0) " FAILED at 0x${Integer.toHexString(failAt)}" else " all_ok")
+            Log.i(TAG, line)
+            persist(ctx, line)
+            return line
+        } finally {
+            esp.close()
+        }
+    }
+
     /** Pre-flight only: write the hand-off script and syntax-check it.  No
      *  patching, no trigger, no reboot -- so a broken script costs nothing. */
-    fun prepareScript(ctx: Context): String = writeHandoff(ctx)?.third ?: "!! cannot stage handoff scripts"
+    fun prepareScript(ctx: Context): String = writeHandoff(ctx)?.second ?: "!! cannot stage handoff scripts"
 
     /**
      * The script the payload execs once the module has cleared enforcing, plus
@@ -610,9 +748,10 @@ object DirtyFrag {
      * The `sh -n` is not belt-and-braces: it caught a missing `; ` that had been
      * shipping since the boot-protection step was written (2026-11-05 23:58).
      */
-    private fun writeHandoff(ctx: Context): Triple<String, String, String>? {
-        val r = MagiskHandoff.writeDfScript(ctx) ?: return null
-        val (path, logPath) = r
+    private fun writeHandoff(ctx: Context): Pair<MagiskHandoff.Script, String>? {
+        val script = MagiskHandoff.writeDfScript(ctx) ?: return null
+        val path = script.path
+        val logPath = script.log
         // Static gate, on the device, before anything is triggered.  The script
         // is assembled from a 60-append string builder; a stray quote in it has
         // already produced one silent no-op handoff (the `&;` parse error on
@@ -625,32 +764,56 @@ object DirtyFrag {
         }.getOrElse { "sh -n failed to run: $it" }
         val where = if (path == HANDOFF_PATH) "$path -> $logPath"
         else "$path  WARNING: payload has $HANDOFF_PATH baked in"
-        return Triple(path, logPath, "$where  [$syntax]")
+        return script to "$where  [$syntax]"
     }
 
     fun runChain(ctx: Context, log: (String) -> Unit) {
         val h = writeHandoff(ctx)
-        log("df-chain: handoff " + (h?.third ?: "<no script>"))
+        val script = h?.first
+        log("df-chain: handoff " + (h?.second ?: "<no script>"))
         log(bridgeInstall(ctx))
         log(bridgeWriteCarrier(ctx))
         log(hookLibcxxStage2(ctx))
         val t0 = System.currentTimeMillis()
         spawnOrphan()
-        // The hand-off runs as a child of init; how long it takes is not ours to
-        // choose (magiskpolicy + magiskd bring-up).  25 s is the observed upper
-        // bound on this watch, and the transcript is read afterwards either way.
-        Thread.sleep(25000)
+
+        // Wait for the script to finish, then put both patched files back.  The
+        // hand-off is what needs root; the patches are what it cost, and there is
+        // no reason to keep paying for them after `dfh-end`.
+        val logFile = script?.log?.let { File(it) }
+        val endMark = script?.let { "dfh-end:" + it.nonce }
+        var finished = false
+        val deadline = System.currentTimeMillis() + 90_000
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(1000)
+            val txt = runCatching { logFile?.takeIf { it.isFile }?.readText() }.getOrNull()
+            // Only THIS run's token counts.  A previous transcript (or a torn
+            // one) can contain `dfh-end` and nothing else useful; accepting it
+            // restored libc++.so while the payload was still running out of that
+            // page -- 2026-11-06 01:37, module loaded, script never executed.
+            if (txt != null && endMark != null && txt.contains(endMark)) { finished = true; break }
+        }
+        val elapsed = System.currentTimeMillis() - t0
+        log("df-chain: script finished=$finished after $elapsed ms")
+        log(restorePatches(ctx))
+
+        // The chip reads RootProbe, and its rungs are the payload's file channel
+        // and beacons -- none of which a df run leaves behind.  Re-probe live so
+        // the home screen stops saying 未越狱 for a session that answers `su`.
+        val probe = RootProbe.probe(ctx, live = true)
+        log("df-chain: root probe -> ${probe.state} (${probe.evidence.take(90)})")
+
         val tail = runCatching {
-            val f = h?.second?.let { File(it) }
             when {
-                f == null -> "<no transcript path>"
-                !f.exists() -> "<absent: the root child never ran the script>"
-                else -> f.readText().takeLast(1600)
+                logFile == null -> "<no transcript path>"
+                !logFile.isFile -> "<absent: the root child never ran the script>"
+                else -> logFile.readText().takeLast(1200)
             }
         }.getOrElse { "unreadable: $it" }
-        log("df-chain: waited ${System.currentTimeMillis() - t0} ms, transcript:")
+        log("df-chain: transcript:")
         log(tail)
     }
+
 
     /** The verdict has to survive a panic that takes logcat with it. */
     private fun persist(ctx: Context, line: String) {
