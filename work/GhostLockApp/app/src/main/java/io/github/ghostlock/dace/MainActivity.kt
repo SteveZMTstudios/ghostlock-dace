@@ -301,6 +301,19 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { log(r) }
             }.start()
         }
+        // Steps 2+3: write the helper into crash_dump32, then ask it to read a
+        // vendor_file.  Bytes back = exec + domain transition + vendor open all
+        // worked.
+        //   am start ... --ez dfbridge true
+        if (b.getBoolean("dfbridge", false)) {
+            Thread {
+                val a = DirtyFrag.bridgeInstall(this)
+                val c = DirtyFrag.bridgeRead(this)
+                val d = if (c.contains("FAILED")) "df-ko: skipped, bridge read failed"
+                        else DirtyFrag.bridgeWriteCarrier(this)
+                runOnUiThread { log("$a\n$c\n$d") }
+            }.start()
+        }
         // One command through the adb channel, so the door can be proven
         // without tapping anything:
         //   am start ... --es adbshell "getprop ro.build.version.release"
