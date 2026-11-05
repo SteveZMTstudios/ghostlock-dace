@@ -832,7 +832,26 @@ object DirtyFrag {
         }
         val elapsed = System.currentTimeMillis() - t0
         log("df-chain: script finished=$finished after $elapsed ms")
-        log(restorePatches(ctx))
+        // Restore ONLY when the payload is provably not executing out of the page
+        // we are about to rewrite:
+        //
+        //   finished      -> C1 already exec'd the script, so init's thread left
+        //                    our code long ago; safe.
+        //   no /dev/df    -> the mutex was never created, the payload never ran;
+        //                    safe.
+        //   /dev/df but no end mark -> C1 may still be blocked in wait4 *inside*
+        //                    that page.  Rewriting it is exactly the race that
+        //                    killed a run at 01:37 (thread returned into getline's
+        //                    bytes and died before execve).  So do not touch it:
+        //                    the patches die at reboot, and a live hook that gates
+        //                    on getpid()==1 is survivable, a panicking init is not.
+        if (finished || !File("/dev/df").exists()) {
+            log(restorePatches(ctx))
+        } else {
+            log("df-chain: NOT restoring -- /dev/df exists but no end mark, the " +
+                "payload may still be inside the page being restored. Patches die " +
+                "at reboot; hard reboot if the chain is needed again.")
+        }
         log(initFdInvariant())
 
         // The chip reads RootProbe, and its rungs are the payload's file channel
