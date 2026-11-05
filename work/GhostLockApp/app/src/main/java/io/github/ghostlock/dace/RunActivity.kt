@@ -99,6 +99,7 @@ class RunActivity : ComponentActivity() {
             WearRunScreen()
         }
 
+        Log.i("GhostLock", "RunActivity.onCreate")
         maybeAutorun(intent)
     }
 
@@ -116,6 +117,7 @@ class RunActivity : ComponentActivity() {
     }
 
     private fun maybeAutorun(intent: Intent?) {
+        Log.i("GhostLock", "autorun? intent=$intent autorun=${intent?.getBooleanExtra("autorun", false)} route=${intent?.getStringExtra("route")}")
         if (intent?.getBooleanExtra("autorun", false) != true) return
         // Runtime recipe override, same contract as MainActivity: lets a run be
         // reconfigured (e.g. GHOSTLOCK_ROUTE=tcp) without rebuilding.  The

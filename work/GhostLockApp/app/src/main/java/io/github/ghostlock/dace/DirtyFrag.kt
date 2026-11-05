@@ -557,7 +557,41 @@ fun hookLibcxx(ctx: Context): String = install(
      * only, which is exactly the mistake that made the first device runs
      * unreadable.
      */
+    /**
+     * Written to DE storage before the module fires; the module's usermodehelper
+     * execs it as `/system/bin/sh <path>` with uid 0, after enforcing is already
+     * 0.  Its first line must therefore be a redirection: the helper's stdout
+     * has nowhere to go otherwise (measured 2026-11-05: insmod's own error
+     * message landed in an fd that SELinux denied, and was lost).
+     *
+     * This is the whole reason the handoff lives here and not in the module:
+     * the kernel only has to know one path.
+     */
+    private fun writeHandoff(ctx: Context): String {
+        val de = ctx.createDeviceProtectedStorageContext()
+        de.filesDir.mkdirs()
+        val f = File(de.filesDir, "df-handoff.sh")
+        f.writeText(
+            """
+            #!/system/bin/sh
+            exec > /data/local/tmp/df-handoff.txt 2>&1
+            echo "umh uid=${'$'}(id -u) enforce=${'$'}(cat /sys/fs/selinux/enforce)"
+            echo "argv0=${'$'}0"
+            M=/data/adb/magisk
+            if [ -x "${'$'}M/magiskpolicy" ]; then
+              echo "-- magiskpolicy --magisk --live --"
+              "${'$'}M/magiskpolicy" --magisk --live; echo "policy_rc=${'$'}?"
+              echo "runcon=${'$'}(runcon u:r:magisk:s0 /system/bin/true 2>&1; echo rc=${'$'}?)"
+            else
+              echo "!! no magiskpolicy at ${'$'}M -- runtime not assembled"
+            fi
+            """.trimIndent() + "\n"
+        )
+        return f.absolutePath
+    }
+
     fun runChain(ctx: Context, log: (String) -> Unit) {
+        log("df-chain: handoff script at " + writeHandoff(ctx))
         log(bridgeInstall(ctx))
         log(bridgeWriteCarrier(ctx))
         log(hookLibcxxStage2(ctx))
