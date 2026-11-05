@@ -278,6 +278,23 @@ object DirtyFrag {
             RandomAccessFile(f, "r").use { it.seek(payloadOff.toLong()); it.readFully(oldPayload) }
         }.onFailure { return "df-$tag: cannot read $LIBCXX ($it)" }
 
+        // REFUSE TO SAVE A COPY THAT IS ALREADY OURS.
+        //
+        // Measured 2026-11-06 02:51: two chains ran (see RunActivity.maybeAutorun)
+        // and their install() calls interleaved: the second one read the first
+        // one's patch as if it were the original, saved it under
+        // df-restore-libcxx.bin, and from then on restorePatches() dutifully
+        // restored the hook -- `libc++ sent=21 ok=true` while `dd` at 0x432c0
+        // still showed ff f7 e6 ba.  A backup taken from a dirty source is worse
+        // than no backup, because it makes the restore look successful.
+        if (oldHook.copyOfRange(0, 4).contentEquals(STAGE2_HOOK)) {
+            return "df-$tag: already patched (hook present) -- reboot or dfrestore first"
+        }
+        val payMagic = hexToBytes(STAGE2_PAYLOAD_HEX).copyOfRange(0, 16)
+        if (oldPayload.copyOfRange(0, 16).contentEquals(payMagic)) {
+            return "df-$tag: already patched (payload present) -- reboot or dfrestore first"
+        }
+
         // Keep the bytes we are about to destroy.  restorePatches() puts them
         // back once the hand-off has run: leaving libc++.so patched means every
         // process that starts afterwards enters a foreign function first, and a
@@ -477,6 +494,12 @@ object DirtyFrag {
         val head = ByteArray(blob.size)
         runCatching {
             RandomAccessFile(f, "r").use { it.seek(0); it.readFully(head) }
+            // Same trap as libc++: if the head we just read IS our helper, a
+            // previous attempt already won and saving it would make restore a
+            // no-op that reports success.
+            if (head.contentEquals(blob)) {
+                return "df-bridge: crash_dump32 already carries the helper -- reboot first"
+            }
             java.io.DataOutputStream(
                 java.io.BufferedOutputStream(
                     File(ctx.createDeviceProtectedStorageContext().filesDir, RESTORE_HELPER).outputStream()

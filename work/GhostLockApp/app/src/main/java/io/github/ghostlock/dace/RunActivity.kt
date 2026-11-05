@@ -116,9 +116,33 @@ class RunActivity : ComponentActivity() {
         maybeAutorun(intent)
     }
 
+    private companion object {
+        /** Routes that have already started a run in this process.  See maybeAutorun. */
+        val firedRoutes = java.util.Collections.synchronizedSet(HashSet<String>())
+    }
+
     private fun maybeAutorun(intent: Intent?) {
         Log.i("GhostLock", "autorun? intent=$intent autorun=${intent?.getBooleanExtra("autorun", false)} route=${intent?.getStringExtra("route")}")
         if (intent?.getBooleanExtra("autorun", false) != true) return
+
+        // ONE AUTORUN PER ROUTE PER PROCESS.
+        //
+        // This function is called from BOTH onCreate and onNewIntent, because the
+        // activity is launchMode=singleTask-ish for Wear: starting it while it
+        // already exists delivers the intent again instead of creating it, and a
+        // configuration change re-runs onCreate with the same extras.  Neither is
+        // a user action, and both used to start a second chain.
+        //
+        // Measured 2026-11-06 02:47, one tap: two complete runChain sequences.
+        // The second one re-patched libc++.so after the first had already restored
+        // it, then correctly refused to restore (its own end mark could never
+        // arrive -- /dev/df already existed, so the payload could not run again)
+        // and left a live hook in a system library.
+        val key = intent.getStringExtra("route") ?: "shizuku"
+        if (!firedRoutes.add(key)) {
+            Log.i("GhostLock", "autorun: route=$key already fired in this process, ignoring")
+            return
+        }
         // Runtime recipe override, same contract as MainActivity: lets a run be
         // reconfigured (e.g. GHOSTLOCK_ROUTE=tcp) without rebuilding.  The
         // Shizuku route needs this too -- multicast is the offsets-driven default
@@ -140,12 +164,13 @@ class RunActivity : ComponentActivity() {
         // route=df     the DirtyFrag chain (app domain, no Shizuku, no root)
         // route=dfprobe  read-only: is the module still in the carrier's page cache?
         // route=dfscript pre-flight only: write the hand-off script + `sh -n` it
+        // route=dfrestore put libc++.so + crash_dump32 back, run nothing
         //
         // It belongs HERE and not in MainActivity: the run screen's log is the
         // payload log file, so a chain driven from the launch screen produces
         // logcat and nothing the operator can see.  Measured 2026-11-05 -- the
         // whole first sequence had to be read back with adb logcat.
-        if (route == "df" || route == "dfprobe" || route == "dfscript") {
+        if (route == "df" || route == "dfprobe" || route == "dfscript" || route == "dfrestore") {
             Thread {
                 val sink: (String) -> Unit = { line ->
                     Log.i("GhostLock", line)
@@ -156,6 +181,11 @@ class RunActivity : ComponentActivity() {
                 when (route) {
                     "dfprobe" -> sink(DirtyFrag.bridgeRead(this))
                     "dfscript" -> sink(DirtyFrag.prepareScript(this))
+                    // Recovery: put libc++.so and crash_dump32 back without running
+                    // anything.  Needed because a chain that could not finish leaves
+                    // the hook live on purpose (see runChain's restore condition),
+                    // and the only other way to clear it is a reboot.
+                    "dfrestore" -> sink(DirtyFrag.restorePatches(this))
                     else -> DirtyFrag.runChain(this, sink)
                 }
             }.start()
