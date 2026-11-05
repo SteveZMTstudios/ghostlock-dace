@@ -315,7 +315,11 @@ out:
     (*env)->ReleaseByteArrayElements(env, iv, ivb, JNI_ABORT);
     (*env)->ReleaseStringUTFChars(env, target, t);
     (*env)->ReleaseStringUTFChars(env, helper, h);
-    if (rc == 0) LOGI("bridge sent spi=%u encap=%d off=%d", (unsigned) spi, encap_port, offset);
+    // Every 16th block only: 733 lines of this would push the summary of the
+    // whole run out of the 64 KB log buffer, which is exactly what happened on
+    // 2026-11-05 21:24 -- the run ended and there was nothing left to read.
+    if (rc == 0 && (offset & 0x3ff) == 0)
+        LOGI("bridge sent spi=%u encap=%d off=%d", (unsigned) spi, encap_port, offset);
     return rc;
 }
 

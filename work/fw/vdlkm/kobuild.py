@@ -239,5 +239,84 @@ def build(src, dst):
     print(f"wrote {dst}: {len(out)} bytes, shoff {shoff:#x}, {len(kept) + 2} sections")
 
 
+
+def postfix_orphan_symbols(path):
+    """A symbol that pointed at a section we dropped ends up with st_shndx = 0,
+    which the kernel reads as "undefined external" and tries to resolve --
+    measured 2026-11-05 20:04 as eight "dfr0: Unknown symbol $d.22 / _note_8 /
+    ..." lines and a load that never happened.
+
+    With MODVERSIONS every real import has a __versions entry, so that set is
+    the authoritative list of what may stay undefined.  Everything else with
+    shndx 0 becomes SHN_ABS, which simplify_symbols() skips.  No renumbering is
+    needed, so relocation symbol indices stay valid.
+    """
+    import struct as _s
+    d = bytearray(open(path, "rb").read())
+    shoff = _s.unpack_from("<Q", d, 0x28)[0]
+    es, en, si = _s.unpack_from("<HHH", d, 0x3A)
+    secs = [_s.unpack_from("<IIQQQQIIQQ", d, shoff + i * es) for i in range(en)]
+    names = []
+    for v in secs:
+        e = d.index(b"\0", secs[si][4] + v[0])
+        names.append(d[secs[si][4] + v[0]:e].decode())
+    sym = next(v for v in secs if v[1] == 2)
+    ver = secs[names.index("__versions")]
+    imports = set()
+    for i in range(ver[5] // 64):
+        n = d[ver[4] + i * 64 + 8: ver[4] + i * 64 + 64].split(b"\0")[0]
+        imports.add(bytes(n))
+    strtab = secs[sym[6]][4]
+    fixed = []
+    for i in range(1, sym[5] // 24):
+        off = sym[4] + i * 24
+        n, info, other, shndx, val, sz = _s.unpack_from("<IBBHQQ", d, off)
+        if shndx == 0:
+            e = d.index(b"\0", strtab + n)
+            if bytes(d[strtab + n:e]) not in imports:
+                _s.pack_into("<H", d, off + 6, 0xFFF1)
+                fixed.append(i)
+    if fixed:
+        open(path, "wb").write(bytes(d))
+    print(f"postfix: {len(fixed)} orphan symbols -> SHN_ABS {fixed}")
+
+
+
+
+def neutralise_stub_relocations(path, lo=0xE0, hi=0x108, keep_type=257):
+    """The skeleton's init function is replaced by our 28-byte stub, but its
+    relocations stay -- and the loader applies them to whatever bytes are now at
+    those offsets.  Measured 2026-11-05 22:39: the stub's strb/mov/ret at
+    0xf0/0xf4/0xf8 were rewritten into adrp/add/b, execution fell through the
+    lost `ret` into the literal and the kernel took an "Oops - Undefined
+    instruction" at init_module+0x20.
+
+    R_AARCH64_NONE (type 0) is skipped by apply_relocate_add, so rewriting just
+    the type keeps the section size and every offset intact.  keep_type is our
+    own R_AARCH64_ABS64 for the literal.
+    """
+    import struct as _s
+    d = bytearray(open(path, "rb").read())
+    shoff = _s.unpack_from("<Q", d, 0x28)[0]
+    es, en, si = _s.unpack_from("<HHH", d, 0x3A)
+    secs = [_s.unpack_from("<IIQQQQIIQQ", d, shoff + i * es) for i in range(en)]
+    killed = []
+    for v in secs:
+        if v[1] == 4 and v[7] == 3:          # SHT_RELA whose target is .text
+            for k in range(v[5] // 24):
+                o = v[4] + k * 24
+                off, info, add = _s.unpack_from("<QQq", d, o)
+                typ = info & 0xFFFFFFFF
+                if lo <= off < hi and typ != keep_type:
+                    _s.pack_into("<Q", d, o + 8, (info >> 32) << 32)
+                    killed.append(hex(off))
+    if killed:
+        open(path, "wb").write(bytes(d))
+    print(f"postfix: neutralised stub relocations {killed}")
+
+
+
 if __name__ == "__main__":
     build(sys.argv[1], sys.argv[2])
+    postfix_orphan_symbols(sys.argv[2])
+    neutralise_stub_relocations(sys.argv[2])

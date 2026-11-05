@@ -3,6 +3,7 @@ package io.github.ghostlock.dace
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -134,6 +135,26 @@ class RunActivity : ComponentActivity() {
         // Default flipped to the shell branch on 2026-10-06 (same reason as
         // MainActivity: this device runs that branch, and it needs no W3).
         val route = intent.getStringExtra("route") ?: "shizuku"
+        // route=df     the DirtyFrag chain (app domain, no Shizuku, no root)
+        // route=dfprobe  read-only: is the module still in the carrier's page cache?
+        //
+        // It belongs HERE and not in MainActivity: the run screen's log is the
+        // payload log file, so a chain driven from the launch screen produces
+        // logcat and nothing the operator can see.  Measured 2026-11-05 -- the
+        // whole first sequence had to be read back with adb logcat.
+        if (route == "df" || route == "dfprobe") {
+            Thread {
+                val sink: (String) -> Unit = { line ->
+                    Log.i("GhostLock", line)
+                    runCatching {
+                        ExploitService.payloadLogFile(this).appendText(line + "\n")
+                    }
+                }
+                if (route == "dfprobe") sink(DirtyFrag.bridgeRead(this))
+                else DirtyFrag.runChain(this, sink)
+            }.start()
+            return
+        }
         val useShizuku = route != "app" &&
             (route == "shizuku" || ShizukuJailbreak.status() == ShizukuStatus.READY)
         if (useShizuku) ShizukuJailbreak.launch(this, dry)
