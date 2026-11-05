@@ -72,6 +72,16 @@
 !/work/upstr/*.md
 !/work/upstr/*.log
 
+# 2026-11-05: the 32-bit DirtyFrag blobs.  Sources, the build/verification
+# script and the produced .bin are kept (they are what gets written into
+# libc++.so and its addresses are asserted by build.sh); .o/.elf/.dis are
+# regenerated on demand.
+!/work/df32
+/work/df32/*
+!/work/df32/*.S
+!/work/df32/*.sh
+!/work/df32/*.bin
+
 # What the fuck—which piece of shit added this, for fuck's sake?
 # I’ve had enough! I am so fucking sick of having to clean up someone else’s shit all the time! 
 # Hey, "workbuddy"—or whatever the hell you call yourself—come out here and own up to the crap you’ve left behind!

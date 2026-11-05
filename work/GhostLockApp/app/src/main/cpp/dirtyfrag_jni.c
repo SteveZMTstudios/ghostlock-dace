@@ -71,7 +71,7 @@ static int send_one(int sk, int file_fd, off_t off, const uint8_t hdr[24]) {
 JNIEXPORT jint JNICALL
 Java_io_github_ghostlock_dace_DirtyFrag_nativeSendEsp(
         JNIEnv *env, jclass cls, jint encap_port, jint spi, jint sender_port,
-        jstring path, jint offset, jbyteArray iv) {
+        jstring path, jint offset, jint seq, jbyteArray iv) {
     (void) cls;
     const char *p = (*env)->GetStringUTFChars(env, path, NULL);
     if (p == NULL) return -1;
@@ -124,7 +124,7 @@ Java_io_github_ghostlock_dace_DirtyFrag_nativeSendEsp(
 
     uint8_t hdr[24];
     uint32_t a_spi = htonl((uint32_t) spi);
-    uint32_t a_seq = htonl(1);
+    uint32_t a_seq = htonl((uint32_t) seq);
     memcpy(hdr + 0, &a_spi, 4);
     memcpy(hdr + 4, &a_seq, 4);
     memcpy(hdr + 8, ivb, 16);

