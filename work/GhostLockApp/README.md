@@ -166,11 +166,23 @@ Operational facts, all measured (evidence and timings in
 - **`enforce=1` at the end is the intended state** — the script restores it. The
   proof that the write landed is the transcript's first line,
   `enforce=Permissive`.
-- **Side effects until reboot:** the first 2192 bytes of
-  `/apex/.../crash_dump32` are replaced by the splice helper, so a crash of any
-  32-bit process afterwards loses its tombstone; 312 bytes of
-  `basic_istream<wchar_t>::getline` in `/system/lib/libc++.so` are taken over by
-  the payload.
+- **Both patched files are put back afterwards.** `restorePatches()` rewrites the
+  hook, the payload and `crash_dump32`'s first 2192 bytes from copies taken before
+  the write, and reads every block back (`libc++ sent=21 ok=true |
+  crash_dump32 blocks=137/137 all_ok`). Nothing stays patched, so a crash after a
+  run still produces a tombstone -- which it did not, the first time round.
+- **Soft reboot is safe, and it is the point of the exercise.**
+  `setprop ctl.restart zygote` is how a Magisk module gets a post-fs-data round.
+  It used to kill the watch: the payload left a descriptor open **in init**
+  (fd 16 -> `/dev/df`, no `O_CLOEXEC`), `exec` kept it, the restarted zygote
+  inherited it and `FileDescriptorInfo::CreateFromFd` rejected it against the
+  `fd_utils.cpp` allowlist, so zygote aborted in `ForkCommon` and system_server
+  never started. Measured, fixed by closing that descriptor, and every run now
+  prints the judge before you try:
+
+  ```
+  df-init-fd: clean (16 fds, nothing outside the allowlist)
+  ```
 
 ---
 

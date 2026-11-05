@@ -53,6 +53,7 @@
     .text
 
     .set SYS_exit_group, 248
+    .set SYS_close,      6
     .set CTX_LEN,        22
     .set SYS_execve,     11
     .set SYS_write,      4
@@ -87,15 +88,38 @@ payload_start:
     /* one-shot mutex: openat(AT_FDCWD, "/dev/df", O_CREAT|O_EXCL, 0) */
     mvn     r0, #99                 /* -100 = AT_FDCWD */
     adr     r1, s_mutex
-    movs    r2, #0xc0               /* O_CREAT|O_EXCL; O_CLOEXEC dropped to save
-                                       4 bytes, the fd leaks into insmod which
-                                       exits immediately anyway */
+    movs    r2, #0xc0               /* O_CREAT|O_EXCL */
     movs    r3, #0
     movs    r7, #0xa1
     lsls    r7, r7, #1              /* 322 = openat */
     svc     #0
     cmp     r0, #0
     blt     restore
+
+    /* close(fd) -- the FILE's existence is the mutex; the descriptor is not
+       needed and MUST NOT be left open in init.
+
+       This is not tidiness.  init is pid 1 and every service it starts is
+       fork+exec, and exec only closes descriptors that carry O_CLOEXEC.  A
+       leaked fd therefore lands in the restarted service's fd table; zygote
+       walks its own table in FileDescriptorTable::Create before forking, and
+       anything not on the fd_utils.cpp allowlist is fatal:
+
+           FileDescriptorInfo::CreateFromFd -> ZygoteFailure ->
+           "JNI FatalError called: (system_server) Not allowlisted (16): ..."
+
+       Measured 2026-11-06 02:20, on a boot where the chain had just run:
+       init fd 16 -> /dev/df, fdinfo flags 00 (no O_CLOEXEC), while init's
+       /dev/null descriptors read flags 0400002.  One `setprop ctl.restart
+       zygote` later the watch was in a boot loop (zygote aborting in
+       ForkCommon, system_server never starting), and it recovered only by
+       hard reboot.  The gl route never had this because its hand-off runs in
+       a root shell of its own -- init opens nothing there, so the A/B that
+       looked like "magisk's fault" was this one descriptor.
+
+       4 bytes, and the hole has exactly 8 to spare. */
+    movs    r7, #SYS_close
+    svc     #0
 
     /* C1 = clone(SIGCHLD, 0, 0, 0, 0) -- armv7 order */
     movs    r0, #17                 /* SIGCHLD */
