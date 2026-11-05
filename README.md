@@ -13,7 +13,8 @@ Android 5.15.144 内核提权 PoC，目标设备 **Mobvoi TicWatch Pro 5（代�
 | 项 | 状态 |
 |---|---|
 | **shell 域（经 Shizuku）** | ✅ **已通**，`su -c id` = `u:r:magisk:s0`，`magiskd` 运行。历史 4 发 3 胜；本次 UI 按钮连打三局为 1 胜 1 负 1 panic（见 `docs/APP-DOMAIN-STATUS.md`） |
-| **app 域（进程内，不用 Shizuku）** | ❌ **从未成功过一次**。卡在 `CMP_REQUEUE_PI` 的 EDEADLK 回滚留下的悬垂 `rt_waiter` 被自己踩到（`+0x1b0` / `+0x1364` / `rb_erase`），且崩点本身抽签 |
+| **app 域（进程内 rt_mutex 链，CVE-2026-43499）** | ❌ **从未成功过一次**，且已从 UI 撤下（入口注释保留）。卡在 `CMP_REQUEUE_PI` 的 EDEADLK 回滚留下的悬垂 `rt_waiter` 被自己踩到（`+0x1b0` / `+0x1364` / `rb_erase`），且崩点本身抽签 |
+| **app 域（DirtyFrag，CVE-2026-43284）** | ✅ **干净重启 4 发 4 中**，`su -c id` = `u:r:magisk:s0`，`magiskd` 运行。无 Shizuku、无 W3；一发一条命，重试需重启。证据见 `work/DF-ROUTE-2026-11-04.md` |
 | APK 体积 | 5.78 MB（release，R8 + 单 ABI）；debug 31.3 MB |
 | 主界面滚动 | 12.5% janky，95th 38 ms（优化前 28.2% / 77 ms） |
 
@@ -93,7 +94,7 @@ Wear 会交到配对手机的浏览器）；未运行/未授权 → 弹窗「打
 
 ## 已知限制
 
-1. **app 域未打通**，原因有实测记录：不是 seccomp（`sched_setattr rc=0`、perf 866–899 votes）、
+1. **app 域未打通**，原因有实测记录（指进程内 rt_mutex 链；DirtyFrag 是另一条 app 域路线，已 4/4，见上表）：不是 seccomp（`sched_setattr rc=0`、perf 866–899 votes）、
    不是 oom/cpuset/LMK、不是两阶段、不是 owner 置信度。是 `CMP_REQUEUE_PI` 的 EDEADLK 残骸被
    后续 `sched_setattr → rt_mutex_adjust_pi` 走到，而 `waiter->lock` 已被清 0 或改写。
    崩点有三族（`+0x1b0` / `+0x1364` / `rb_erase+0x24`），同一根因。

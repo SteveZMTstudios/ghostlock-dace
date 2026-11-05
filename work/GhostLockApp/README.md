@@ -124,6 +124,56 @@ result with `adb shell getenforce`.
 
 ---
 
+## Run routes
+
+`RunActivity` takes `--es route <name>` together with `--ez autorun true`. Two of
+these are delivery paths, two are diagnostics:
+
+| route | what it runs | notes |
+|---|---|---|
+| `shizuku` | CVE-2026-43499 payload in the shell domain — the 「一键越狱」 button | needs the Shizuku server; judge with `su -c id` |
+| `df` | the DirtyFrag chain (CVE-2026-43284) — the 「App 域（DirtyFrag）」 button | see below |
+| `dfprobe` | read-only: is the module still in the carrier's page cache | patches nothing, execs nothing |
+| `dfscript` | write the hand-off script and `sh -n` it | pre-flight only, patches nothing |
+
+### `route=df` — DirtyFrag
+
+An IpSec ESP datagram writes 16 bytes at a time into the page cache of
+`/vendor/lib/libbinderdebug.so` (a `vendor_file`); the module reaches it through
+the `crash_dump` domain, `insmod` loads it as `vendor_modprobe`, and a hook in
+`libc++.so`'s `ostream::sentry` constructor lets init's main thread start a root
+child that execs a script in the app's device-protected storage. That script is
+`MagiskHandoff.buildCommand()` — the same bring-up the Shizuku route runs over
+its root channel, so both routes cannot drift.
+
+Operational facts, all measured (evidence and timings in
+`../DF-ROUTE-2026-11-04.md`):
+
+- **One run per boot.** The payload's first act is
+  `open("/dev/df", O_CREAT|O_EXCL)`, so a second tap in the same boot returns
+  immediately and does nothing. Retrying means rebooting. This is why the button
+  has no retry affordance.
+- **About two minutes, and it needs the watch unlocked.** At BFU no activity can
+  start, so the chain never begins; `RunActivity` logs `autorun? …` either way,
+  which is how to tell a broken route from a locked watch.
+- **Most of it is the carrier write** (~80 s of 733 datagrams). The screen does
+  not need to be on, and the run does not need to be watched.
+- **Judge in three places, not one:** `/dev/df` exists (payload ran),
+  `/proc/modules` contains `dfr0` (module loaded), and
+  `ps -A -o NAME,LABEL | grep magiskd` shows `u:r:magisk:s0` with `su -c id`
+  answering from uid 2000. The transcript at `<DE>/files/df-handoff.log` carries
+  the verdict lines.
+- **`enforce=1` at the end is the intended state** — the script restores it. The
+  proof that the write landed is the transcript's first line,
+  `enforce=Permissive`.
+- **Side effects until reboot:** the first 2192 bytes of
+  `/apex/.../crash_dump32` are replaced by the splice helper, so a crash of any
+  32-bit process afterwards loses its tombstone; 312 bytes of
+  `basic_istream<wchar_t>::getline` in `/system/lib/libc++.so` are taken over by
+  the payload.
+
+---
+
 ## Magica module (`:libmagica`) — permissive → uid 0
 
 Vendored from <https://github.com/Howard20181/Magica>, mechanism per

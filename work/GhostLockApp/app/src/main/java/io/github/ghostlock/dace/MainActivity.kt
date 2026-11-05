@@ -1119,10 +1119,15 @@ fun WearMainContent(
                 // DirtyFrag route, which needs no W3 because it never enters the
                 // app process -- the write happens in the kernel's ESP path and
                 // the exec chain goes through crash_dump and init.
+                //
+                // The label names the domain and the primitive, nothing else.
+                // Operational caveats (one run per boot, ~2 minutes end to end,
+                // what a failure looks like) belong in README.md, not on a 192 px
+                // round screen.
                 item(key = "app_domain_action") {
                     Chip(
                         onClick = onRunApp,
-                        label = { Text("App 域：DirtyFrag（一发一条命）", fontSize = 12.sp) },
+                        label = { Text("App 域（DirtyFrag）", fontSize = 12.sp) },
                         icon = { Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth()
