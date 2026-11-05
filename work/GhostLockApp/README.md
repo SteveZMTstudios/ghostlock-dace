@@ -151,8 +151,10 @@ Operational facts, all measured (evidence and timings in
 
 - **One run per boot.** The payload's first act is
   `open("/dev/df", O_CREAT|O_EXCL)`, so a second tap in the same boot returns
-  immediately and does nothing. Retrying means rebooting. This is why the button
-  has no retry affordance.
+  immediately and does nothing. Retrying means rebooting -- and the entry is
+  **hidden** once that is true (or once the badge already says 已越狱), because a
+  chip that looks pressable and silently does nothing is worse than no chip. It
+  reappears by itself after a reboot, the only state in which it can act.
 - **About two minutes, and it needs the watch unlocked.** At BFU no activity can
   start, so the chain never begins; `RunActivity` logs `autorun? …` either way,
   which is how to tell a broken route from a locked watch.

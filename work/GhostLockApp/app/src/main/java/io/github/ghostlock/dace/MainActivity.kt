@@ -1124,14 +1124,26 @@ fun WearMainContent(
                 // Operational caveats (one run per boot, ~2 minutes end to end,
                 // what a failure looks like) belong in README.md, not on a 192 px
                 // round screen.
-                item(key = "app_domain_action") {
-                    Chip(
-                        onClick = onRunApp,
-                        label = { Text("App 域（DirtyFrag）", fontSize = 12.sp) },
-                        icon = { Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        colors = ChipDefaults.secondaryChipColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                //
+                // And it is HIDDEN when it cannot do anything, which is most of
+                // the time:
+                //   * already rooted -- the run exists to obtain root, so once
+                //     the badge says 已越狱 this chip is a no-op;
+                //   * /dev/df exists -- the payload's mutex is O_CREAT|O_EXCL, so
+                //     this boot has spent its one shot and a tap would fail
+                //     silently.  A dead control is worse than an absent one.
+                // It reappears on its own after a reboot, which is the only state
+                // in which it can act.
+                if (!uiState.jailbroken && !DirtyFrag.usedThisBoot()) {
+                    item(key = "app_domain_action") {
+                        Chip(
+                            onClick = onRunApp,
+                            label = { Text("App 域（DirtyFrag）", fontSize = 12.sp) },
+                            icon = { Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            colors = ChipDefaults.secondaryChipColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
 
                 // Secondary Action: Arm & Reboot

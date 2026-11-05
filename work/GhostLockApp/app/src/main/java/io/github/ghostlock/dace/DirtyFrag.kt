@@ -730,6 +730,16 @@ object DirtyFrag {
         }
     }
 
+    /**
+     * Has this boot already spent its one shot?
+     *
+     * The payload's mutex is `O_CREAT|O_EXCL` on /dev/df, so a second run cannot
+     * do anything at all -- the openat just fails and the payload returns.  The
+     * UI uses this to hide the entry rather than leave a chip that looks
+     * pressable and silently does nothing.
+     */
+    fun usedThisBoot(): Boolean = File("/dev/df").exists()
+
     /** Pre-flight only: write the hand-off script and syntax-check it.  No
      *  patching, no trigger, no reboot -- so a broken script costs nothing. */
     fun prepareScript(ctx: Context): String = writeHandoff(ctx)?.second ?: "!! cannot stage handoff scripts"
