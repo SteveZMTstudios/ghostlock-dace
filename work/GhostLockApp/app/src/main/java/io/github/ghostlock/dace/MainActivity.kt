@@ -178,11 +178,28 @@ class MainActivity : ComponentActivity() {
                 onSelfCheck = { selfCheck() },
                 onDumpLog = { dumpPayloadLog() },
                 onRunApp = {
-                    // Legacy fallback, kept reachable: the app-domain branch
-                    // (AppZygote + Magica) still needs W3, so it is only worth
-                    // using when Shizuku is unavailable.
-                    JailbreakActions.runNow(this, dryRun)
-                    openRunActivity()
+                    // THE APP-DOMAIN BUTTON IS NOW DIRTYFRAG.
+                    //
+                    // It used to start the in-process rt_mutex chain
+                    // (AppZygote + Magica), i.e. the entry that prepares the W3
+                    // (seccomp) primitive.  That branch has never landed on this
+                    // unit and it panics inside rt_mutex_adjust_prio_chain, so
+                    // it is no longer wired to anything the user can tap.  The
+                    // call is kept, not deleted, because it is the only caller
+                    // that exercises W3 and it is the thing to restore if the
+                    // app-domain route is ever revisited:
+                    //
+                    //     JailbreakActions.runNow(this, dryRun)
+                    //     openRunActivity()
+                    //
+                    // What runs now: DirtyFrag (CVE-2026-43284), 6/6 steps, 3/3
+                    // on clean boots -- ESP write into a vendor_file page, ko
+                    // through the crash_dump bridge, libc++.so hook in init, and
+                    // a root child of init that execs the magisk hand-off.  It
+                    // belongs in RunActivity, not here: the run screen's log IS
+                    // the payload log, and a chain driven from the launch screen
+                    // produces logcat and nothing the operator can see.
+                    runDirtyFrag()
                 },
                 onShizukuProbe = { shizukuProbe() },
                 onRefreshRoot = { refreshRoot() },
@@ -257,6 +274,22 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+    }
+
+    /**
+     * Start the DirtyFrag chain in [RunActivity] (`route=df`).
+     *
+     * One shot per boot: the payload's /dev/df mutex is O_EXCL, so a second tap
+     * after a run does nothing until the watch is rebooted.  That is a property
+     * of the chain, not of this button -- and it is why the button carries no
+     * "retry" affordance.
+     */
+    private fun runDirtyFrag() {
+        val i = Intent(this, RunActivity::class.java)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        i.putExtra("autorun", true)
+        i.putExtra("route", "df")
+        startActivity(i)
     }
 
     private fun openRunActivity() {
@@ -1078,13 +1111,18 @@ fun WearMainContent(
                     }
                 }
 
-                // Fallback: the IN-PROCESS (app domain) branch.  Needs W3, and it
-                // has never landed on this unit -- kept reachable only so the two
-                // branches can still be compared, never as the default action.
+                // App-domain action = DirtyFrag (CVE-2026-43284).
+                //
+                // The label used to read "备用：app 域（需 W3，实验）" and the tap
+                // started the in-process rt_mutex chain.  That chain is no longer
+                // reachable from the UI (see onRunApp); this row now runs the
+                // DirtyFrag route, which needs no W3 because it never enters the
+                // app process -- the write happens in the kernel's ESP path and
+                // the exec chain goes through crash_dump and init.
                 item(key = "app_domain_action") {
                     Chip(
                         onClick = onRunApp,
-                        label = { Text("备用：app 域（需 W3，实验）", fontSize = 12.sp) },
+                        label = { Text("App 域：DirtyFrag（一发一条命）", fontSize = 12.sp) },
                         icon = { Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth()
