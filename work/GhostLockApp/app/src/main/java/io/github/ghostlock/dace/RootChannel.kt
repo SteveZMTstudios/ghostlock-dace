@@ -316,6 +316,13 @@ object RootProbe {
      * device with no `su` at all it fails immediately with ENOENT.
      */
     private fun suRung(ctx: Context, notes: MutableList<String>): Result? {
+        // HARD GATE: only a DirtyFrag session leaves /dev/df behind.  Without
+        // this the rung forked `su` on EVERY probe of every route -- and a
+        // `su` that magisk has not authorised yet raises a grant dialog on the
+        // watch, i.e. my status fix would have interfered with the shell route
+        // it is not even meant for.  The shell route must keep working exactly
+        // as it did before this rung existed.
+        if (!java.io.File("/dev/df").exists()) return null
         val out = runCatching { JailbreakActions.suExec("id", 3_000) }.getOrNull()
         if (out.isNullOrBlank()) {
             notes.add("su: no answer")

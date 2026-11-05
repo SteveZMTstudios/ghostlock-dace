@@ -154,7 +154,7 @@ object MagiskHandoff {
 
         // 4. One channel command does the whole bring-up, so the transcript is a
         //    single file and there is no per-step round-trip latency.
-        val cmd = buildCommand(ctx, home, enable, asm, apk, managerUid, ctx.applicationInfo.uid)
+        val cmd = buildCommand(ctx, home, enable, asm, apk, managerUid)
         val r = RootChannel.execIn(home, cmd, CHANNEL_TIMEOUT_MS)
             ?: return Outcome(false, home, "channel did not answer the handoff command")
 
@@ -190,6 +190,16 @@ object MagiskHandoff {
      * already been debugged twice (the `&;` parse error, the missing manager
      * UID).
      */
+    /**
+     * Rows the df route adds on top of the shared command string.
+     *
+     * EMPTY on the shell/Shizuku route -- that route's string must stay exactly
+     * what it was, because it is the one that works and the one I broke once
+     * already tonight by editing a statement that both routes share.
+     */
+    private fun EXTRA_UIDS(ctx: Context): List<Int> =
+        if (ctx.applicationInfo.uid > 0) listOf(ctx.applicationInfo.uid) else emptyList()
+
     private fun buildCommand(
         ctx: Context,
         home: File,
@@ -197,7 +207,7 @@ object MagiskHandoff {
         asm: File?,
         apk: String?,
         managerUid: Int?,
-        appUid: Int,
+        extraUids: List<Int> = emptyList(),
     ): String {
         val q = { s: String -> "'" + s.replace("'", "'\\''") + "'" }
         val transcript = File(home, "magisk-handoff.log")
@@ -228,26 +238,28 @@ object MagiskHandoff {
             //     inodes match, without which magiskd rejects every client.
             append("; echo '-- (2) bring-up: magisk-enable.sh --'")
             append("; GHOSTLOCK_MAGISK_HOME=\"\$M\" sh \"\$EN\"; echo \"enable_rc=\$?\"")
-            // su policy rows (Allow = 2; v30.7's enum is Query=0 Deny=1 Allow=2
-            // Restrict=3, and until=0 never expires).
+            // The manager's own su policy (Allow = 2; v30.7's enum is
+            // Query=0 Deny=1 Allow=2 Restrict=3, and until=0 never expires).
+            // magisk-enable.sh tries this with `dumpsys package`, which cannot
+            // work in this context, so the UID comes from the app domain.
             //
-            // TWO uids, and the second one is the whole point of the exercise:
-            //
-            //   * the manager, because magisk-enable.sh tries to resolve it with
-            //     `dumpsys package`, which cannot work from a kernel-domain
-            //     child, so the UID is handed over from the app side;
-            //   * THIS app.  Without it the session serves root to `adb shell`
-            //     and to the manager and says "not rooted" on its own home
-            //     screen -- measured 2026-11-06 01:1x: after a perfectly good
-            //     run the chip still read 未越狱, because RootProbe asks `su` and
-            //     magisk's table is per-UID with no row for us.
-            val allowUids = listOfNotNull(managerUid?.takeIf { it > 0 }, appUid.takeIf { it > 0 })
-                .distinct()
-            if (allowUids.isNotEmpty()) {
+            // DO NOT TOUCH THIS STATEMENT.  It is byte-for-byte what the
+            // shell/Shizuku route ran for 7 consecutive successes, and that route
+            // is the one that works.  Anything the df route needs goes below, as a
+            // separate statement.
+            if (managerUid != null && managerUid > 0) {
+                append("; MAGISKTMP=/debug_ramdisk \"\$M/magisk\" --sqlite ")
+                append("\"INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) ")
+                append("VALUES ($managerUid,2,0,1,1);\" 2>&1 | tail -1; echo \"manager_policy_rc=\$?\"")
+            }
+            // df-only rows: the app's own uid, so `su -c id` from this process is
+            // allowed (without it the chip reported 未越狱 for a live session).
+            // Kept separate on purpose -- see the comment above.
+            if (extraUids.isNotEmpty()) {
                 append("; MAGISKTMP=/debug_ramdisk \"\$M/magisk\" --sqlite ")
                 append("\"INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) VALUES ")
-                append(allowUids.joinToString(",") { "($it,2,0,1,1)" })
-                append(";\" 2>&1 | tail -1; echo \"policy_rc=\$?\"")
+                append(extraUids.joinToString(",") { "($it,2,0,1,1)" })
+                append(";\" >/dev/null 2>&1; echo \"extra_policy_rc=\$?\"")
             }
             // 4d. verdict, in the terms the milestone used.
             //
@@ -377,7 +389,7 @@ object MagiskHandoff {
             runCatching { ctx.packageManager.getApplicationInfo(p, 0).uid }.getOrNull()
         }
 
-        val cmd = buildCommand(ctx, home, enable, asm, apk, managerUid, ctx.applicationInfo.uid)
+        val cmd = buildCommand(ctx, home, enable, asm, apk, managerUid, EXTRA_UIDS(ctx))
         val log = File(home, "df-handoff.log")
         // The transcript is append-free but its previous content survives until
         // the script's own `exec >` truncates it, i.e. until the script starts.
