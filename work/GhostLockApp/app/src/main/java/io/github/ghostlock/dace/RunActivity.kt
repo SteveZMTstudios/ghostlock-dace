@@ -139,12 +139,13 @@ class RunActivity : ComponentActivity() {
         val route = intent.getStringExtra("route") ?: "shizuku"
         // route=df     the DirtyFrag chain (app domain, no Shizuku, no root)
         // route=dfprobe  read-only: is the module still in the carrier's page cache?
+        // route=dfscript pre-flight only: write the hand-off script + `sh -n` it
         //
         // It belongs HERE and not in MainActivity: the run screen's log is the
         // payload log file, so a chain driven from the launch screen produces
         // logcat and nothing the operator can see.  Measured 2026-11-05 -- the
         // whole first sequence had to be read back with adb logcat.
-        if (route == "df" || route == "dfprobe") {
+        if (route == "df" || route == "dfprobe" || route == "dfscript") {
             Thread {
                 val sink: (String) -> Unit = { line ->
                     Log.i("GhostLock", line)
@@ -152,8 +153,11 @@ class RunActivity : ComponentActivity() {
                         ExploitService.payloadLogFile(this).appendText(line + "\n")
                     }
                 }
-                if (route == "dfprobe") sink(DirtyFrag.bridgeRead(this))
-                else DirtyFrag.runChain(this, sink)
+                when (route) {
+                    "dfprobe" -> sink(DirtyFrag.bridgeRead(this))
+                    "dfscript" -> sink(DirtyFrag.prepareScript(this))
+                    else -> DirtyFrag.runChain(this, sink)
+                }
             }.start()
             return
         }

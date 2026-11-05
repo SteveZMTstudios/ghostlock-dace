@@ -154,9 +154,53 @@ object MagiskHandoff {
 
         // 4. One channel command does the whole bring-up, so the transcript is a
         //    single file and there is no per-step round-trip latency.
+        val cmd = buildCommand(ctx, home, enable, asm, apk, managerUid)
+        val r = RootChannel.execIn(home, cmd, CHANNEL_TIMEOUT_MS)
+            ?: return Outcome(false, home, "channel did not answer the handoff command")
+
+        val out = r.out.trim()
+        val ver = Regex("""(\d+\.\d+):MAGISK:(\S+)""").find(out)?.value
+        val suOk = Regex("""\buid=0\b.*context=u:r:magisk:s0""").containsMatchIn(out)
+        // `magisk -v` prints the version stored in the binary/DB and does so even
+        // when magiskd is dead, so it must not be able to declare success on its
+        // own (it used to: `ok = suOk || ver != null`).  A live session needs
+        // BOTH: the daemon is running AND it actually serves root.
+        val magiskd = Regex("""magiskd=(\d+)""").find(out)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val ok = magiskd >= 1 && suOk
+        // Tell the UI in the same vocabulary the run's own status uses, so the
+        // chip and the screens need no special case.
+        if (ok) {
+            Jailbreak.setStage(ctx, "magisk-up")
+            Jailbreak.setResult(ctx, "已召唤 Magisk ${ver ?: ""}".trim())
+            // The SELinux restore is NOT done here: it runs inside the channel
+            // command as step (2c), as root.  Doing it from the app with `su`
+            // cannot work -- Magisk's policy table is per-UID and only the
+            // manager's UID is written, so our own untrusted_app is denied
+            // silently (measured 17:38).
+        }
+        Log.i(TAG, "handoff: ok=$ok ver=$ver rc=${r.rc} :: ${out.replace('\n', '|').take(300)}")
+        return Outcome(ok, home, out)
+    }
+
+    /**
+     * The whole bring-up as one sh command string.  It is shared by both
+     * routes on purpose: the gh route feeds it to the payload's root channel,
+     * the df route writes it into a script that a root child of init execs.
+     * Duplicating it would mean the two routes drift, and this string has
+     * already been debugged twice (the `&;` parse error, the missing manager
+     * UID).
+     */
+    private fun buildCommand(
+        ctx: Context,
+        home: File,
+        enable: File,
+        asm: File?,
+        apk: String?,
+        managerUid: Int?,
+    ): String {
         val q = { s: String -> "'" + s.replace("'", "'\\''") + "'" }
         val transcript = File(home, "magisk-handoff.log")
-        val cmd = buildString {
+        return buildString {
             append("H=").append(q(home.absolutePath))
             append("; M=").append(MAGISK_HOME)
             append("; L=").append(q(transcript.absolutePath))
@@ -258,7 +302,15 @@ object MagiskHandoff {
                 append("\$T losetup \"\$lp\" \"\$tf\" 2>/dev/null || { echo \"  PIN-FAIL: losetup \$lp\"; continue; }; ")
                 append("\$T blockdev --setro \"\$real\" 2>/dev/null; ")
                 append("\$T ln -sfn \"\$lp\" \"\$dev\" && echo \"  PIN: \$dev -> \$lp\"")
-                append("done; done")
+                // The `; ` in front is not cosmetic.  Without it the words
+                // become `..."  PIN: $dev -> $lp"done`, which sh concatenates
+                // into a single argument: the echo still prints, the `done`
+                // silently disappears, the for-loop is left open, and the only
+                // symptom is `syntax error: unexpected ')'` at the very END of
+                // the command -- three statements away from the cause.
+                // Measured 2026-11-05 23:58 by the df route's `sh -n` gate; the
+                // gl route has been shipping this since the step was written.
+                append("; done; done")
                 append("; echo \"pin_boot=\$(readlink /dev/block/by-name/boot 2>&1) size=\$(blockdev --getsize64 /dev/block/by-name/boot 2>&1)\"")
             } else {
                 append("; echo '  (disabled by pref)'")
@@ -268,31 +320,57 @@ object MagiskHandoff {
             append("; echo \"enforce_after=\$(getenforce)\"")
             append(" ) >>\"\$H/protect.log\" 2>&1 &")
         }
-        val r = RootChannel.execIn(home, cmd, CHANNEL_TIMEOUT_MS)
-            ?: return Outcome(false, home, "channel did not answer the handoff command")
+    }
 
-        val out = r.out.trim()
-        val ver = Regex("""(\d+\.\d+):MAGISK:(\S+)""").find(out)?.value
-        val suOk = Regex("""\buid=0\b.*context=u:r:magisk:s0""").containsMatchIn(out)
-        // `magisk -v` prints the version stored in the binary/DB and does so even
-        // when magiskd is dead, so it must not be able to declare success on its
-        // own (it used to: `ok = suOk || ver != null`).  A live session needs
-        // BOTH: the daemon is running AND it actually serves root.
-        val magiskd = Regex("""magiskd=(\d+)""").find(out)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-        val ok = magiskd >= 1 && suOk
-        // Tell the UI in the same vocabulary the run's own status uses, so the
-        // chip and the screens need no special case.
-        if (ok) {
-            Jailbreak.setStage(ctx, "magisk-up")
-            Jailbreak.setResult(ctx, "已召唤 Magisk ${ver ?: ""}".trim())
-            // The SELinux restore is NOT done here: it runs inside the channel
-            // command as step (2c), as root.  Doing it from the app with `su`
-            // cannot work -- Magisk's policy table is per-UID and only the
-            // manager's UID is written, so our own untrusted_app is denied
-            // silently (measured 17:38).
+
+    /**
+     * The df route's hand-off: everything [run] does, but written to a script
+     * instead of pushed through a root channel.
+     *
+     * The payload execs this file with a *baked-in* path, so the name and the
+     * directory are part of an ABI: `work/df32/payload32.S` has
+     * /data/user_de/0/io.github.ghostlock.dace/files/dfh.sh in it.  Renaming it
+     * here changes nothing until the blob is rebuilt.
+     *
+     * Everything the script needs is staged into the same device-protected
+     * directory first: it runs as uid 0, so it can read files this app wrote,
+     * and root needs no help with /data/adb's 0700.
+     *
+     * PATH is set explicitly because the payload passes envp = NULL; without it
+     * `date`, `id`, `ps` and `grep` are simply not found and the transcript is
+     * one line long.
+     */
+    fun writeDfScript(ctx: Context): Pair<String, String>? {
+        val home = ctx.createDeviceProtectedStorageContext().filesDir
+        home.mkdirs()
+        val enable = stage(ctx, "ghostlock/magisk-enable.sh", home, "magisk-enable.sh") ?: return null
+        val asm = stage(ctx, "ghostlock/from_app.sh", home, "magisk_from_app.sh")
+        val pkg = runCatching { MagiskBundles.installedMagisk(ctx) }.getOrNull()
+        val apk = pkg?.let { p ->
+            runCatching { ctx.packageManager.getPackageInfo(p, 0).applicationInfo?.sourceDir }.getOrNull()
         }
-        Log.i(TAG, "handoff: ok=$ok ver=$ver rc=${r.rc} :: ${out.replace('\n', '|').take(300)}")
-        return Outcome(ok, home, out)
+        val managerUid = pkg?.let { p ->
+            runCatching { ctx.packageManager.getApplicationInfo(p, 0).uid }.getOrNull()
+        }
+
+        val cmd = buildCommand(ctx, home, enable, asm, apk, managerUid)
+        val log = File(home, "df-handoff.log")
+        val f = File(home, "dfh.sh")
+        f.writeText(
+            buildString {
+                append("#!/system/bin/sh\n")
+                append("export PATH=/system/bin:/system/xbin:/vendor/bin\n")
+                append("exec > ").append(log.absolutePath).append(" 2>&1\n")
+                append("echo \"dfh start uid=\$(id -u) enforce=\$(getenforce) pid=\$\$ ppid=\$PPID\"\n")
+                append("echo \"dfh home=").append(home.absolutePath).append("\"\n")
+                append(cmd).append("\n")
+                append("echo dfh-end\n")
+            }
+        )
+        f.setReadable(true, false)
+        f.setExecutable(true, true)
+        Log.i(TAG, "df-script: ${f.absolutePath} (${f.length()} B) apk=$apk uid=$managerUid")
+        return f.absolutePath to log.absolutePath
     }
 
     // ------------------------------------------------------------- staging

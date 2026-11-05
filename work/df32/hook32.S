@@ -7,7 +7,7 @@
        same file page (0x43), so the relative distance is the same in vaddr space
        and on disk. */
     .set HOOK_VADDR,    0x442c0
-    .set PAYLOAD_VADDR, 0x44370
+    .set PAYLOAD_VADDR, 0x43890
 
     .global hook_start
 hook_start:

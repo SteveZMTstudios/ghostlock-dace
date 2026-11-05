@@ -203,37 +203,51 @@ object DirtyFrag {
     private const val PROBE_PAYLOAD_HEX =
         "2de98f100f2005a100220023ac2700dfbde88f1010b5044600f0f8b844464849540000bf"
 
-    // The real stage-2 payload: 244 bytes of Thumb-2 that gates on
-    // uid==0 && tid==1, takes a /dev/df mutex, forks, and execs
-    // /vendor/bin/insmod with the ko as vendor_modprobe.
+    // The real stage-2 payload: 312 bytes of Thumb-2.
     //
-    // This could not be copied from upstream: libcxx.S there is aarch64.  The
-    // three things that differ are the syscall table, clone()'s argument order
-    // (armv7 swaps tls and child_tid) and the fact that the displaced
-    // instructions are Thumb (`push {r4,lr}; mov r4,r0`).
+    //   init main thread --clone--> C1 --fork--> C2 --execcon--> insmod
+    //          |                     |
+    //          +-> sentry+4          +-> wait4(C2) -> execve(dfh.sh)
     //
-    // Landing site is basic_istream<wchar_t>::seekg (vaddr 0x440b9 -> entry
-    // 0x440b8, 220 bytes).  It was briefly ostream::operator<<(bool) because the
-    // payload did not fit in 220, and that was wrong: the framework calls
-    // <<bool during app startup, so every process that started while the patch
-    // was live jumped into the payload and then into sentry+4 with a bool as the
-    // stream pointer -- measured 2026-11-05 19:57, SIGSEGV at fault addr 0x1
-    // (ldr r0,[r1] with r1 = 1).  The payload is now 216 bytes and fits.
+    // init has to come back immediately (blocking pid 1's main thread would
+    // stall every property handler), insmod has to keep its own process because
+    // module_load is only granted to vendor_modprobe, and the handoff script has
+    // to run after insmod returns -- that is when the module has finished
+    // initialising and enforcing is 0.  Hence two children, not one.
+    //
+    // This could not be copied from upstream: libcxx.S there is aarch64.  What
+    // differs is the syscall table, clone()'s argument order (armv7 swaps tls
+    // and child_tid), and the displaced instructions being Thumb
+    // (`push {r4,lr}; mov r4,r0`).
+    //
+    // Landing site is basic_istream<wchar_t>::getline (vaddr 0x43890, 320 bytes,
+    // file offset 0x42890).  seekg's 220 bytes were enough for the single-fork
+    // version and are not enough now.  The previous choice of a NON-wchar
+    // function -- ostream::operator<<(bool), 312 bytes -- is exactly what
+    // produced SIGSEGV at fault addr 0x1 on 2026-11-05 19:57: the framework
+    // calls <<bool while a process starts, so every process that started while
+    // that patch was live jumped into the payload and then into sentry+4 with a
+    // bool as the stream pointer.  Stay inside the wide-character istream
+    // family: nothing on this device streams wchar_t.
     //
     // Built and verified by work/df32/build.sh (hook target, return branch, all
     // six adr targets and the write() length are asserted mechanically).
-    private const val STAGE2_PAYLOAD_OFF = 0x430b8
+    private const val STAGE2_PAYLOAD_OFF = 0x42890
     private val STAGE2_HOOK =
-        byteArrayOf(0xff.toByte(), 0xf7.toByte(), 0xfa.toByte(), 0xbe.toByte())
+        byteArrayOf(0xff.toByte(), 0xf7.toByte(), 0xe6.toByte(), 0xba.toByte())
     private const val STAGE2_PAYLOAD_HEX =
-        "9fb4142700df01282bd16ff0630017a1c0220023a1277f0000df002821db1120" +
-        "0021002200230024782700df002818d16ff063000fa10122a1277f0000df13a1" +
-        "1622042700df83b016a000901aa001900020029013a0694600220b2700dff827" +
-        "00df9fbc10b5044600f0d0b82f6465762f6466002f70726f632f73656c662f61" +
-        "7474722f657865630000bf00753a723a76656e646f725f6d6f6470726f62653a" +
-        "733000002f76656e646f722f62696e2f696e736d6f6400002f76656e646f722f" +
-        "6c69622f6c696262696e64657264656275672e736f0000bf"
-fun hookLibcxx(ctx: Context): String = install(
+        "9fb4142700df01283fd16ff0630021a1c0220023a1277f0000df002835db1120" +
+        "0021002200230024782700df00282cd1022700df00280fd00021002200237227" +
+        "00df82b02ea0009000210191694600220b2700dff82700df6ff063000fa10122" +
+        "a1277f0000df13a11622042700df83b016a000901aa001900020029013a06946" +
+        "00220b2700dff82700df9fbc10b5044600f0d0bc2f6465762f6466002f70726f" +
+        "632f73656c662f617474722f657865630000bf00753a723a76656e646f725f6d" +
+        "6f6470726f62653a733000002f76656e646f722f62696e2f696e736d6f640000" +
+        "2f76656e646f722f6c69622f6c696262696e64657264656275672e736f0000bf" +
+        "2f646174612f757365725f64652f302f696f2e6769746875622e67686f73746c" +
+        "6f636b2e646163652f66696c65732f6466682e73680000bf"
+
+    fun hookLibcxx(ctx: Context): String = install(
         ctx, "probe", SENTRY_OFF, PROBE_HOOK, PROBE_PAYLOAD_OFF, hexToBytes(PROBE_PAYLOAD_HEX)
     )
 
@@ -361,6 +375,7 @@ fun hookLibcxx(ctx: Context): String = install(
         "/vendor/lib/android.hardware.audio.common@7.1-util.so",
     )
     private const val KO_ASSET = "dfr0.ko"
+    private const val HANDOFF_PATH = "/data/user_de/0/io.github.ghostlock.dace/files/dfh.sh"
 
     private external fun nativeReadViaHelper(
         helper: String, target: String, offset: Int
@@ -567,38 +582,74 @@ fun hookLibcxx(ctx: Context): String = install(
      * This is the whole reason the handoff lives here and not in the module:
      * the kernel only has to know one path.
      */
-    private fun writeHandoff(ctx: Context): String {
-        val de = ctx.createDeviceProtectedStorageContext()
-        de.filesDir.mkdirs()
-        val f = File(de.filesDir, "df-handoff.sh")
-        f.writeText(
-            """
-            #!/system/bin/sh
-            exec > /data/local/tmp/df-handoff.txt 2>&1
-            echo "umh uid=${'$'}(id -u) enforce=${'$'}(cat /sys/fs/selinux/enforce)"
-            echo "argv0=${'$'}0"
-            M=/data/adb/magisk
-            if [ -x "${'$'}M/magiskpolicy" ]; then
-              echo "-- magiskpolicy --magisk --live --"
-              "${'$'}M/magiskpolicy" --magisk --live; echo "policy_rc=${'$'}?"
-              echo "runcon=${'$'}(runcon u:r:magisk:s0 /system/bin/true 2>&1; echo rc=${'$'}?)"
-            else
-              echo "!! no magiskpolicy at ${'$'}M -- runtime not assembled"
-            fi
-            """.trimIndent() + "\n"
-        )
-        return f.absolutePath
+    /**
+     * The script the payload execs once the module has cleared enforcing.
+     *
+     * The path is not a choice: `work/df32/payload32.S` has it baked in
+     * (`s_script`), because the payload has no way to learn a path at run time
+     * and no room to build one.  So this function checks that the app's
+     * device-protected files dir really resolves to the path in the blob and
+     * says so when it does not -- otherwise the failure mode is "the chain ran
+     * and nothing happened", which has cost days before.
+     */
+    /** Pre-flight only: write the hand-off script and syntax-check it.  No
+     *  patching, no trigger, no reboot -- so a broken script costs nothing. */
+    fun prepareScript(ctx: Context): String = writeHandoff(ctx)?.third ?: "!! cannot stage handoff scripts"
+
+    /**
+     * The script the payload execs once the module has cleared enforcing, plus
+     * the static gate that decides whether it is worth a shot at all.
+     *
+     * The path is not a choice: `work/df32/payload32.S` has it baked in
+     * (`s_script`), because the payload has no way to learn a path at run time
+     * and no room to build one.  So this checks that the app's device-protected
+     * files dir really resolves to the path in the blob and says so when it does
+     * not -- otherwise the failure mode is "the chain ran and nothing happened",
+     * which has cost days before.
+     *
+     * The `sh -n` is not belt-and-braces: it caught a missing `; ` that had been
+     * shipping since the boot-protection step was written (2026-11-05 23:58).
+     */
+    private fun writeHandoff(ctx: Context): Triple<String, String, String>? {
+        val r = MagiskHandoff.writeDfScript(ctx) ?: return null
+        val (path, logPath) = r
+        // Static gate, on the device, before anything is triggered.  The script
+        // is assembled from a 60-append string builder; a stray quote in it has
+        // already produced one silent no-op handoff (the `&;` parse error on
+        // 2026-10-27).  `sh -n` costs 20 ms and turns that into a log line.
+        val syntax = runCatching {
+            val p = ProcessBuilder("/system/bin/sh", "-n", path)
+                .redirectErrorStream(true).start()
+            val out = p.inputStream.bufferedReader().readText().trim()
+            "sh -n rc=${p.waitFor()}" + if (out.isEmpty()) "" else " :: " + out.take(200)
+        }.getOrElse { "sh -n failed to run: $it" }
+        val where = if (path == HANDOFF_PATH) "$path -> $logPath"
+        else "$path  WARNING: payload has $HANDOFF_PATH baked in"
+        return Triple(path, logPath, "$where  [$syntax]")
     }
 
     fun runChain(ctx: Context, log: (String) -> Unit) {
-        log("df-chain: handoff script at " + writeHandoff(ctx))
+        val h = writeHandoff(ctx)
+        log("df-chain: handoff " + (h?.third ?: "<no script>"))
         log(bridgeInstall(ctx))
         log(bridgeWriteCarrier(ctx))
         log(hookLibcxxStage2(ctx))
         val t0 = System.currentTimeMillis()
         spawnOrphan()
-        Thread.sleep(4000)
-        log("df-chain: triggered, waited ${System.currentTimeMillis() - t0} ms")
+        // The hand-off runs as a child of init; how long it takes is not ours to
+        // choose (magiskpolicy + magiskd bring-up).  25 s is the observed upper
+        // bound on this watch, and the transcript is read afterwards either way.
+        Thread.sleep(25000)
+        val tail = runCatching {
+            val f = h?.second?.let { File(it) }
+            when {
+                f == null -> "<no transcript path>"
+                !f.exists() -> "<absent: the root child never ran the script>"
+                else -> f.readText().takeLast(1600)
+            }
+        }.getOrElse { "unreadable: $it" }
+        log("df-chain: waited ${System.currentTimeMillis() - t0} ms, transcript:")
+        log(tail)
     }
 
     /** The verdict has to survive a panic that takes logcat with it. */
