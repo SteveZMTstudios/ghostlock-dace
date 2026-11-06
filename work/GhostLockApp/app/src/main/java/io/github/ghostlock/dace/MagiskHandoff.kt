@@ -459,7 +459,32 @@ object MagiskHandoff {
             }
             val ok = runCatching {
                 dst.parentFile?.mkdirs()
-                ctx.assets.open(asset).use { input -> FileOutputStream(dst).use { input.copyTo(it) } }
+                ctx.assets.open(asset).use { input ->
+                    FileOutputStream(dst).use { out ->
+                        // STRIP CR while copying.  Everything staged here is a
+                        // shell script, and mksh treats a trailing \r as an option
+                        // character: `set -u\r` fails with "set: -: unknown option"
+                        // at the FIRST line of the script, nowhere near the cause.
+                        // Measured 2026-11-06 15:30: a Windows-side edit rewrote
+                        // both assets with CRLF and the assembler died instantly.
+                        //
+                        // `sh -n` cannot catch this -- `set -u\r` is syntactically
+                        // valid, it only explodes when executed -- so the fix has to
+                        // be here rather than in a syntax gate.  Stripping makes the
+                        // whole class impossible no matter how the file was saved.
+                        val buf = ByteArray(8192)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            var w = 0
+                            for (k in 0 until n) {
+                                val b = buf[k]
+                                if (b != 0x0D.toByte()) buf[w++] = b
+                            }
+                            if (w > 0) out.write(buf, 0, w)
+                        }
+                    }
+                }
                 dst.setReadable(true, false)
                 dst.setExecutable(true, false)
             }
