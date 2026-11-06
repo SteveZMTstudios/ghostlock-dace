@@ -75,6 +75,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --pkg)            PKG="$2"; shift 2 ;;
     --apk)            APK_OVERRIDE="$2"; shift 2 ;;
+    --force)          FORCE=1; shift ;;
     --apply-policy)   APPLY_POLICY=1; shift ;;
     --daemon)         START_DAEMON=1; shift ;;
     --stages)         RUN_STAGES=1; shift ;;
@@ -131,6 +132,29 @@ MAGISK_VER=${VERLINE#MAGISK_VER=}; MAGISK_VER=${MAGISK_VER#\'}; MAGISK_VER=${MAG
 MAGISK_VER_CODE=${CODELINE#MAGISK_VER_CODE=}
 [ -n "$MAGISK_VER" ] || die "cannot read MAGISK_VER from the apk (is this really Magisk?)"
 log "apk version: $MAGISK_VER ($MAGISK_VER_CODE)"
+
+# --------------------------------------------------- 0. refresh decision
+#
+# This script is now called on EVERY hand-off, unconditionally.  The old contract
+# ("assemble only when $M/magiskpolicy is missing") pinned the runtime to whatever
+# had been extracted the FIRST time: after the manager was updated, downgraded or
+# replaced by a fork, the stale set kept running and the new APK was never read --
+# which is exactly the "Magisk updated, everything breaks" report.
+#
+# `magisk -c` needs no daemon and prints "<ver>:<flavour>:<build> (<code>)", so the
+# APK's own MAGISK_VER is enough to decide.  `--force` overrides.
+if [ -z "${FORCE:-}" ] && [ -x "$MAGISKBIN/magisk" ]; then
+  HAVE=$("$MAGISKBIN/magisk" -c 2>/dev/null | tail -1)
+  case "$HAVE" in
+    *"$MAGISK_VER"*)
+      log "runtime already at '$HAVE', apk is $MAGISK_VER -- nothing to assemble"
+      exit 0
+      ;;
+    *)
+      log "runtime mismatch: have '${HAVE:-<no answer>}', apk is $MAGISK_VER -- re-assembling"
+      ;;
+  esac
+fi
 
 # Pick the ABI: the first preference that actually has native libs in the APK.
 # Probe for ANY lib*.so, not specifically libmagisk.so: the 25.x-era layout

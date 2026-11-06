@@ -33,13 +33,67 @@
 #   * su policy: native/src/core/lib.rs  #[repr(i32)] enum SuPolicy {
 #         Query = 0, Deny = 1, Allow = 2, Restrict = 3 }
 #     Allow is 2 -- NOT the old 0=deny/1=allow.  until=0 means never expires.
-MT=/debug_ramdisk
 # The runtime the shim (magisk.sh) assembled lands in GHOSTLOCK_MAGISK_HOME; default
 # is the standard /data/adb/magisk.  Parameterised so the same verified recipe works
 # from both the shell route and the app-domain route.
 SRC=${GHOSTLOCK_MAGISK_HOME:-/data/adb/magisk}
 M=$SRC/magisk
+
+# MAGISKTMP: ask the binary, do not assume.
+#
+# Every `--sqlite` below is resolved against this path, so a wrong value writes the
+# su rows into nothing and the only symptom is "su denied" -- no error anywhere.
+# /debug_ramdisk is what v26..v30 use; older builds and some forks use /sbin, and a
+# later one can move again.  `magisk --path` is the binary's own answer (v25+), and
+# /debug_ramdisk stays as the fallback only for a build that does not know --path.
+# Bounded: `--path` asks the daemon on some builds, and a daemon that is not up
+# yet would turn this into the second way to hang the whole hand-off.  An empty
+# answer falls through to the documented default below.
+MT=$(timeout 5 "$M" --path 2>/dev/null | head -1)
+case "$MT" in
+  /*) : ;;
+  *)  MT=/debug_ramdisk ;;
+esac
 AT="$MT/.magisk"
+
+# ------------------------------------------------- 0. su policy, schema-adaptive
+#
+# Magisk's `policies` table has gained columns across versions (v26 -> v27 added
+# `notification`), and a fixed column list is therefore a version assumption: the
+# statement fails with "no such column" on any other schema, and a failed INSERT
+# is invisible from the app's side -- su is simply denied and the home screen says
+# 未越野 for a session that answers `su` from a shell.
+#
+# So: try the full row, fall back to the minimal one every version has, and SAY
+# which form was used.  Allow = 2 (SuPolicy::Allow), until = 0 (never expires).
+supol() {
+  _rc=0
+  for _u in "$@"; do
+    case "$_u" in
+      ''|*[!0-9]*) echo "[su] skip non-numeric uid '$_u'"; continue ;;
+    esac
+    if MAGISKTMP=$MT "$M" --sqlite "INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) VALUES ($_u,2,0,1,1);" >/dev/null 2>&1; then
+      echo "[su] uid=$_u Allow=2 (full schema)"
+    elif MAGISKTMP=$MT "$M" --sqlite "INSERT OR REPLACE INTO policies (uid,policy) VALUES ($_u,2);" >/dev/null 2>&1; then
+      echo "[su] uid=$_u Allow=2 (minimal schema: no until/logging/notification)"
+    else
+      echo "[su] uid=$_u FAILED on both schemas -- su will be denied for it"
+      _rc=1
+    fi
+  done
+  return $_rc
+}
+
+# `--policy <uid>...` writes rows and exits.  The app-domain route knows the
+# manager/app uids from the app side and must not re-run the whole bring-up; before
+# this mode existed that route carried its own copy of the INSERT, i.e. two places
+# to update for every Magisk version.
+if [ "${1:-}" = "--policy" ]; then
+  shift
+  grep -q " $MT " /proc/mounts || mount -t tmpfs -o mode=755 tmpfs "$MT" 2>/dev/null
+  supol "$@"
+  exit $?
+fi
 
 echo "[env] enforce=$(getenforce) uid=$(id -u) attr=$(cat /proc/self/attr/current 2>/dev/null)"
 echo "[env] ce=$(getprop sys.user.0.ce_available) user=$(dumpsys user 2>/dev/null | sed -n 's/.*State: \(RUNNING_[A-Z]*\).*/\1/p' | head -1)"
@@ -161,13 +215,11 @@ for st in --service --boot-complete; do
 done
 
 # ------------------------------------------------- 8. su policy (Allow = 2)
-MAGISKTMP=$MT "$M" --sqlite "INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) VALUES (2000,2,0,1,1);" 2>&1
 AU=$(dumpsys package com.topjohnwu.magisk 2>/dev/null | sed -n 's/.*userId=//p' | head -1)
-[ -n "$AU" ] && MAGISKTMP=$MT "$M" --sqlite "INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) VALUES ($AU,2,0,1,1);" 2>&1
 # The app-domain route's su caller is the GhostLock app itself, whose uid the shim
-# passes down; the shell route is covered by the uid-2000 row above.
+# passes down; the shell route is covered by the uid-2000 row.
 SUU=${GHOSTLOCK_MAGISK_SU_UID:-}
-[ -n "$SUU" ] && MAGISKTMP=$MT "$M" --sqlite "INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) VALUES ($SUU,2,0,1,1);" 2>&1
+supol 2000 ${AU:-} ${SUU:-}
 MAGISKTMP=$MT "$M" --sqlite "INSERT OR REPLACE INTO settings (key,value) VALUES ('root_access',3);" 2>&1
 echo "[su] policies: $(MAGISKTMP=$MT "$M" --sqlite 'SELECT uid,policy,until FROM policies;' 2>&1 | tr '\n' ' ')"
 echo "[su] manager uid=$AU   legend Query=0 Deny=1 Allow=2 Restrict=3"

@@ -222,12 +222,21 @@ object MagiskHandoff {
             append("echo \"== handoff $(date +%H:%M:%S) uid=$(id -u) enforce=$(getenforce) ==\"")
             // 4a. runtime: only if this device has none yet.  from_app.sh reads
             //     the user's signed Magisk APK and installs its armeabi-v7a set.
-            append("; if [ ! -x \"\$M/magiskpolicy\" ]; then ")
-            append("echo '-- (0) assembling runtime from the installed manager --'")
+            // (0) runtime from the INSTALLED manager, every run.  from_app.sh
+            //     compares the APK's own MAGISK_VER with `magisk -c` and exits
+            //     immediately when they already match, so "every run" costs one
+            //     exec rather than a re-extract.
+            //
+            //     The old guard was `[ ! -x "$M/magiskpolicy" ]`, i.e. assemble
+            //     only when the runtime looked absent.  That pinned the set to the
+            //     FIRST extraction for ever: update, downgrade or swap the manager
+            //     and nothing here noticed -- the stale binaries kept serving, and
+            //     the first thing that breaks is the su client.  Reported by Steve
+            //     on 2026-11-06 as "magisk 一更新/更换版本就 GG".
+            append("; echo '-- (0) runtime from the installed manager --'")
             append("; if [ -n \"\$APK\" ] && [ -f \"\$APK\" ] && [ -n \"\$ASM\" ]; then ")
             append("MAGISKBIN=\"\$M\" MAGISK_DEPLOY_LOG=\"\$H/magisk-deploy.log\" sh \"\$ASM\" --apk \"\$APK\"")
             append("; else echo '!! no manager apk path -- cannot assemble'; fi")
-            append("; else echo '-- (0) runtime already present --'; fi")
             // 4b. THE STEP.  Creates u:r:magisk:s0.
             append("; echo '-- (1) sepolicy patch: magiskpolicy --magisk --live --'")
             append("; \"\$M/magiskpolicy\" --magisk --live; echo \"policy_rc=\$?\"")
@@ -247,19 +256,27 @@ object MagiskHandoff {
             // shell/Shizuku route ran for 7 consecutive successes, and that route
             // is the one that works.  Anything the df route needs goes below, as a
             // separate statement.
-            if (managerUid != null && managerUid > 0) {
-                append("; MAGISKTMP=/debug_ramdisk \"\$M/magisk\" --sqlite ")
-                append("\"INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) ")
-                append("VALUES ($managerUid,2,0,1,1);\" 2>&1 | tail -1; echo \"manager_policy_rc=\$?\"")
-            }
-            // df-only rows: the app's own uid, so `su -c id` from this process is
-            // allowed (without it the chip reported 未越狱 for a live session).
-            // Kept separate on purpose -- see the comment above.
-            if (extraUids.isNotEmpty()) {
-                append("; MAGISKTMP=/debug_ramdisk \"\$M/magisk\" --sqlite ")
-                append("\"INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) VALUES ")
-                append(extraUids.joinToString(",") { "($it,2,0,1,1)" })
-                append(";\" >/dev/null 2>&1; echo \"extra_policy_rc=\$?\"")
+            //
+            // The rows themselves are written by magisk-enable.sh, NOT here.
+            //
+            // This string used to carry the INSERT with a fixed column list
+            // (uid,policy,until,logging,notification).  That is a version
+            // assumption: a Magisk whose `policies` table lacks `notification`
+            // rejects the whole statement, a rejected INSERT raises nothing, and
+            // the result looks exactly like "this device has no root" -- the chip
+            // reported 未越狱 for sessions that answered `su` from a shell.  The
+            // script tries the full row and falls back to (uid,policy), and prints
+            // which form it used, so the transcript names the schema.
+            //
+            // It also removes the duplicate: the same INSERT existed here and in
+            // magisk-enable.sh, i.e. two places to fix for every Magisk version.
+            val policyUids = (listOfNotNull(managerUid?.takeIf { it > 0 }) + extraUids)
+                .filter { it > 0 }
+                .distinct()
+            if (policyUids.isNotEmpty()) {
+                append("; echo '-- (2b) su policy rows --'")
+                append("; sh \"\$EN\" --policy ").append(policyUids.joinToString(" "))
+                append("; echo \"policy_rc=\$?\"")
             }
             // 4d. verdict, in the terms the milestone used.
             //
