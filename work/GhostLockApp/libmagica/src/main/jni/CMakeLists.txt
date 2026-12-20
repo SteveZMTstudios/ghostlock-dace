@@ -42,3 +42,7 @@ target_link_libraries(magica
     lsplt_static
     log
 )
+
+# Same reason as the app shim: the default --build-id=sha1 makes the .so
+# depend on the checkout path.
+target_link_options(magica PRIVATE "-Wl,--build-id=none")

@@ -12,3 +12,9 @@ target_compile_options(ghostlock PRIVATE -O2 -Wall -Wno-unused-parameter)
 
 find_library(log-lib log)
 target_link_libraries(ghostlock ${log-lib})
+
+# Reproducible build: the NDK toolchain passes -Wl,--build-id=sha1. The LD
+# build-id is derived from the link inputs and the absolute checkout path, so
+# two clones of the same commit differ by 20 bytes in the note. Drop it.
+target_link_options(ghostlock PRIVATE "-Wl,--build-id=none")
+
