@@ -902,6 +902,37 @@ object DirtyFrag {
         }.getOrElse { "unreadable: $it" }
         log("df-chain: transcript:")
         log(tail)
+
+        // LAST STEP, and until now it was missing on this route only.
+        //
+        // The shell route does this in ExploitService (`rootedNow &&
+        // softRebootAfterRun`), and it is not cosmetic: the hand-off has just
+        // replaced /data/adb/magisk and let magiskd bind its magic-mounted tree,
+        // but a mount is only visible to processes that START after it.  Without
+        // a zygote restart, system_server -- and every service already running --
+        // keeps the pre-mount view, so a module's files are "there" on disk and
+        // invisible to the system.  `ctl.restart zygote` is what makes the new
+        // mounts (and Zygisk) apply system-wide.
+        //
+        // Both routes now share the same command string AND the same epilogue;
+        // the only remaining difference is who execs it (payload's root channel
+        // vs. a child of init).
+        //
+        // Safe to do here, and it was not before: the descriptor the payload used
+        // to leak into pid 1 was what made this fatal, and it is closed now; the
+        // two patched files are already back by the time we get here, so the
+        // restarted zygote is not inheriting a hook.  Gated on the hand-off having
+        // actually finished, because a half-run is not worth a reboot.
+        if (finished && probe.state == RootProbe.State.ROOTED &&
+            Jailbreak.softRebootAfterRun(ctx)
+        ) {
+            log("df-chain: soft reboot (same epilogue as the shell route)")
+            Thread.sleep(1500)
+            JailbreakActions.softReboot(ctx)
+        } else if (probe.state == RootProbe.State.ROOTED) {
+            log("df-chain: root held, soft reboot is OFF or the hand-off did not " +
+                "finish -- leaving the runtime alone")
+        }
     }
 
 
