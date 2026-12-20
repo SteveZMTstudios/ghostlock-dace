@@ -1,3 +1,5 @@
+> 历史研究记录（2026-10）。当前状态与构建步骤见根目录 `README.md`。
+
 # 上游提取器 vs 我们手写的 dace profile（2026-10-24 01:0x）
 
 工具：`E:/Download/ghostlock-extract-windows-x86_64.exe`（上游 release）

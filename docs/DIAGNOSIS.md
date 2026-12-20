@@ -1,3 +1,5 @@
+> 历史研究记录（2026-10）。当前状态与构建步骤见根目录 `README.md`。
+
 # 故障诊断：SELinux 策略门控失效（`selinux_state.initialized` bit0 = 0）
 
 设备：TicWatch Pro 5（dace / SW5100），内核 `5.15.144-android13-8-gc8ae98590581-ab151`

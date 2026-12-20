@@ -153,3 +153,5 @@ work/engine/**/*.elf
 !/docs
 !/docs/**
 /.workbuddy/
+!/tools
+!/tools/**
