@@ -120,7 +120,7 @@ BootReceiver 只在此时消耗一次预算并重新 arm（成功即清零）。
   并打印 `[regime]`。**跑任何"率"之前先看这一行。**
 
 ## ⚠️ 环境：主机现在挂着**两个** adb 设备
-手表 `C101X36101815`（dace）+ 一台 `RMX6688` 手机 ⇒ **所有 adb 命令必须 `-s C101X36101815`**。
+手表 `<watch-serial>`（dace）+ 一台 `RMX6688` 手机 ⇒ **所有 adb 命令必须 `-s <watch-serial>`**。
 - Shizuku 可授予的权限名 = **`moe.shizuku.manager.permission.API_V23`**
   （manifest 里 uses 的 `moe.shizuku.privileged.api.permission.API_V23` 不能 `pm grant`）。
 - 设备上原有两个 ghostlock：`io.github.ghostlock.dace`（在用）与 `com.stevezmt.glwear`

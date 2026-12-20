@@ -27,7 +27,7 @@
 
 ## 材料索引
 - 详细交接：`../../work/HANDOFF-2026-10-06-why-W1-collapsed.md`（§1–§10）
-- 逐日日志：`../../.workbuddy/memory/2026-10-06.md`；长期事实：`../../.workbuddy/memory/MEMORY.md`
+- 逐日日志：`../../docs/memory/2026-10-06.md`；长期事实：`../../docs/memory/MEMORY.md`
 - 离线反汇编工具：`fw/vmlinux.elf` + NDK `llvm-nm/llvm-objdump`（用法见 HANDOFF §10）
 - 证据目录：`work/sweep-2026-10-06_*`（adb 路）、`work/bench-2026-10-06_*_hunt`（Shizuku 路）
 - `research/`、`plan.md`、`decisions.md`、`reviews/`

@@ -147,3 +147,9 @@ work/engine/**/*.elf
 /work/dirtyfrag/policy.bin
 /work/dirtyfrag/config-*.gz
 /work/dirtyfrag/ver.bin
+
+# --- 2026-12-21: docs re-included; the workbuddy memory was sanitized and
+# moved to docs/memory (it is project history, not tool state). ---
+!/docs
+!/docs/**
+/.workbuddy/
