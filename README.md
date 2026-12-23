@@ -1,29 +1,13 @@
 # GhostLock for dace
 
-GhostLock 在 TicWatch Pro 5（Mobvoi `dace`）上取得会话级 root。设备运行 Android 13（SDK 33），内核 `5.15.144-android13-8-gc8ae98590581-ab151`，用户空间为 32 位（`armeabi-v7a,armeabi`）。
+GhostLock 在 TicWatch Pro 5（`dace`）上取得会话级 root。设备运行 Android 13（SDK 33），内核 `5.15.144-android13-8-gc8ae98590581-ab151`，用户空间为 32 位（`armeabi-v7a,armeabi`）。KernelSU 未提供32位版本，借用 magisk 的管理器。
 
 两条提权路线共用一份 Magisk 交接命令：
 
 - **一键越狱**：shell 域路线（CVE-2026-43499），经 Shizuku 以 uid 2000 执行。
-- **App 域（DirtyFrag）**：CVE-2026-43284，不依赖 Shizuku，每次开机只能运行一次。
-
-成功判据是 `su -c id` 返回 `uid=0(root) … context=u:r:magisk:s0`，且 `magiskd` 在运行。系统分区、bootloader 和 `persist` 属性均不改动。
+- **App 域（DirtyFrag）**：CVE-2026-43284，不依赖 Shizuku 但 oneshot。
 
 **警告**：失败的尝试可能触发内核 panic 并重启手表。只在自己拥有的设备上运行。
-
-## 设备现状
-
-2026-12-21 实测：
-
-| 项 | 值 |
-|---|---|
-| 系统 | Android 13，SDK 33，`armeabi-v7a,armeabi`，`zygote32` |
-| root 状态 | 未取得；`getenforce` 为 `Enforcing`，`magiskd` 未运行，`su` 不存在 |
-| 已装 app | `io.github.ghostlock.dace` 1.0（versionCode 1） |
-| 已装 Magisk 管理器 | `com.topjohnwu.magisk` 31.1 |
-| shell 域路线 | 2026-11-06 复验通过 |
-| App 域路线 | 干净重启 3/3、软重启 2/2（2026-11-06） |
-| 进程内 rt_mutex 路线 | 从未成功，已从界面撤下 |
 
 ## 工作原理
 
@@ -39,8 +23,8 @@ GhostLock 在 TicWatch Pro 5（Mobvoi `dace`）上取得会话级 root。设备�
 
 ### 两条路线的差别
 
-- shell 域路线用 CVE-2026-43499 把 `selinux_state.enforcing` 写成 0，再经 Shizuku 的命令通道执行交接。
-- DirtyFrag 路线不改写 `enforcing`，而是走进 `vendor_modprobe`：用 IpSec ESP 往一个 `vendor_file` 的页缓存写内核模块，经 `crash_dump` 桥读回校验，在 `init` 上挂 `insmod` 钩子。模块加载后把 `selinux_state.enforcing` 写成 0，再执行同一份交接。它用完会还原两个被打过补丁的文件，因此之后的崩溃仍有 tombstone。
+- shell 域用 CVE-2026-43499 把 `selinux_state.enforcing` 写成 0，再经 Shizuku 的命令通道执行交接。
+- DirtyFrag 控制 `vendor_modprobe`：用 IpSec ESP 往一个 `vendor_file` 的页缓存写内核模块，经 `crash_dump` 桥读回校验，在 `init` 上挂 `insmod` 钩子。模块加载后把 `selinux_state.enforcing` 写成 0，再执行同一份交接。它用完会还原两个被打过补丁的文件，因此之后的崩溃仍有 tombstone，不影响使用此工具获取调试信息。
 
 ## 仓库结构
 
@@ -104,7 +88,7 @@ cd work/GhostLockApp
 
 ### 比较 APK 时忽略签名块
 
-release APK 用 v2 方案签名，签名块含随机 salt，所以同一份源码两次构建的整包 SHA-256 不同。按 F-Droid 可复现构建的做法，只比对 ZIP 条目，忽略 APK Signing Block 和 `META-INF` 的签名文件：
+按可复现构建的做法，只比对 ZIP 条目，忽略 APK Signing Block 和 `META-INF` 的签名文件：
 
 ```bash
 python tools/verify_repro.py <构建出的 app-release.apk> <从手表拉下来的 base.apk>
@@ -152,4 +136,4 @@ adb shell 'ps -A | grep -c magiskd'  # ≥ 1
 - `work/DF-ROUTE-2026-11-04.md`：DirtyFrag 路线完整记录（判据、读数、失败签名）
 - `docs/APP-DOMAIN-STATUS.md`：进程内 rt_mutex 路线的现状与分析
 - `docs/DIAGNOSIS.md`：`selinux_state.initialized` 置零故障的根因
-- `docs/memory/`：按日期记录的项目日志（串号、PIN、MAC 已脱敏）
+- `docs/memory/`：按日期记录的项目日志
